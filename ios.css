@@ -1,0 +1,242 @@
+/* =====================================================================
+   🍏 شكل الآيفون (iOS داكن) — طبقة تجريبية فوق التطبيق
+   - تشتغل فقط إذا كان <html class="ios"> (رابط ?ios=1 أو زر المالك في صفحة الحساب)
+   - للعرض على الشاشة فقط: #csPrint والطباعة والـ PDF والنماذج الرسمية ما تتأثر
+   - 🔋 بدون زجاج ضبابي، بدون ظلال، بدون أي حركة مستمرة — ألوان صلبة فقط
+   - 🔑 كل ألوان ومقاسات التصميم في المفاتيح تحت: أي تحديث مستقبلي من أبل = تعديل هنا فقط
+   ===================================================================== */
+html.ios body>:not(#csPrint){
+  /* ألوان iOS الداكنة الرسمية */
+  --ios-bg:#000;          /* systemBackground */
+  --ios-card:#1c1c1e;     /* secondarySystemBackground */
+  --ios-fill:#2c2c2e;     /* tertiarySystemBackground */
+  --ios-fill2:#3a3a3c;
+  --ios-sep:#38383a;      /* separator */
+  --ios-label:#fff;
+  --ios-label2:#98989f;   /* secondaryLabel */
+  --ios-tint:#0a84ff;     /* systemBlue */
+  --ios-orange:#ff9f0a;
+  --ios-green:#30d158;
+  --ios-red:#ff453a;
+  --ios-r:12px;           /* زوايا البطاقات */
+  --ios-font:-apple-system,BlinkMacSystemFont,system-ui,"SF Pro Text","SF Arabic","Helvetica Neue",sans-serif;
+
+  /* ربط مفاتيح التطبيق الحالية بألوان الآيفون */
+  --night:var(--ios-bg);--panel:var(--ios-card);--raise:var(--ios-fill);--line:var(--ios-sep);
+  --ink:var(--ios-label);--muted:var(--ios-label2);
+  --amber:var(--ios-orange);--go:var(--ios-green);--warn:var(--ios-red);
+  --display:var(--ios-font);--body:var(--ios-font);--mono:var(--ios-font);
+  --felt:linear-gradient(#0000,#0000);--fuzz:0 0 0 0 #0000;--leaf:none;--woolmask:none;
+  font-family:var(--ios-font);
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+html.ios,html.ios body{background:#000!important}
+/* 🔋 ممنوع الزجاج الضبابي في أي مكان */
+html.ios *,html.ios *::before,html.ios *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.ios body>:not(#csPrint) *{letter-spacing:normal}
+
+/* ---------- الشريط العلوي لكل لوحة (Navigation Bar) ---------- */
+html.ios .trk-top{background:#000!important;border-bottom:.5px solid var(--ios-sep);padding:calc(env(safe-area-inset-top) + 6px) 8px 10px;gap:6px;min-height:52px}
+html.ios .trk-top b{font:600 17px/1.25 var(--ios-font);color:var(--ios-label)}
+html.ios .trk-top span{font-size:12px;color:var(--ios-label2)}
+html.ios .trk-back{width:auto!important;min-width:44px;height:44px;padding:0 4px;border:0!important;background:none!important;border-radius:0;color:var(--ios-tint)!important;display:flex;align-items:center;gap:0;font:400 17px var(--ios-font)}
+html.ios .trk-back svg{width:24px;height:24px;stroke-width:2.6}
+html.ios .trk-back::after{content:"رجوع"}
+html.ios #bdBack::after{content:"الرئيسية"}
+
+/* ---------- البطاقات والقوائم ---------- */
+html.ios :is(.bf,.cs-card,.next,.tl,.stat,.day,.row,.wx,.cx-qi,.cx-more,.dc-c,.bd-empty,.amsg,.adm-s,.wait){border-color:transparent!important;background-image:none!important;box-shadow:none!important}
+html.ios :is(.bf,.cs .cs-card,.next,.row,.wx){background:var(--ios-card)!important;border-radius:var(--ios-r)!important}
+html.ios :is(.next,.hub-hi)::before,html.ios .next::after{display:none!important}
+html.ios .row::before{border-radius:3px}
+html.ios .bf .t,html.ios .row .t{color:var(--ios-orange)}
+html.ios .bd-sec{font:400 13px var(--ios-font);color:var(--ios-label2);margin:10px 16px 0}
+html.ios .bd-h{color:var(--ios-label2);font-size:13px}
+html.ios .bd-b,html.ios .cs-body{gap:12px}
+
+/* ---------- أزرار ---------- */
+html.ios .abtn{border:0!important;background:var(--ios-fill)!important;color:var(--ios-tint);border-radius:10px;font:600 15px var(--ios-font)}
+html.ios .abtn.a,html.ios .abtn.y{background:var(--ios-tint)!important;color:#fff}
+html.ios .abtn.n{color:var(--ios-red)}
+html.ios .bf .a button{border:0!important;background:var(--ios-fill)!important;color:var(--ios-tint);border-radius:10px}
+html.ios .bf .a button.p{background:var(--ios-tint)!important;color:#fff}
+html.ios .bf .a button:disabled{background:var(--ios-fill)!important;color:var(--ios-label2);opacity:.6}
+html.ios .bf .a button small{color:inherit;opacity:.8}
+html.ios .bf .st{border-radius:99px;background:var(--ios-fill);border:0;color:var(--ios-label2)}
+html.ios .bf .st.g{color:var(--ios-green)}
+html.ios .chip{border:0;background:var(--ios-fill)}
+html.ios .dcg button{background:var(--ios-card)!important;border:0!important;border-radius:var(--ios-r)}
+html.ios .dcg b{color:var(--ios-label)}
+
+/* أيام / تبويبات = Segmented Control */
+html.ios .bd-days{background:var(--ios-card);border-radius:9px;padding:2px;gap:2px}
+html.ios .bd-days button{background:none!important;border:0!important;border-radius:7px;color:var(--ios-label);font:500 13px var(--ios-font);height:32px}
+html.ios .bd-days.wk button{height:44px}
+html.ios .bd-days button.on{background:#636366!important;color:#fff}
+
+/* ---------- حقول الإدخال ---------- */
+html.ios :is(.cs-f input,.cs-f select,.cs-pax input,.cs-tm label,.search,.gate input){border:0!important;background:var(--ios-fill)!important;border-radius:10px}
+html.ios .cs-f input[readonly]{background:transparent!important;border:.5px dashed var(--ios-sep)!important}
+html.ios :is(.cs-f input,.cs-pax input,.gate input):focus{outline:2px solid var(--ios-tint)!important;outline-offset:-2px}
+html.ios .cs-f span,html.ios .cs-sum span{font-size:11px;color:var(--ios-label2)}
+html.ios .cs-card h5{font:600 13px var(--ios-font);color:var(--ios-label2);text-transform:none}
+html.ios .cs-chk button{border:0!important;background:var(--ios-fill)!important;color:var(--ios-label)}
+html.ios .cs-chk button.on{background:color-mix(in srgb,var(--ios-green) 22%,var(--ios-fill))!important;color:var(--ios-green)}
+html.ios .cs-now{background:var(--ios-tint)!important;color:#fff;border-radius:8px;font:600 13px var(--ios-font)}
+html.ios .cs-sum div{background:var(--ios-fill)}
+html.ios .cs-act{border-top:.5px solid var(--ios-sep)}
+/* شريط أزرار الكوردنيتر شيت السفلي (Toolbar) — صلب بدون زجاج */
+html.ios .cs-bar{background:#000!important;border-top:.5px solid var(--ios-sep)!important}
+html.ios .cs-bar button{background:var(--ios-card)!important;border:0!important;color:var(--ios-tint)!important;border-radius:12px;font:600 16px var(--ios-font)}
+html.ios .cs-bar button.p{background:var(--ios-tint)!important;color:#fff!important}
+html.ios .cs-rf{border:0;background:var(--ios-fill)}
+
+/* ---------- لوحة الرحلات ---------- */
+html.ios .top{background:#000!important;border-bottom:.5px solid transparent}
+html.ios .top.scrolled{border-color:var(--ios-sep)}
+html.ios .wrap{grid-template-columns:minmax(0,1fr)}
+html.ios .wrap>*{min-width:0}
+html.ios .top .bar{min-width:0;gap:6px}
+html.ios .hub-hb{min-width:0;flex:1 1 auto;display:flex;align-items:center;gap:6px}
+html.ios .brand{min-width:0}
+html.ios .brand small{display:none}
+html.ios .brand h1{font:700 20px/1.2 var(--ios-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ios .top .bar>div:last-child{flex:none;gap:6px!important}
+html.ios .clock .clk b,html.ios .clock .clk i{font-size:17px}
+html.ios .acct-b{background:var(--ios-fill)!important;border:0!important;color:var(--ios-tint)!important;box-shadow:none!important}
+html.ios .search{height:38px}
+html.ios .day[aria-pressed="true"]{outline:2px solid var(--ios-tint)!important;outline-offset:-2px;background:var(--ios-fill)!important}
+html.ios .day[aria-pressed="true"] .meter i{background:var(--ios-tint)}
+html.ios .board span{background:var(--ios-fill)!important;box-shadow:none!important;color:var(--ios-orange)}
+html.ios .weeknav button{width:32px;height:32px;border-radius:50%!important;background:var(--ios-fill)!important;color:var(--ios-tint)}
+
+/* زر الرجوع في لوحة الرحلات = «‹ الرئيسية» مثل باقي اللوحات */
+html.ios .hub-hb{align-self:flex-start}
+html.ios #hubHome{width:auto!important;height:44px!important;padding:0 2px!important;border-radius:0!important;border:0!important;background:none!important;box-shadow:none!important;
+  color:var(--ios-tint)!important;display:flex!important;align-items:center;gap:0;font:400 17px var(--ios-font);isolation:auto}
+html.ios #hubHome svg{display:none}
+html.ios #hubHome::before{content:""!important;display:block!important;position:static!important;inset:auto!important;transform:none!important;opacity:1!important;z-index:auto!important;
+  width:24px;height:24px;background:currentColor!important;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat!important;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat!important}
+html.ios #hubHome::after{content:"الرئيسية"!important;display:block!important;position:static!important;inset:auto!important;transform:none!important;opacity:1!important;z-index:auto!important;background:none!important;-webkit-mask:none!important;mask:none!important}
+
+/* الطقس: أيقونة صغيرة بالدرجة + نفس البطاقة تنفتح من تحت */
+html.ios .ios-srow{display:flex;gap:8px;align-items:center;margin-top:12px}
+html.ios .ios-srow .search{flex:1;min-width:0;margin-top:0}
+html.ios .ios-wxc{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 12px 0 10px;border-radius:10px;background:var(--ios-fill);color:var(--ios-label);font:600 15px var(--ios-font);direction:ltr;position:relative}
+html.ios .ios-wxc svg{color:#ffd60a}
+html.ios .ios-wxc i{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--lv,#30d158);display:none}
+html.ios .ios-wxc.alert i{display:block}
+html.ios .ios-wxc.alert{color:var(--lv)}
+html.ios .wrap>.wx,html.ios body>.wx{display:none!important}
+html.ios.ios-wx body>.wx{display:block!important;position:fixed!important;z-index:41;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:88vh;overflow-y:auto;
+  border-radius:16px 16px 0 0!important;padding-bottom:env(safe-area-inset-bottom);background:var(--ios-card)!important}
+html.ios .ios-wxbg{display:none;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6)}
+html.ios.ios-wx .ios-wxbg{display:block}
+html.ios .ios-wxx{position:absolute;top:10px;left:12px;z-index:3;height:30px;padding:0 12px;border-radius:15px;background:var(--ios-fill);color:var(--ios-tint);font:600 15px var(--ios-font)}
+html.ios .wx .wx-in{padding-top:30px}
+/* لوحة الرحلات: شلنا مؤشر توزيع الرحلات وعدد رحلات اليوم وأول/آخر إقلاع */
+html.ios .wrap>.tl,html.ios .wrap>.stats{display:none!important}
+
+/* ---------- إزالة نقشة اللبّاد والصوف (صور ثقيلة) ---------- */
+html.ios :is(.hub-c .ic,.at .ic,.hub-ac,.weeknav button)::before,
+html.ios :is(.hub-c .ic,.at .ic,.hub-home,.hub-ac,.weeknav button)::after,
+html.ios :is(.hub-c,.at,.hub-hi)::after,html.ios .hub-c::before{display:none!important}
+html.ios :is(body,.bd,.hub,.portal){background-image:none!important}
+
+/* ---------- الشاشة الرئيسية = شاشة الآيفون ---------- */
+html.ios .hub{background:#000!important}
+html.ios .hub-in{padding-bottom:calc(130px + env(safe-area-inset-bottom))!important}
+html.ios .hub-top .lg img{border-radius:7px}
+html.ios .hub-top .lg b{font:600 17px var(--ios-font)}
+html.ios .hub-clk{border:0!important;background:none!important;box-shadow:none!important;font:600 17px var(--ios-font);color:var(--ios-label);padding:0 4px}
+html.ios .hub-ac{width:36px;height:36px;border-radius:50%!important;background:var(--ios-fill)!important;color:var(--ios-tint)!important;display:grid;place-items:center}
+/* ودجت الترحيب */
+html.ios .hub-hi{background:var(--ios-card)!important;border:0!important;border-radius:22px!important;box-shadow:none!important;padding:16px 18px}
+html.ios .hub-hi small{color:var(--ios-label2);font-size:13px}
+html.ios .hub-hi h2{font:700 26px/1.2 var(--ios-font)}
+html.ios .hub-hi h2 span{color:var(--ios-orange)}
+/* شبكة الأيقونات */
+html.ios .hub-g{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:22px 8px!important;perspective:none;padding:6px 4px 0}
+html.ios .hub-c{all:unset;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+html.ios .hub-c[data-b]{grid-column:auto!important}
+html.ios .hub-c:active .ic{filter:brightness(.7)}
+html.ios .hub-c .ic{width:62px!important;height:62px!important;margin:0!important;border-radius:14px!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 100%,#fff 0%) 0%,color-mix(in srgb,var(--c) 78%,#000) 100%)!important;color:#fff!important;display:grid;place-items:center;border:0!important}
+html.ios .hub-c .ic svg{width:30px;height:30px;stroke-width:2.1;filter:none!important}
+html.ios .hub-c>div:not(.ic){display:grid;gap:1px;min-width:0;width:100%}
+html.ios .hub-c b{font:400 12px/1.25 var(--ios-font)!important;color:var(--ios-label);display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.ios .hub-c span{display:none!important}
+html.ios .hub-c span.nf{display:block!important;font:500 10.5px var(--ios-font);margin:0;color:var(--ios-label2)!important}
+html.ios .hub-c span.nf:empty{display:none!important}
+/* شارة حمراء مثل إشعارات الآيفون */
+html.ios .hub-c em{position:absolute;top:-6px;inset-inline-end:calc(50% - 40px);left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ios-red)!important;color:#fff!important;font:600 12px/22px var(--ios-font);font-style:normal;text-align:center}
+html.ios .hub-c em:empty{display:none}
+html.ios .hub-f{color:#48484a;font-size:11px;margin-top:18px}
+/* الشبكة الأصلية تبقى مخفية (منها نقرأ الأرقام والصلاحيات) وتظهر بدالها شبكة الآيفون */
+html.ios.ios-docked #hubG{display:none!important}
+html.ios .ios-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 8px;padding:6px 4px 0;min-height:90px}
+/* الأيقونة (في الشبكة أو الشريط أو وقت السحب) */
+html.ios .ios-i{all:unset;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;cursor:pointer;min-width:0;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+html.ios .ios-i:active .ic{filter:brightness(.7)}
+html.ios .ios-i .ic{width:62px;height:62px;border-radius:14px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(180deg,var(--c) 0%,color-mix(in srgb,var(--c) 78%,#000) 100%)}
+html.ios .ios-dock .ios-i .ic{width:60px;height:60px}
+html.ios .ios-i .ic svg{width:29px;height:29px;stroke-width:2.1}
+html.ios .ios-i b{font:400 12px/1.25 -apple-system,system-ui,sans-serif;color:#fff;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.ios .ios-dock .ios-i b{font-size:11px;color:#98989f;white-space:nowrap}
+html.ios .ios-i small{font:500 10.5px -apple-system,system-ui,sans-serif;color:#98989f;margin-top:-3px}
+html.ios .ios-i small:empty{display:none}
+html.ios .ios-i em{position:absolute;top:-6px;inset-inline-end:calc(50% - 40px);min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff453a;color:#fff;font:600 12px/22px -apple-system,system-ui,sans-serif;font-style:normal;text-align:center}
+html.ios .ios-i em:empty{display:none}
+/* الشريط السفلي (Dock) — لون صلب بدون زجاج */
+html.ios .ios-dock{position:fixed;z-index:19;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:540px;margin:0 auto;min-height:96px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:12px 8px 10px;border-radius:32px;background:#1c1c1e}
+
+/* ===== وضع الترتيب (ضغط مطول) — الاهتزاز هنا فقط ويوقف مع «تم» ===== */
+html.ios.ios-edit.eco #hub .ios-i .ic,html.ios.ios-edit #hub .ios-i .ic{animation:iosJig .26s ease-in-out infinite alternate!important}
+html.ios.ios-edit.eco #hub .ios-i:nth-child(2n) .ic,html.ios.ios-edit #hub .ios-i:nth-child(2n) .ic{animation-delay:-.13s!important;animation-direction:alternate-reverse!important}
+@keyframes iosJig{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+html.ios.ios-edit #hub .ios-i em{display:none}
+html.ios .ios-i.ios-drag{z-index:100;pointer-events:none}
+html.ios .ios-i.ios-drag .ic{transform:scale(1.15);filter:brightness(1.1)}
+html.ios .ios-i.ios-drag b,html.ios .ios-i.ios-drag small{opacity:0}
+html.ios .ios-i.ios-ph .ic{background:none!important;animation:none!important}
+html.ios .ios-edbar{display:none}
+html.ios.ios-edit .ios-edbar{display:flex;justify-content:space-between;position:fixed;z-index:21;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:#000}
+html.ios .ios-edbar button{height:32px;padding:0 14px;border-radius:16px;background:#2c2c2e;color:#fff;font:600 15px -apple-system,system-ui,sans-serif}
+html.ios .ios-edbar #iosDone{background:#0a84ff}
+
+/* ---------- تسجيل الدخول = شاشة القفل ---------- */
+html.ios .gate{background:#000!important;place-items:start center;padding-top:calc(env(safe-area-inset-top) + 40px)}
+html.ios .ios-lk{text-align:center;color:#fff;margin-bottom:26px}
+html.ios .ios-lk small{display:block;font:500 17px var(--ios-font);color:#ebebf5cc}
+html.ios .ios-lk b{display:block;font:200 84px/1 var(--ios-font);letter-spacing:-2px!important;margin-top:2px}
+html.ios .gate .orb{width:auto;height:auto;background:none!important;border:0!important;color:#fff}
+html.ios .gate .orb svg{width:26px;height:26px}
+html.ios .gate h2{font:600 20px var(--ios-font)}
+html.ios .gate p{color:var(--ios-label2);font-size:14px}
+html.ios .gate input{height:50px;font:500 18px var(--ios-font);color:#fff}
+html.ios .gate input[type=password]{letter-spacing:6px!important;font-size:22px}
+html.ios .gate .go{background:var(--ios-tint)!important;color:#fff!important;border-radius:14px;font:600 17px var(--ios-font)}
+html.ios .gate .lnk{color:var(--ios-tint);text-decoration:none;font-size:15px}
+html.ios .gate .wait{background:var(--ios-card)!important;border:0}
+html.ios .g-who{background:var(--ios-card)!important;border:0!important;border-radius:12px}html.ios .g-who b{color:#fff}
+
+/* ---------- صفحة الحساب والإدارة = الإعدادات ---------- */
+html.ios .adm-s{background:var(--ios-card)!important;border-radius:var(--ios-r)!important}
+html.ios .at{background:var(--ios-card)!important;box-shadow:none!important;border-radius:var(--ios-r)!important}
+html.ios .at .ic{width:30px!important;height:30px!important;margin:0!important;border-radius:7px;background:var(--c)!important;color:#fff!important;display:grid;place-items:center}
+html.ios .at .ic svg{width:18px;height:18px;stroke-width:2.2}
+html.ios .at i{background:var(--ios-red);box-shadow:none}
+html.ios .adm-shc{background:var(--ios-card)!important;box-shadow:none!important;border-radius:14px}
+html.ios .adm-shh{border-bottom:.5px solid var(--ios-sep)}
+html.ios .adm-shh button{border:0;background:var(--ios-fill)}
+html.ios .hx-d{background:var(--ios-card)}
+html.ios .csh-in{background:var(--ios-card)!important;border-radius:14px 14px 0 0}
+
+/* الطباعة: بدون أي تغيير */
+@media print{html.ios,html.ios body{background:#fff!important}html.ios .ios-dock{display:none!important}}
