@@ -93,6 +93,7 @@ while (Date.now() - t0 < RUN_MS) {
   const loop = Date.now(), N = riyadh();
   // منتصف الليل: بيانات أمس تنتقل لـ prev عشان الرحلات المتأخرة تكمل مراقبتها بعد 12
   if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
+  if (!state.prev || state.prev.date !== Y0().iso) state.prev = prevOf({ date: Y0().iso }); // ما فيه بيانات أمس: جدول FR24 يعبّيها
   const Y = Y0(), P = state.prev && state.prev.date === Y.iso && N.mins < 720 ? state.prev : null; // نكمل رحلات أمس لين 12 الظهر بحد أقصى
   if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2, P ? Y.iso : ""); if (b) { if (P) P.fr = { ...P.fr, ...b.prev }; state.reg = { ...(state.reg || {}), ...b.regs }; state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
   const want = [];
