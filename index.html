@@ -1973,6 +1973,11 @@ function mergeRelay(){
   const u=fmt(Math.floor(((R.frAt+10800)%86400)/60));
   if(!LIVE.updated||toMin(u)>toMin(LIVE.updated)){LIVE.updated=u;hit=true}
   if(hit)keepHist({...LIVE,flights:{...LIVE.flights},dly:{...LIVE.dly}});
+  /* رحلات أمس المتأخرة اللي عدّت منتصف الليل: الوسيط يكمل متابعتها في prev */
+  const P=R.prev;if(P&&P.fr&&P.date===iso(addDays(TODAY,-1))){const h=HIST[P.date]||{date:P.date,updated:"",flights:{},dly:{}};let ph=false;const fl={...h.flights};
+    for(const[k,v]of Object.entries(P.fr)){if(!/^[A-Z0-9]{2,8}$/.test(k)||!v||!/^[a-z]{3,12}$/.test(v.s))continue;const o=fl[k];if(o&&(o.fix||isCert(o)))continue;
+      const n={s:v.s,t:/^\d{1,2}:\d{2}$/.test(v.t||"")?v.t:"",note:escT(v.note||(o&&o.note)||"").slice(0,200)};if(!o||o.s!==n.s||o.t!==n.t||o.note!==n.note){fl[k]=n;ph=true}}
+    if(ph){HIST[P.date]={...h,flights:fl};hit=true}}
   return hit;
 }
 /* تسجيل الطائرة (A/C REG) تلقائياً من جدول FR24 عبر الوسيط — يعبّي الكوردنيشن شيت إذا ما كتب أحد التسجيل بيده */
@@ -1988,8 +1993,8 @@ function applyRelayREG(){
   if(!$("cs").hidden&&csCur&&!((CSV[iso(csCur.date)+"_"+csCur.f.n]||{}).reg)){const a=document.activeElement;if(!(a&&$("csBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))renderCS()}
 }
 function applyRelayATA(){
-  if(!RELAY||RELAY.date!==iso(TODAY))return;let hit=false;
-  for(const f of flightsOn(TODAY)){const v=f.ino&&RELAY.ata&&RELAY.ata[f.ino];if(!v)continue;const k=ataKey(f,TODAY);
+  if(!RELAY||RELAY.date!==iso(TODAY))return;let hit=false;const Y=addDays(TODAY,-1),P=RELAY.prev&&RELAY.prev.date===iso(Y)?RELAY.prev:null;
+  for(const[D,src]of[[TODAY,RELAY.ata],[Y,P&&P.ata]])if(src)for(const f of flightsOn(D)){const v=f.ino&&src[f.ino];if(!v)continue;const k=ataKey(f,D);
     if(!ATA[k]||(String(ATA[k]).startsWith("~")&&!v.startsWith("~"))){ATA[k]=v;hit=true}}
   if(hit){try{localStorage.setItem("ajf_ata",JSON.stringify(ATA))}catch(e){}if(!open)render();renderNext()}
 }
@@ -2009,11 +2014,15 @@ $("trkBack").onclick=closeTrack;
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("trk").hidden)closeTrack()});
 async function openTrack(f,date){ajfAct("trk",f&&f.n);
   const el=$("trk");el.hidden=false;
-  const isToday=iso(date)===iso(TODAY);
-  const LV=isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{};
-  /* which leg to follow: the departure once it has left; before that, the inbound aircraft heading to AJF */
+  const isToday0=iso(date)===iso(TODAY);
+  /* رحلة أمس المتأخرة اللي عدّت منتصف الليل (متأخرة أو في الجو) تنعامل كرحلة حية لين 12 الظهر */
+  const yF=!isToday0&&iso(date)===iso(addDays(TODAY,-1))&&NOW.mins<720?LVof(date).flights:null;
+  const yLive=!!yF&&[yF[f.n],f.ino&&yF[f.ino]].some(x=>x&&["delayed","departed"].includes(x.s));
+  const isToday=isToday0||yLive,off=yLive?1440:0,nowM=NOW.mins+off,wrap=m=>off&&m<720?m+1440:m;
+  const LV=yLive?yF:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{};
+  /* which leg to follow: the departure once it has left; before that, the inbound aircraft heading to AJF (and while it is still late on its way) */
   const depL=LV[f.n],inL=f.ino&&LV[f.ino];
-  const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&NOW.mins<toMin(f.t);
+  const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&(nowM<toMin(f.t)||!!(inL&&["delayed","departed"].includes(inL.s)));
   const from=useIn?(AP[f.iata]?f.iata:"AJF"):"AJF",to=useIn?"AJF":f.iata;
   const leg={no:useIn?f.ino:f.n,from,to,std:useIn?fmt(toMin(f.ia)-f.dur):f.t,sta:useIn?f.ia:arrival(f,date).ksa,live:useIn?inL:depL};
   $("trkT").textContent=(useIn?"رحلة الوصول ":"")+leg.no+" · "+(ORIGIN[from]||from)+" ← "+(ORIGIN[to]||to);
@@ -2057,14 +2066,14 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);
     const st=leg.live;
     if(isToday&&st&&st.s==="departed"&&st.t&&!isNaN(tm(st.t))){
       /* في رحلة الوصول للجوف الوقت المكتوب = الوصول المتوقع؛ في رحلة المغادرة = وقت الإقلاع الفعلي */
-      const etaM=useIn?tm(st.t):tkoMin(f,TODAY,st)+f.dur,depM=etaM-f.dur;
-      const el2=NOW.mins-depM,pct=Math.max(0,Math.min(1,el2/f.dur)),pos=gc(A,B,pct),eta=fmt((etaM+1440)%1440),dep=fmt((depM+1440)%1440);
+      const etaM=useIn?wrap(tm(st.t)):wrap(tkoMin(f,yLive?date:TODAY,st))+f.dur,depM=etaM-f.dur;
+      const el2=nowM-depM,pct=Math.max(0,Math.min(1,el2/f.dur)),pos=gc(A,B,pct),eta=fmt((etaM+1440)%1440),dep=fmt((depM+1440)%1440);
       if(el2>=f.dur){draw(B,bearing(A,B),"ground",{pct:1,kv:[["الوصول المتوقع",eta],["الحالة","يُرجّح أنها وصلت"],["تأكيد الهبوط","لم يتأكد بعد"],["المسافة",Math.round(total)+" كم"],["رقم النداء",callsign(leg.no)]],note:"مر وقت الوصول المتوقع ولم يتأكد الهبوط بعد —"});return}
       draw(pos,bearing(pos,B),"est",{pct,kv:[[useIn?"أقلعت تقريباً":"أقلعت",dep],["منذ",el2+" د"],["المتبقي تقريباً",Math.max(0,f.dur-el2)+" د"],["الوصول المتوقع",eta],["المسافة",Math.round(total)+" كم"],["الحالة","في الجو"]],note:"الموقع تقديري لأن إشارة الطائرة غير متاحة الآن"});
       return;
     }
     if(isToday&&st&&st.s==="landed"){draw(B,bearing(A,B),"ground",{pct:1,kv:[["الحالة","هبطت ✓"],["وقت الهبوط",(st.t||"—").replace("~","≈").replace("@","")],["المسافة",Math.round(total)+" كم"]],note:"وصلت الطائرة إلى "+(ORIGIN[to]||to)});return}
-    const mins=toMin(leg.std)-(isToday?NOW.mins:-9999);
+    const mins=toMin(leg.std)-(isToday?nowM:-9999);
     draw(A,bearing(A,B),"ground",{pct:0,kv:[["الإقلاع المجدول",leg.std],["الوصول المجدول",leg.sta],["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["الحالة",st&&st.s==="canceled"?"ملغاة":st&&st.s==="delayed"?"متأخرة "+(st.t||""):"مجدولة"],["رقم النداء",callsign(leg.no)]],note:isToday&&mins>0&&mins<180?"تبدأ المتابعة المباشرة أول ما تقلع الطائرة":""});
   };
   /* حماية: أي خطأ في مصدر خارجي ما يوقف الشاشة — يرجع للموقع التقديري ويحاول مرة ثانية بعد 15 ثانية */
@@ -2197,7 +2206,9 @@ function inboundInfo(f,date){
   const loc=ATA[ataKey(f,date)];
   if(loc&&!String(loc).startsWith("~")&&!(L&&L.s==="landed"&&isCert(L)))return{m:tm(loc),kind:"adsb"};/* رصد ADS-B دقيق يتقدم على التقديري */
   if(L&&L.s==="landed"&&L.t)return{m:tm(L.t),kind:L.fix?"manual":isCert(L)?"exact":"fr24"};if(loc)return{m:tm(loc),kind:String(loc).startsWith("~")?"approx":"adsb"};
-  if(past)return LV(date).date?{m:toMin(f.ia),kind:"sched"}:null;
+  if(past){/* رحلة أمس المتأخرة بعد منتصف الليل: يظهر الوصول المتوقع */
+    if(L&&(L.s==="departed"||L.s==="delayed")&&L.t&&!isNaN(tm(L.t))){let m=tm(L.t);if(m<toMin(f.ia)-720)m+=1440;return{m,kind:"eta"}}
+    return LV(date).date?{m:toMin(f.ia),kind:"sched"}:null}
   const eta=LIVE_ETA[f.ino]!=null?LIVE_ETA[f.ino]:L&&(L.s==="departed"||L.s==="delayed")&&L.t?tm(L.t):null;
   const sta=toMin(f.ia);
   if(eta!=null){if(nowMin()<eta+3)return{m:eta,kind:"eta"};return eta>=sta?{m:eta,kind:"approx"}:nowMin()>=sta?{m:sta,kind:"sched"}:{m:eta,kind:"eta"}}
@@ -3697,6 +3708,7 @@ let HIST={};try{HIST=JSON.parse(localStorage.getItem("ajf_hist")||"{}")}catch(e)
 const EMPTY_LV={date:"",flights:{},dly:{}};
 function relayCxl(k){const X=RELAY&&RELAY.frx;if(!X||X.date!==k||!Array.isArray(X.cxl)||!X.cxl.length||Date.now()/1000-(RELAY.frAt||0)>3600)return null;
   const o={};for(const f of flightsOn(new Date(k+"T00:00:00Z")))if(X.cxl.includes(f.n)){o[f.n]=2;if(f.ino)o[f.ino]=2}else if(f.ino&&X.cxl.includes(f.ino))o[f.ino]=2;return o}
+const LVof=d=>LV(d);/* نفس LV للاستخدام داخل openTrack (فيها متغير محلي بنفس الاسم) */
 function LV(date){const k=iso(date),b=LIVE.date===k?LIVE:HIST[k]||EMPTY_LV,r=relayCxl(k),c=r||CXL[k]?{...(CXL[k]||{}),...(r||{})}:null,A=csATD(k),an=Object.keys(A);if(!c&&!an.length)return b;
   const fl={...b.flights};if(c)for(const n in c)if(!fl[n]||!fl[n].fix&&!["departed","landed"].includes(fl[n].s))fl[n]={s:"canceled",t:"",note:c[n]===2?"ملغاة حسب Flightradar24":"ملغاة حسب البلاغ"};
   /* Push Back من الكوردنيتر شيت = Off-block معتمد (يتقدّم على FR24) */

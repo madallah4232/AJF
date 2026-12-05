@@ -43,8 +43,8 @@ async function fr24Feed(calls) {
 }
 let feedErr = 0;
 // جدول مطار الجوف من FR24: الإقلاع/الهبوط الفعلي والمتوقع والإلغاء — كل دقيقة
-async function fr24Board(iso, iso2) {
-  const ts = Math.floor(Date.now() / 1000), out = {}, next = [], regs = {};
+async function fr24Board(iso, iso2, iso0) {
+  const ts = Math.floor(Date.now() / 1000), out = {}, next = [], regs = {}, prev = {};
   let ok = false;
   for (const page of [-1, 1, 2]) {
     try {
@@ -57,9 +57,9 @@ async function fr24Board(iso, iso2) {
         if (!no || !sch) continue;
         const day = riyadh(sch * 1000).iso;
         if (day === iso2) { if (st === "canceled" && !next.includes(no)) next.push(no); continue; } // إلغاء بكرة
-        if (day !== iso) continue;
+        if (day !== iso && day !== iso0) continue; // iso0 = أمس: رحلات متأخرة عدّت منتصف الليل
         const hm = (u) => fmt(riyadh(u * 1000).mins), reg = f.aircraft && f.aircraft.registration || "";
-        if (reg) regs[no] = reg; // تسجيل الطائرة لكل رحلة اليوم (حتى قبل أي حدث) — يعبّي A/C REG في الكوردنيشن شيت
+        if (reg && day === iso) regs[no] = reg; // تسجيل الطائرة لكل رحلة اليوم (حتى قبل أي حدث) — يعبّي A/C REG في الكوردنيشن شيت
         let e = null;
         if (st === "canceled") e = { s: "canceled", t: "" };
         else if (st === "diverted") e = { s: "diverted", t: "" };
@@ -71,26 +71,45 @@ async function fr24Board(iso, iso2) {
           else if (T.real.departure) { const eta = T.estimated.arrival || T.other && T.other.eta; e = { s: "departed", t: eta ? hm(eta) : "", note: "أقلعت من المصدر " + hm(T.real.departure) }; }
           else if (T.estimated.departure && T.estimated.departure - T.scheduled.departure >= 300) e = { s: "delayed", t: hm(T.estimated.arrival || (sch + T.estimated.departure - T.scheduled.departure)) };
         }
-        if (e) { if (reg) e.reg = reg; out[no] = e; }
+        if (e) { if (reg) e.reg = reg; (day === iso ? out : prev)[no] = e; }
       }
     } catch (x) { console.log("fr24 board", x.message); }
   }
-  return ok ? { out, next, regs } : null;
+  return ok ? { out, next, regs, prev } : null;
 }
 const sh = (c) => execSync(c, { stdio: ["ignore", "pipe", "inherit"] }).toString();
 // استرجاع بيانات اليوم السابقة (ATA/ATD) إن وجدت
 let state = { date: "", ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {} };
 let boardAt = 0;
-try { const old = JSON.parse(sh("git show origin/live:adsb.json 2>/dev/null || echo '{}'")); if (old.date === riyadh().iso) state = { ...state, ...old }; } catch {}
+const Y0 = () => riyadh(Date.now() - 864e5);
+const prevOf = (o) => ({ date: o.date, fr: o.fr || {}, ata: o.ata || {}, atd: o.atd || {}, air: o.air || {}, low: o.low || {} });
+try {
+  const old = JSON.parse(sh("git show origin/live:adsb.json 2>/dev/null || echo '{}'"));
+  if (old.date === riyadh().iso) state = { ...state, ...old, prev: old.prev ? { air: {}, low: {}, ...old.prev } : undefined };
+  else if (old.date === Y0().iso) state.prev = prevOf(old); // التشغيل بدأ بعد منتصف الليل: بيانات أمس تكمل
+} catch {}
 let lastOut = "", nearPrev = false;
 while (Date.now() - t0 < RUN_MS) {
   const loop = Date.now(), N = riyadh();
-  if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {} };
-  if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2); if (b) { state.reg = { ...(state.reg || {}), ...b.regs }; state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
+  // منتصف الليل: بيانات أمس تنتقل لـ prev عشان الرحلات المتأخرة تكمل مراقبتها بعد 12
+  if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
+  const Y = Y0(), P = state.prev && state.prev.date === Y.iso && N.mins < 720 ? state.prev : null; // نكمل رحلات أمس لين 12 الظهر بحد أقصى
+  if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2, P ? Y.iso : ""); if (b) { if (P) P.fr = { ...P.fr, ...b.prev }; state.reg = { ...(state.reg || {}), ...b.regs }; state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
   const want = [];
+  // الرحلة المتأخرة: نافذة المراقبة تمشي مع الوقت المتوقع الجديد (من جدول FR24) مو المجدول
+  const late = (fr, no) => { const e = (fr || {})[no]; return e && (e.s === "delayed" || e.s === "departed") ? e : null; };
+  const tMin = (t, base) => { let m = toMin(t); while (m < base - 720) m += 1440; return m; };
   for (const f of flightsOn(N.iso, N.dow)) {
-    if (f.ino && f.ia && !state.ata[f.ino] && N.mins >= toMin(f.ia) - 200 && N.mins <= toMin(f.ia) + 90) want.push({ no: f.ino, kind: "in" });
-    if (N.mins >= toMin(f.t) - 40 && N.mins <= toMin(f.t) + f.dur + 30) want.push({ no: f.n, kind: "out" });
+    const li = f.ino && late(state.fr, f.ino), lo = late(state.fr, f.n) || li;
+    const ia = f.ia && toMin(f.ia), eta = li && li.t ? Math.max(ia, tMin(li.t, ia)) : ia;
+    if (f.ino && f.ia && !state.ata[f.ino] && N.mins >= ia - 200 && (N.mins <= eta + 90 || li)) want.push({ no: f.ino, kind: "in" });
+    if (N.mins >= toMin(f.t) - 40 && (N.mins <= toMin(f.t) + f.dur + 30 || (lo && !state.atd[f.n] && N.mins <= toMin(f.t) + 600))) want.push({ no: f.n, kind: "out" });
+  }
+  // رحلات أمس اللي عدّت منتصف الليل وهي متأخرة أو في الجو
+  if (P) for (const f of flightsOn(Y.iso, Y.dow)) {
+    const li = f.ino && late(P.fr, f.ino), lo = late(P.fr, f.n);
+    if (f.ino && li && !P.ata[f.ino]) want.push({ no: f.ino, kind: "in", P });
+    if ((lo || li || (f.ino && P.ata[f.ino])) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
   }
   const ac = {};
   const FR = (await fr24Feed([...new Set(want.map((w) => cs(w.no)))])) || {};
@@ -100,16 +119,16 @@ while (Date.now() - t0 < RUN_MS) {
     const alt = a.alt_baro === "ground" ? 0 : +a.alt_baro || 0, d = dist([a.lat, a.lon], AJF), gs = a.gs || 0;
     ac[cs(w.no)] = { lat: +a.lat.toFixed(4), lon: +a.lon.toFixed(4), alt_baro: a.alt_baro, gs: Math.round(gs), track: a.track != null ? Math.round(a.track) : null, t: a.t || "", r: a.r || "", ts: Math.round(seenMs / 1000) };
     if (a.r && !(state.reg || {})[w.no]) (state.reg = state.reg || {})[w.no] = String(a.r).trim(); // احتياطي: من إشارة الطائرة الحية
-    const tl = riyadh(seenMs).mins;
+    const tl = riyadh(seenMs).mins, S = w.P || state;
     if (w.kind === "in") {
-      if (alt > 3000) state.air[w.no] = 1;
-      if (state.air[w.no] && d < 12 && (a.alt_baro === "ground" || (alt < 800 && gs < 100))) state.ata[w.no] = fmt(tl);          // على الأرض في الجوف
-      else if (state.air[w.no] && d < 25 && alt < 3500) state.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
-    } else if (!state.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) state.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
+      if (alt > 3000) S.air[w.no] = 1;
+      if (S.air[w.no] && d < 12 && (a.alt_baro === "ground" || (alt < 800 && gs < 100))) S.ata[w.no] = fmt(tl);          // على الأرض في الجوف
+      else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
+    } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
   }
   // اختفت الإشارة في الاقتراب النهائي أكثر من 4 دقائق = هبطت (تقريبي مبني على آخر رصد)
-  for (const [no, L] of Object.entries(state.low)) if (!state.ata[no] && !ac[cs(no)] && riyadh().mins - L.m >= 4) state.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
-  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac };
+  for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
+  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {
     writeFileSync("adsb.json", JSON.stringify({ updated: Math.round(Date.now() / 1000), ...body }));
