@@ -107,10 +107,13 @@ while (Date.now() - t0 < RUN_MS) {
     if (N.mins >= toMin(f.t) - 40 && (N.mins <= toMin(f.t) + f.dur + 30 || (lo && !state.atd[f.n] && N.mins <= toMin(f.t) + 600))) want.push({ no: f.n, kind: "out" });
   }
   // رحلات أمس اللي عدّت منتصف الليل وهي متأخرة أو في الجو
+  // FR24 أحياناً ينقل الرحلة المتأخرة ليوم اليوم (مثل NP109): نأخذها من جدول اليوم إذا رقمها مو من رحلات اليوم
+  const todayNos = new Set(flightsOn(N.iso, N.dow).flatMap((f) => [f.n, f.ino]));
+  const lateY = (no, base) => { const t = !todayNos.has(no) && late(state.fr, no); if (t) return (P.fr[no] = { ...t }); const e = late(P.fr, no); return e && e.t && tMin(e.t, base) >= 1380 ? e : null; };
   if (P) for (const f of flightsOn(Y.iso, Y.dow)) {
-    const li = f.ino && late(P.fr, f.ino), lo = late(P.fr, f.n);
-    if (f.ino && li && !P.ata[f.ino]) want.push({ no: f.ino, kind: "in", P });
-    if ((lo || li || (f.ino && P.ata[f.ino])) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
+    const li = f.ino && f.ia && lateY(f.ino, toMin(f.ia)), lo = lateY(f.n, toMin(f.t));
+    if (li && !P.ata[f.ino]) want.push({ no: f.ino, kind: "in", P });
+    if ((lo || li) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
   }
   const ac = {};
   const FR = (await fr24Feed([...new Set(want.map((w) => cs(w.no)))])) || {};

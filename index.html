@@ -2017,7 +2017,7 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);
   const isToday0=iso(date)===iso(TODAY);
   /* رحلة أمس المتأخرة اللي عدّت منتصف الليل (متأخرة أو في الجو) تنعامل كرحلة حية لين 12 الظهر */
   const yF=!isToday0&&iso(date)===iso(addDays(TODAY,-1))&&NOW.mins<720?LVof(date).flights:null;
-  const yLive=!!yF&&[yF[f.n],f.ino&&yF[f.ino]].some(x=>x&&["delayed","departed"].includes(x.s));
+  const yLive=!!yF&&[yF[f.n],f.ino&&yF[f.ino]].some(x=>x&&["delayed","departed"].includes(x.s)&&(!x.t||tm(String(x.t).replace(/[~@≈]/g,""))<720));
   const isToday=isToday0||yLive,off=yLive?1440:0,nowM=NOW.mins+off,wrap=m=>off&&m<720?m+1440:m;
   const LV=yLive?yF:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{};
   /* which leg to follow: the departure once it has left; before that, the inbound aircraft heading to AJF (and while it is still late on its way) */
