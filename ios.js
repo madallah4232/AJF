@@ -80,19 +80,19 @@
     try{b.animate([{left:b.style.left,top:b.style.top},{left:r.left+"px",top:r.top+"px"}],{duration:180,easing:"ease-out"}).onfinish=fin}catch(e){fin()}}
 
   /* ---------- حركة فتح ورجوع مثل الآيفون (من اليسار في العربي) ---------- */
-  const shown=new WeakSet();
+  const shown=new WeakSet();let wxPlace=()=>{};
   function push(el){try{el.animate([{transform:"translateX(-100%)"},{transform:"none"}],{duration:DUR,easing:EASE})}catch(e){}}
   function reset(el){try{el.getAnimations().forEach(a=>a.cancel())}catch(e){}el.style.transform="";el.__iosSw=0}
   function watch(el){if(el.__iosW)return;el.__iosW=1;
     if(!el.hidden)shown.add(el);
-    new MutationObserver(()=>{
+    new MutationObserver(()=>{wxPlace();
       if(el.hidden){shown.delete(el);reset(el);return}
       if(el.classList.contains("out")){if(el.__iosSw)return;try{el.animate([{transform:"none"},{transform:"translateX(-100%)"}],{duration:250,easing:"ease-in",fill:"forwards"})}catch(e){}return}
       if(!shown.has(el)){shown.add(el);push(el)}
     }).observe(el,{attributes:true,attributeFilter:["hidden","class"]})}/* بدون subtree: ما يراقب محتوى الكوردنيتر شيت */
   function scan(){document.querySelectorAll(FULL).forEach(watch)}
   /* الشاشات اللي تنضاف لاحقاً للصفحة: نراقب أبناء body المباشرين فقط */
-  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&n.matches&&n.matches(FULL)){watch(n);if(!n.hidden){shown.add(n);push(n)}}})
+  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&n.matches&&n.matches(FULL)){watch(n);wxPlace();if(!n.hidden){shown.add(n);push(n)}}})
     .observe(document.body,{childList:true});
 
   /* ---------- السحب من طرف الشاشة للرجوع ---------- */
@@ -126,23 +126,42 @@
   if(typeof svgI==="undefined")window.svgI=(p,s)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
 
-  /* ---------- لوحة الرحلات: الطقس أيقونة صغيرة فيها الدرجة، وبالضغط تنفتح نفس بطاقة الطقس كاملة ---------- */
+  /* ---------- الطقس: أيقونة صغيرة فيها الدرجة تظهر في الرئيسية وفي كل اللوحات، وبالضغط تنفتح بطاقة الطقس كاملة ----------
+     إذا فيه حالة مؤثرة (مطر، رعد، ضباب، غبار، رياح قوية، حر شديد) تكبر الأيقونة شوي ويطلع تحتها اسم الحالة
+     🔋 ما فيه أي مؤقت: تتحدث فقط لما الطقس ينرسم من جديد (كل 10 دقائق) أو لما تتنقل بين اللوحات */
   const LVC=["#30d158","#e8c547","#ff9f0a","#ff453a"];
+  const WXS={ts:"رعد وبرق",fog:"ضباب",dust:"غبار",heat:"حر شديد"};
+  function wxNote(){try{if(typeof WX==="undefined"||!WX.ok||!WX.cur)return null;
+      return wxHaz(WX.cur).find(x=>x.k==="ts"||x.k==="rain"||x.k==="fog"||x.k==="dust"||(x.k==="wind"&&x.lv>=2)||(x.k==="heat"&&x.lv>=2))||null}catch(e){return null}}
   function wxBuild(){const wx=$("wx"),sr=document.querySelector(".top .search");if(!wx||!sr||$("iosWx"))return;
     const c=document.createElement("button");c.className="ios-wxc";c.id="iosWx";c.setAttribute("aria-label","طقس الساحة");
-    c.innerHTML=`<i></i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg><b>--°</b>`;
-    const row=document.createElement("div");row.className="ios-srow";sr.before(row);row.appendChild(sr);row.appendChild(c);/* الطقس جنب خانة البحث */
+    c.innerHTML=`<i></i><span class="r1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg><em></em><b>--°</b></span><small></small>`;
+    const row=document.createElement("div");row.className="ios-srow";sr.before(row);row.appendChild(sr);
     const bg=document.createElement("div");bg.className="ios-wxbg";bg.id="iosWxBg";document.body.appendChild(bg);
     const x=document.createElement("button");x.className="ios-wxx";x.textContent="تم";wx.appendChild(x);document.body.appendChild(wx);/* البطاقة نفسها تنتقل لتكون نافذة من تحت */
-    const open=()=>{H.classList.add("ios-wx");try{wx.animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:DUR,easing:EASE})}catch(e){}};
+    const open=()=>{H.classList.add("ios-wx");wx.scrollTop=0;try{wx.animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:DUR,easing:EASE})}catch(e){}};
     const close=()=>H.classList.remove("ios-wx");
     c.onclick=open;bg.onclick=close;x.onclick=close;
-    /* يتحدث فقط لما الطقس نفسه ينرسم من جديد */
-    const sync=()=>{const t=wx.querySelector(".tmp"),l=wx.querySelector(".wx-lv"),lv=l?+l.dataset.lv||0:0;
+    let lastK="";
+    const sync=()=>{const t=wx.querySelector(".tmp"),l=wx.querySelector(".wx-lv"),lv=l?+l.dataset.lv||0:0,n=wxNote();
       c.querySelector("b").textContent=t?(t.firstChild&&t.firstChild.textContent||t.textContent).replace(/[^\d\-]/g,"")+"°":"--°";
-      c.style.setProperty("--lv",LVC[lv]||LVC[0]);c.classList.toggle("alert",lv>0)};
-    new MutationObserver(sync).observe(wx.querySelector(".wx-in"),{childList:true});sync()}
-
+      const nl=n?Math.max(n.lv,1):lv;
+      c.style.setProperty("--lv",LVC[nl]||LVC[0]);c.classList.toggle("alert",lv>0||!!n);c.classList.toggle("big",!!n);
+      c.querySelector("em").textContent=n?n.ic:"";c.querySelector("small").textContent=n?(WXS[n.k]||n.t.split(" · ")[0]):"";
+      c.setAttribute("aria-label",n?"تنبيه طقس: "+n.t+" — اضغط للتفاصيل":"طقس الساحة");
+      /* لفت انتباه: نبضة قصيرة 3 مرات فقط لما تظهر حالة جديدة */
+      const k=n?n.k+n.lv:"";if(k&&k!==lastK){try{c.animate([{transform:"scale(1)"},{transform:"scale(1.12)"},{transform:"scale(1)"}],{duration:700,iterations:3,easing:"ease-in-out"})}catch(e){}}lastK=k};
+    new MutationObserver(sync).observe(wx.querySelector(".wx-in"),{childList:true});sync();
+    /* مكان الأيقونة: فوق الشاشة الظاهرة حالياً (الرئيسية، لوحة الرحلات، أو أي لوحة مفتوحة) */
+    let pend=0;
+    const place=()=>{pend=0;const el=top(),hub=$("hub");let host=null,first=false;
+      if(el){host=el.querySelector(".trk-top")}
+      else if(hub&&!hub.hidden){host=hub.querySelector(".hub-top .r");first=true}
+      if(!host)host=row;
+      if(c.parentNode!==host){if(first)host.prepend(c);else host.appendChild(c)}};
+    wxPlace=()=>{if(!pend){pend=1;requestAnimationFrame(place)}};
+    const hub=$("hub");if(hub)new MutationObserver(wxPlace).observe(hub,{attributes:true,attributeFilter:["hidden"]});
+    place()}
   function init(){homeBuild();scan();gateWatch();wxBuild()}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

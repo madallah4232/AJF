@@ -125,11 +125,24 @@ html.ios #hubHome::after{content:"الرئيسية"!important;display:block!impo
 /* الطقس: أيقونة صغيرة بالدرجة + نفس البطاقة تنفتح من تحت */
 html.ios .ios-srow{display:flex;gap:8px;align-items:center;margin-top:12px}
 html.ios .ios-srow .search{flex:1;min-width:0;margin-top:0}
-html.ios .ios-wxc{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 12px 0 10px;border-radius:10px;background:var(--ios-fill);color:var(--ios-label);font:600 15px var(--ios-font);direction:ltr;position:relative}
+html.ios .ios-wxc{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;height:38px;padding:0 12px 0 10px;border-radius:10px;background:var(--ios-fill);color:var(--ios-label);font:600 15px var(--ios-font);direction:ltr;position:relative;-webkit-tap-highlight-color:transparent}
+html.ios .ios-wxc .r1{display:flex;align-items:center;gap:4px}
 html.ios .ios-wxc svg{color:#ffd60a}
+html.ios .ios-wxc em{font-style:normal;font-size:16px;line-height:1}
+html.ios .ios-wxc em:empty,html.ios .ios-wxc small:empty{display:none}
 html.ios .ios-wxc i{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--lv,#30d158);display:none}
 html.ios .ios-wxc.alert i{display:block}
 html.ios .ios-wxc.alert{color:var(--lv)}
+/* حالة مؤثرة: الأيقونة تكبر شوي ويظهر اسم الحالة تحت الدرجة */
+html.ios .ios-wxc.big{height:46px;padding:0 12px;border-radius:12px;gap:1px;background:color-mix(in srgb,var(--lv) 22%,#1c1c1e);box-shadow:inset 0 0 0 1.5px var(--lv)}
+html.ios .ios-wxc.big svg{display:none}
+html.ios .ios-wxc.big b{font-size:16px;color:#fff}
+html.ios .ios-wxc.big small{font:700 11.5px/1.1 var(--ios-font);color:var(--lv);direction:rtl;white-space:nowrap}
+/* داخل شريط أي لوحة وفي أعلى الرئيسية */
+html.ios .trk-top>.ios-wxc{margin-inline-start:auto}
+html.ios .trk-top>div{min-width:0}
+html.ios .hub-top .r .ios-wxc{height:36px}
+html.ios .hub-top .r .ios-wxc.big{height:46px}
 html.ios .wrap>.wx,html.ios body>.wx{display:none!important}
 html.ios.ios-wx body>.wx{display:block!important;position:fixed!important;z-index:41;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:88vh;overflow-y:auto;
   border-radius:16px 16px 0 0!important;padding-bottom:env(safe-area-inset-bottom);background:var(--ios-card)!important}

@@ -3879,8 +3879,10 @@ function wxHaz(h){
   else if(!isTS(h.code)&&(r>=1||h.code===63||h.code===81))out.push({lv:1,k:"rain",ic:"🌦️",ref:"GOM 6.3.6.2",t:"مطر · ساحة زلقة",v:r.toFixed(1)+" mm/h",a:[["وقت إضافي لكل أنشطة الساحة وحذر بالمشي","الكل"],["مسافة توقف أطول للمعدات عند الاقتراب من الطائرة","المعدات"],["إغلاق الأبواب والعنابر بأسرع وقت لمنع دخول المطر","التحميل"],["تغطية عربات الأمتعة","التحميل"]]});
   /* الغبار والرؤية من الرصد الرسمي (METAR) فقط — نماذج التنبؤ غير دقيقة فيهما */
   const v=h.obs?h.vis:null,du=h.obs&&h.dustObs,vs=v!=null?(v>=1000?(v/1000).toFixed(1)+"كم":Math.round(v)+"م"):"";
-  if((v!=null&&v<1000)||(h.obs&&h.storm))out.push({lv:3,k:"dust",ic:"🌫️",ref:"GOM 6.3.6.7",t:"عاصفة رملية",v:vs?"رؤية "+vs:"",a:[["العاملين بالخارج يحتمون عند وصول العاصفة","الكل"],["تجنب القيادة بالساحة، وإذا لازم كل الأضواء مشغلة","المعدات"],["نظارات وكمامات وملابس مغطية (PPE)","الكل"],["لا قيادة على الطرق الخارجية أو عبور مناطق المناورة بدون إذن المطار","المعدات"],["الاستئناف بعد إشارة All Clear من العمليات","المشرف"]]});
-  else if((v!=null&&v<3000)||(du&&v!=null&&v<5000))out.push({lv:2,k:"dust",ic:"🌫️",ref:"GOM 6.3.6.4",t:du?"غبار · رؤية منخفضة":"رؤية منخفضة",v:vs?"رؤية "+vs:"",a:[["أقل عدد ممكن من المعدات بالساحة","المعدات"],["تخفيض السرعة بشكل كبير وتشغيل كل الأضواء","المعدات"],["حذر عند التقاطعات وعبور ممرات الطائرات، ونظافة الزجاج","المعدات"],["نظارات وكمامات للعاملين","الكل"]]});
+  const fg=h.obs&&(h.fog||(h.mist&&v!=null&&v<5000));/* ضباب: من METAR فقط */
+  if(fg)out.push({lv:h.fog?(v!=null&&v<1000?3:2):1,k:"fog",ic:"🌫️",ref:"GOM 6.3.6.4",t:h.fog?"ضباب":"ضباب خفيف",v:vs?"رؤية "+vs:"",a:[["تخفيض السرعة بشكل كبير وتشغيل كل الأضواء والفلاشر","المعدات"],["أقل عدد ممكن من المعدات بالساحة","المعدات"],["حذر عند التقاطعات وعبور ممرات الطائرات، ونظافة الزجاج","المعدات"],["التقيد بتعليمات المطار للرؤية المنخفضة","المشرف"]]});
+  if((!fg&&v!=null&&v<1000)||(h.obs&&h.storm))out.push({lv:3,k:"dust",ic:"🌫️",ref:"GOM 6.3.6.7",t:"عاصفة رملية",v:vs?"رؤية "+vs:"",a:[["العاملين بالخارج يحتمون عند وصول العاصفة","الكل"],["تجنب القيادة بالساحة، وإذا لازم كل الأضواء مشغلة","المعدات"],["نظارات وكمامات وملابس مغطية (PPE)","الكل"],["لا قيادة على الطرق الخارجية أو عبور مناطق المناورة بدون إذن المطار","المعدات"],["الاستئناف بعد إشارة All Clear من العمليات","المشرف"]]});
+  else if((!fg&&v!=null&&v<3000)||(du&&v!=null&&v<5000))out.push({lv:2,k:"dust",ic:"🌫️",ref:"GOM 6.3.6.4",t:du?"غبار · رؤية منخفضة":"رؤية منخفضة",v:vs?"رؤية "+vs:"",a:[["أقل عدد ممكن من المعدات بالساحة","المعدات"],["تخفيض السرعة بشكل كبير وتشغيل كل الأضواء","المعدات"],["حذر عند التقاطعات وعبور ممرات الطائرات، ونظافة الزجاج","المعدات"],["نظارات وكمامات للعاملين","الكل"]]});
   const fe=h.feel!=null?h.feel:h.temp;
   if(fe>=46)out.push({lv:2,k:"heat",ic:"🔥",ref:"GOM 6.3.6.5",t:"إجهاد حراري",v:"المحسوسة "+Math.round(fe)+"°",a:[["شرب الماء قبل الدوام وطوال الوردية","الكل"],["تدوير العمل ومراقبة العاملين","المشرف"],["استراحات كافية وتهوية وظل بين المهام","المشرف"],["ملابس فضفاضة ومناسبة","الكل"]]});
   else if(fe>=40)out.push({lv:1,k:"heat",ic:"☀️",ref:"GOM 6.3.6.5",t:"حرارة مرتفعة",v:"المحسوسة "+Math.round(fe)+"°",a:[["ماء للعاملين طوال الوردية","المشرف"],["استراحات في الظل بين المهام","المشرف"]]});
@@ -3918,8 +3920,9 @@ function parseMetar(M){
   const mv=raw.match(/\s(\d{4})(?:NDV)?\s/);if(!/CAVOK/.test(raw)&&mv)vis=+mv[1]===9999?10000:+mv[1];/* الرؤية بالمتر من نص METAR */
   const ts=/\bTS|VCTS/.test(wx),heavy=/\+(SH|TS)?RA/.test(wx),rain=/(^|\s|-|\+)(SH|TS)?RA\b|DZ/.test(wx);
   const dustObs=/\b(BL)?(DU|SA)\b|\bDS\b|\bSS\b|BLDU|BLSA|\bPO\b/.test(wx),storm=/\bDS\b|\bSS\b/.test(wx);
+  const fog=/(^|\s)(FZ|MI|BC|PR)?FG\b/.test(wx),mist=/\bBR\b/.test(wx);/* ضباب / شبورة من الرصد الرسمي */
   const code=ts?95:heavy?65:rain?(/-/.test(wx)?61:63):null;
-  return{src:"metar",obs:true,raw,time:M.reportTime||"",temp:M.temp,dewp:M.dewp,ws:+M.wspd||0,wd:typeof M.wdir==="number"?M.wdir:null,wg:+M.wgst||+M.wspd||0,vis,dustObs,storm,haze:/\bHZ\b/.test(wx),code:code!=null?code:undefined,rain:heavy?8:rain?1:0,
+  return{src:"metar",obs:true,raw,time:M.reportTime||"",temp:M.temp,dewp:M.dewp,ws:+M.wspd||0,wd:typeof M.wdir==="number"?M.wdir:null,wg:+M.wgst||+M.wspd||0,vis,dustObs,storm,fog,mist,haze:/\bHZ\b/.test(wx),code:code!=null?code:undefined,rain:heavy?8:rain?1:0,
     rh:M.temp!=null&&M.dewp!=null?Math.round(100*Math.exp(17.625*M.dewp/(243.04+M.dewp))/Math.exp(17.625*M.temp/(243.04+M.temp))):undefined};
 }
 function wxAt(dayIso,mins){return WX.hours.find(x=>x.day===dayIso&&x.hr===Math.floor(mins/60)%24)}
