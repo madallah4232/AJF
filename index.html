@@ -1985,9 +1985,12 @@ let REGA={};try{REGA=JSON.parse(localStorage.getItem("ajf_reg")||"{}")}catch(e){
 const regFix=v=>{v=String(v||"").toUpperCase().replace(/\s/g,"");if(!/^[A-Z0-9-]{4,10}$/.test(v))return"";
   if(!v.includes("-")&&/^(HZ|SU|A6|A7|A9|A4|JY|OD|ST|AP|VT|TC|EP|YI|9K|5A|7T|CN|TS)[A-Z0-9]{3,}$/.test(v))v=v.slice(0,2)+"-"+v.slice(2);return v};
 function applyRelayREG(){
-  if(!RELAY||!RELAY.reg||RELAY.date!==iso(TODAY))return;let hit=false;
-  for(const f of flightsOn(TODAY)){const v=regFix((f.ino&&RELAY.reg[f.ino])||RELAY.reg[f.n]);if(!v)continue;const k=iso(TODAY)+"_"+f.n;
-    if(REGA[k]!==v){REGA[k]=v;hit=true}}
+  if(!RELAY||RELAY.date!==iso(TODAY))return;let hit=false;
+  const put=(f,D,raw)=>{const v=regFix(raw);if(!v)return;const k=iso(D)+"_"+f.n;if(REGA[k]!==v){REGA[k]=v;hit=true}};
+  if(RELAY.reg)for(const f of flightsOn(TODAY))put(f,TODAY,(f.ino&&RELAY.reg[f.ino])||RELAY.reg[f.n]);
+  /* رحلة أمس المتأخرة: التسجيل من prev في الوسيط */
+  const Y=addDays(TODAY,-1),P=RELAY.prev;
+  if(P&&P.fr&&P.date===iso(Y))for(const f of flightsOn(Y))if(csLate(f,Y))put(f,Y,(f.ino&&P.fr[f.ino]&&P.fr[f.ino].reg)||(P.fr[f.n]&&P.fr[f.n].reg));
   if(!hit)return;const keep=iso(new Date(Date.now()-3*864e5));for(const k in REGA)if(k.slice(0,10)<keep)delete REGA[k];
   try{localStorage.setItem("ajf_reg",JSON.stringify(REGA))}catch(e){}
   if(!$("cs").hidden&&csCur&&!((CSV[iso(csCur.date)+"_"+csCur.f.n]||{}).reg)){const a=document.activeElement;if(!(a&&$("csBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))renderCS()}
@@ -2207,7 +2210,7 @@ function inboundInfo(f,date){
   if(loc&&!String(loc).startsWith("~")&&!(L&&L.s==="landed"&&isCert(L)))return{m:tm(loc),kind:"adsb"};/* رصد ADS-B دقيق يتقدم على التقديري */
   if(L&&L.s==="landed"&&L.t)return{m:tm(L.t),kind:L.fix?"manual":isCert(L)?"exact":"fr24"};if(loc)return{m:tm(loc),kind:String(loc).startsWith("~")?"approx":"adsb"};
   if(past){/* رحلة أمس المتأخرة بعد منتصف الليل: يظهر الوصول المتوقع */
-    if(L&&(L.s==="departed"||L.s==="delayed")&&L.t&&!isNaN(tm(L.t))){let m=tm(L.t);if(m<toMin(f.ia)-720)m+=1440;return{m,kind:"eta"}}
+    if(L&&(L.s==="departed"||L.s==="delayed")&&L.t&&!isNaN(tm(L.t))){let m=tm(L.t);if(m<toMin(f.ia)-720)m+=1440;return{m,kind:csLate(f,date)&&nowMin()>=m%1440+3?"approx":"eta"}}
     return LV(date).date?{m:toMin(f.ia),kind:"sched"}:null}
   const eta=LIVE_ETA[f.ino]!=null?LIVE_ETA[f.ino]:L&&(L.s==="departed"||L.s==="delayed")&&L.t?tm(L.t):null;
   const sta=toMin(f.ia);
@@ -2331,7 +2334,7 @@ ajfPulse(()=>{if(!DEMO&&AUTH.tok){if(csEco()){csSync();return}loadRelay();loadSh
 
 /* 🔋 وضع الشيت الموفّر: الشيت مفتوح والطائرة هبطت (أو رحلة يوم سابق) ← نوقف تتبع الطائرة وجدول الحالة والتعاميم،
    والشيت يتحدث كل دقيقتين فقط + فوراً عند الحفظ أو الرجوع للتطبيق أو زر 🔄. الشريحة ترتاح بدل ما تصحى كل 10-20 ثانية */
-function csEco(){try{if(!csCur||$("cs").hidden)return false;const{f,date}=csCur;if(iso(date)!==iso(TODAY)||!f.ino)return true;return hm(csData(f,date).ata)}catch(e){return false}}
+function csEco(){try{if(!csCur||$("cs").hidden)return false;const{f,date}=csCur;if(!csLive(f,date)||!f.ino)return true;return hm(csData(f,date).ata)}catch(e){return false}}
 /* اللوحة اللي تحت الشيت ما تنرسم وهي مخفية — نرسمها مرة وحدة لما يرجع الموظف */
 let csDirty=false;function bgRender(){if(!$("cs").hidden){csDirty=true;return}if(!open)render();renderNext()}
 /* كمّل من حيث وقفت: نتذكر الشيت المفتوح عشان لو قفل الجوال أو أعاد الآيفون تحميل التطبيق يرجع عليه مباشرة */
@@ -2355,6 +2358,9 @@ const CS_ROWS=[["open","Open Door","act.open.s",null,"open",null],["dp","Passeng
 const CS_CHK=[["gse","GSE Dispatched"],["gate","Gate Free"],["insp","Inspection CGO/Mail"],["bag","Baggage Assembly"],["info","Info On/Bound CGO/Mail/Bags"],["spx","Special Pax Srvc (WCH/OP/…)"]];
 let csCur=null;
 const hm=v=>/^\d{2}:\d{2}$/.test(v||"");
+/* رحلة أمس المسائية المتأخرة اللي عدّت منتصف الليل: تنعامل كرحلة حية لين 12 الظهر */
+function csLate(f,date){if(iso(date)!==iso(addDays(TODAY,-1))||NOW.mins>=720||toMin(f.t)<720)return false;const L=LV(date).flights;return[L[f.n],f.ino&&L[f.ino]].some(x=>!!(x&&["delayed","departed","landed"].includes(x.s)&&x.t&&tm(x.t)<720))}
+const csLive=(f,date)=>iso(date)===iso(TODAY)||csLate(f,date);
 function csPlan(f,d){
   const ata=hm(d.ata)?toMin(d.ata):f.ia?toMin(f.ia):null;if(ata==null)return{};
   const door=doorAt(f,ata);
@@ -2374,14 +2380,14 @@ function openCS(f,date){ajfAct("cs",f&&f.n);
 }
 function csDerived(f,d){
   const atd=hm(d.atd)?d.atd:d.act.push&&hm(d.act.push.s)?d.act.push.s:"";
-  const dly=atd?Math.max(0,toMin(atd)-toMin(f.t)):null;
+  let dly=atd?toMin(atd)-toMin(f.t):null;if(dly!=null){if(dly<-720)dly+=1440;dly=Math.max(0,dly)}
   const gt=hm(d.ata)&&atd?toMin(atd)-toMin(d.ata):null;
   return{atd,dly,gt};
 }
 /* ⏱ العد التنازلي المصغّر في الشيت (نفس قواعد الدوران) — يتحدث مرة كل دقيقة فقط، بدون إنترنت ولا حركة، ويتوقف إذا الشاشة مقفلة أو الشيت مقفول */
 let csCdT=0;
 function csCdView(){
-  if(!csCur)return null;const{f,date}=csCur;if(iso(date)!==iso(TODAY)||!f.ino||!f.ia||f.off)return null;
+  if(!csCur)return null;const{f,date}=csCur;if(!csLive(f,date)||!f.ino||!f.ia||f.off)return null;
   const d=csData(f,date),V=CSV[iso(date)+"_"+f.n]||{},now=nowMin(),wrap=x=>{while(x>720)x-=1440;while(x<-720)x+=1440;return x};
   let ata=null,est=false;const I=inboundInfo(f,date);
   if(hm(d.ata)){ata=toMin(d.ata);est=!hm(V.ata)&&!certI(I)}
