@@ -1625,12 +1625,13 @@ function validSched(j){
       if(!Number.isInteger(f.dur)||f.dur<20||f.dur>600)throw 0;
       if(!Array.isArray(f.days)||!f.days.length||!f.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6))throw 0;
       if(f.start!=null&&!DT.test(f.start)||f.until!=null&&!DT.test(f.until))throw 0;
+      if(f.extra!=null&&(!Array.isArray(f.extra)||f.extra.length>60||!f.extra.every(d=>DT.test(d))))throw 0;
       if(f.note!=null&&f.note!==""&&!STR(f.note))throw 0;
       const o={airline:f.airline,no:f.no,inNo:f.inNo,inArr:f.inArr,dest:f.dest,iata:f.iata,time:f.time,dur:f.dur,days:[...new Set(f.days)].sort(),
         c:C[f.c]||(/^#[0-9a-f]{6}$/i.test(f.c||"")?f.c:C.sv),note:f.note||""};
       const alt=map(f.alt,HM),altNo=map(f.altNo,NO),inAlt=map(f.inAlt,HM),inAltNo=map(f.inAltNo,NO);
       if(alt)o.alt=alt;if(altNo)o.altNo=altNo;if(inAlt)o.inAlt=inAlt;if(inAltNo)o.inAltNo=inAltNo;
-      if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.est===true)o.est=true;
+      if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.extra&&f.extra.length)o.extra=[...new Set(f.extra)].sort();if(f.est===true)o.est=true;
       if(f.cxl!=null){if(!Array.isArray(f.cxl)||f.cxl.length>60||!f.cxl.every(d=>DT.test(d)))throw 0;if(f.cxl.length)o.cxl=[...new Set(f.cxl)].sort()}
       return o});
     if(new Set(out.map(f=>f.no)).size!==out.length)return null;
@@ -1640,7 +1641,7 @@ function validSched(j){
 function useSched(s){FLIGHTS.splice(0,FLIGHTS.length,...s.flights);if(s.rev)window.REV=s.rev;buildCxl()}
 /* إلغاء يوم محدد من الجدول (حقل cxl: ["YYYY-MM-DD"]) — يُطبَّق على رحلة المغادرة والقادمة لذاك اليوم */
 var CXL={};
-function buildCxl(){const o={};FLIGHTS.forEach(f=>(f.cxl||[]).forEach(d=>{const w=new Date(d+"T00:00:00Z").getUTCDay();if(!f.days.includes(w))return;const m=o[d]=o[d]||{};m[f.altNo&&f.altNo[w]||f.no]=1;m[f.inAltNo&&f.inAltNo[w]||f.inNo]=1}));{const m=o[TEST_DAY]=o[TEST_DAY]||{};m[TEST_FL.no]=1;m[TEST_FL.inNo]=1}CXL=o}
+function buildCxl(){const o={};FLIGHTS.forEach(f=>(f.cxl||[]).forEach(d=>{const w=new Date(d+"T00:00:00Z").getUTCDay();if(!f.days.includes(w)&&!(f.extra&&f.extra.includes(d)))return;const m=o[d]=o[d]||{};m[f.altNo&&f.altNo[w]||f.no]=1;m[f.inAltNo&&f.inAltNo[w]||f.inNo]=1}));{const m=o[TEST_DAY]=o[TEST_DAY]||{};m[TEST_FL.no]=1;m[TEST_FL.inNo]=1}CXL=o}
 buildCxl();
 try{const s=validSched(JSON.parse(localStorage.getItem("ajf_sched")||"null"));if(s)useSched(s)}catch(e){}
 
@@ -1681,7 +1682,7 @@ setInterval(dayCheck,60e3);document.addEventListener("visibilitychange",()=>{if(
 /* what flies on a given date */
 function flightsOn(date,{all=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
-  return src.filter(f=>f.days.includes(dow)&&(!f.until||k<=f.until)&&(all||!f.start||k>=f.start))
+  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&(!f.until||k<=f.until)&&(all||!f.start||k>=f.start))
     .map(f=>({...f,t:f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start)}))
     .sort((a,b)=>a.t.localeCompare(b.t));
 }
