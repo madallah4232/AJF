@@ -24,7 +24,7 @@ async function rpc(fn, args) {
   return r.json();
 }
 // جدول الرحلات من Google Sheet (نفس مصدر التطبيق)، كل 30 دقيقة، وإلا جدول index.html
-async function loadSched(fallback) {
+export async function loadSched(fallback) {
   if (sched && Date.now() - schedAt < 30 * 60e3) return sched;
   try {
     const t = await (await fetch(SCHED + "&t=" + Date.now(), { signal: AbortSignal.timeout(10000) })).text();

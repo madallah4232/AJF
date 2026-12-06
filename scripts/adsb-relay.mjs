@@ -2,7 +2,7 @@
 // يكتب adsb.json في فرع live كل ~30 ثانية + جدول FR24 الفعلي (fr) كل دقيقة، ويرصد وقت الهبوط الفعلي (ATA) والإقلاع (ATD) في الجوف.
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync, execFileSync } from "node:child_process";
-import { pushTick } from "./push.mjs";
+import { pushTick, loadSched } from "./push.mjs";
 
 const html = readFileSync("index.html", "utf8");
 const grab = (re) => { const m = html.match(re); if (!m) throw new Error("parse " + re); return m[0]; };
@@ -19,9 +19,48 @@ const cs = (n) => (ICAO[n.slice(0, 2)] || n.slice(0, 2)) + n.slice(2);
 const R = Math.PI / 180;
 const dist = (a, b) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * R / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin((b[1] - a[1]) * R / 2) ** 2));
 function riyadh(ms = Date.now()) { const d = new Date(ms + 3 * 3600e3); return { iso: d.toISOString().slice(0, 10), dow: d.getUTCDay(), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+// الجدول الفعلي من Google Sheet (نفس مصدر التطبيق وتنبيهات الجوال)، وإذا ما توفر أو كان ناقص نرجع للجدول المدمج في index.html
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const okFlight = (f) => f && HM.test(f.time) && Number.isInteger(f.dur) && Array.isArray(f.days) && (!f.inArr || HM.test(f.inArr));
+let FL = FLIGHTS;
+async function refreshSched() { const s = await loadSched(FLIGHTS); FL = Array.isArray(s) && s.length && s.every(okFlight) ? s : FLIGHTS; }
 function flightsOn(iso, dow) {
-  return FLIGHTS.filter((f) => f.days.includes(dow) && (!f.until || iso <= f.until) && (!f.start || iso >= f.start))
+  return FL.filter((f) => f.days.includes(dow) && (!f.until || iso <= f.until) && (!f.start || iso >= f.start) && !(f.cxl || []).includes(iso))
     .map((f) => ({ n: (f.altNo && f.altNo[dow]) || f.no, t: (f.alt && f.alt[dow]) || f.time, ino: (f.inAltNo && f.inAltNo[dow]) || f.inNo, ia: (f.inAlt && f.inAlt[dow]) || f.inArr, dur: f.dur }));
+}
+// ⏱️ نافذة الرحلات: الوسيط يشتغل بس من قبل كل رحلة لين بعدها (نفس حدود المراقبة تحت + هامش)، وبرّاها يطلع بنفسه
+function inWindow(N) {
+  const on = (iso, dow, m) => flightsOn(iso, dow).some((f) => {
+    const a = Math.min(f.ia ? toMin(f.ia) - 200 : 1e9, toMin(f.t) - 40) - 20, b = toMin(f.t) + f.dur + 45;
+    return m >= a && m <= b;
+  });
+  const Y = riyadh(Date.now() - 864e5);
+  return on(N.iso, N.dow, N.mins) || on(Y.iso, Y.dow, N.mins + 1440); // رحلات أمس اللي تمتد بعد منتصف الليل
+}
+// 🌦️ الرصد الرسمي لمطار الجوف (METAR/TAF) كل 20 دقيقة وقت الرحلات ← wx.json في main
+// (مهمة METAR المجدولة باقية احتياط، بس GitHub يأخرها ساعات فما نعتمد عليها وقت الرحلات)
+const WXD = "/tmp/ajf-wx";
+let wxAt = 0, wxLast = "";
+async function wxTick() {
+  if (Date.now() - wxAt < 20 * 60e3) return;
+  wxAt = Date.now();
+  const j = async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); const x = r.ok ? await r.json() : []; return Array.isArray(x) ? x : []; } catch { return []; } };
+  const m = await j("https://aviationweather.gov/api/data/metar?ids=OESK&format=json&hours=3");
+  const t = await j("https://aviationweather.gov/api/data/taf?ids=OESK&format=json");
+  if (!m.length && !t.length) return;
+  const key = JSON.stringify([m, t]);
+  if (key === wxLast) return;
+  try {
+    sh("git fetch -q --depth 1 origin +main:refs/remotes/origin/main");
+    sh(`git -C ${WXD} checkout -q -f --detach origin/main 2>/dev/null || git worktree add -q -f --detach ${WXD} origin/main`);
+    let old = {}; try { old = JSON.parse(readFileSync(WXD + "/wx.json", "utf8")); } catch {}
+    if (JSON.stringify([old.metar, old.taf]) !== key) {
+      writeFileSync(WXD + "/wx.json", JSON.stringify({ fetched: new Date().toISOString().slice(0, 19) + "Z", metar: m, taf: t }, null, 2) + "\n");
+      sh(`git -C ${WXD} add wx.json && git -C ${WXD} commit -q -m "METAR OESK update [skip ci]" && git -C ${WXD} push -q origin HEAD:main`);
+      console.log("wx: METAR updated");
+    }
+    wxLast = key;
+  } catch (e) { console.log("wx failed", e.message); wxAt = Date.now() - 17 * 60e3; } // نعيد بعد 3 دقائق
 }
 async function get(c) {
   for (const u of ["https://api.adsb.lol/v2/callsign/", "https://opendata.adsb.fi/api/v2/callsign/"]) {
@@ -88,8 +127,9 @@ try {
   if (old.date === riyadh().iso) state = { ...state, ...old, prev: old.prev ? { air: {}, low: {}, ...old.prev } : undefined };
   else if (old.date === Y0().iso) state.prev = prevOf(old); // التشغيل بدأ بعد منتصف الليل: بيانات أمس تكمل
 } catch {}
-let lastOut = "", nearPrev = false;
+let lastOut = "", nearPrev = false, idleAt = 0, idleExit = false;
 while (Date.now() - t0 < RUN_MS) {
+  await refreshSched(); // كل 30 دقيقة فعلياً (التخزين داخل loadSched)
   const loop = Date.now(), N = riyadh();
   // منتصف الليل: بيانات أمس تنتقل لـ prev عشان الرحلات المتأخرة تكمل مراقبتها بعد 12
   if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
@@ -115,6 +155,11 @@ while (Date.now() - t0 < RUN_MS) {
     if (li && !P.ata[f.ino]) want.push({ no: f.ino, kind: "in", P });
     if ((lo || li) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
   }
+  // برّا نافذة الرحلات وما فيه رحلة نتابعها (ولا متأخرة) 3 دقائق متواصلة ← نطلع، والجدولة تشغّلنا قبل الرحلة الجاية
+  if (want.length || inWindow(N)) idleAt = 0;
+  else if (!idleAt) idleAt = loop;
+  else if (loop - idleAt >= 3 * 60e3) { idleExit = true; console.log("outside flight window, exiting"); break; }
+  await wxTick();
   const ac = {};
   const FR = (await fr24Feed([...new Set(want.map((w) => cs(w.no)))])) || {};
   for (const w of want) {
@@ -147,3 +192,12 @@ while (Date.now() - t0 < RUN_MS) {
   const near = nearPrev = want.some((w) => w.kind === "in" && (state.low[w.no] || (ac[cs(w.no)] && dist([ac[cs(w.no)].lat, ac[cs(w.no)].lon], AJF) < 250)));
   await new Promise((r) => setTimeout(r, Math.max(2000, (near ? 10e3 : STEP) - (Date.now() - loop))));
 }
+// انتهى وقت التشغيلة ونحن وسط نافذة الرحلات ← نشغّل التالية بأنفسنا فوراً (ما ننتظر جدولة GitHub اللي تتأخر)
+if (!idleExit && process.env.GH_TOKEN && process.env.GITHUB_REPOSITORY) {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/adsb.yml/dispatches`, {
+      method: "POST", headers: { authorization: "Bearer " + process.env.GH_TOKEN, accept: "application/vnd.github+json" }, body: JSON.stringify({ ref: "main" }) });
+    console.log("next relay run dispatched", r.status);
+  } catch (e) { console.log("dispatch failed", e.message); }
+}
+process.exit(0);

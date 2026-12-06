@@ -1,19 +1,26 @@
 name: ADS-B relay
-# يشغّل وسيط مواقع الطائرات الحية (scripts/adsb-relay.mjs) بشكل متواصل
+# يشغّل وسيط مواقع الطائرات الحية (scripts/adsb-relay.mjs) وقت الرحلات فقط:
+# - الجدولة تحاول كل نص ساعة (دقائق غير مزدحمة لأن GitHub يأخر/يتجاهل جدولة رأس الساعة)
+# - برّا نافذة الرحلات الوسيط يطلع بنفسه خلال 3 دقائق، فما يشتغل طول اليوم
+# - إذا خلص وقت التشغيلة ونحن وسط الرحلات، الوسيط يشغّل اللي بعده بنفسه (workflow_dispatch) بدون فجوة
 on:
   schedule:
-    - cron: "0 */3 * * *"
+    - cron: "23,53 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
     paths: [".github/workflows/adsb.yml", "scripts/adsb-relay.mjs", "scripts/push.mjs"]
 permissions:
   contents: write
-concurrency: { group: adsb-relay, cancel-in-progress: true }
+  actions: write
+# تشغيلة وحدة بس: الجديدة تنتظر لين تخلص الشغّالة (ما تقطعها)، إلا لو تعدّل الكود فيبدأ الجديد فوراً
+concurrency:
+  group: adsb-relay
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   relay:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - name: Prepare live branch
@@ -26,7 +33,8 @@ jobs:
         run: npm i --no-save --no-package-lock web-push@3.6.7
       - name: Relay
         env:
-          RUN_MIN: "230"
+          RUN_MIN: "330"
+          GH_TOKEN: ${{ github.token }}
           SB_SERVICE_KEY: ${{ secrets.SB_SERVICE_KEY }}
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
         run: node scripts/adsb-relay.mjs
