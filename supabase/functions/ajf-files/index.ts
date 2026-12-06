@@ -16,22 +16,25 @@ const GK = Deno.env.get("GEMINI_KEY") || "";
 const GM = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite").split(",");
 const GM_STRONG = (Deno.env.get("GEMINI_MODEL_ASK") || "gemini-3.5-flash,gemini-flash-latest,gemini-flash-lite-latest").split(",");
 // كل نموذج: محاولتين إذا كان مزحوم (429/5xx) أو تأخر، ثم ننتقل للي بعده — بدل ما نطلع "مشغول" من أول رفض
-async function gem(text: string, sys: string, json = false, strong = false): Promise<string> {
+type GemOpt = { schema?: unknown; ms?: number; fast?: boolean; models?: string[] };
+async function gem(text: string, sys: string, json = false, strong = false, opt: GemOpt = {}): Promise<string> {
   let last = "";
-  for (const m of (strong ? GM_STRONG : GM)) {
+  let useSchema = !!opt.schema;
+  for (const m of (opt.models || (strong ? GM_STRONG : GM))) {
     // التفكير الطويل هو أكبر سبب للبطء: نخليه قليل (وإذا النموذج ما يدعم الإعداد نعيد بدونه)
     let think = true;
     for (let t = 0; t < 2; t++) {
-      const tc = !think ? {} : /2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: strong ? 1024 : 0 } } : { thinkingConfig: { thinkingLevel: "low" } };
+      const tc = !think ? {} : /2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: strong && !opt.fast ? 1024 : 0 } } : { thinkingConfig: { thinkingLevel: opt.fast ? "minimal" : "low" } };
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m.trim()}:generateContent`, {
-          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GK }, signal: AbortSignal.timeout(40000),
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GK }, signal: AbortSignal.timeout(opt.ms || 40000),
           body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text }] }],
-            generationConfig: { temperature: 0.2, ...tc, ...(json ? { responseMimeType: "application/json" } : {}) } }),
+            generationConfig: { temperature: 0.2, ...tc, ...(json ? { responseMimeType: "application/json" } : {}), ...(json && useSchema ? { responseSchema: opt.schema } : {}) } }),
         });
         if (r.ok) { const j = await r.json(); const o = (j.candidates?.[0]?.content?.parts || []).map((x: { text?: string }) => x.text || "").join(""); if (o.trim()) return o; last = m + " empty"; break; }
         const et = (await r.text()).slice(0, 300); last = m + " " + r.status + " " + et.slice(0, 160);
         if (r.status === 400 && think && /think/i.test(et)) { think = false; t--; continue; }
+        if (r.status === 400 && useSchema && /schema/i.test(et)) { useSchema = false; t--; continue; }
         if (r.status !== 429 && r.status < 500) break;
       } catch (e) { last = m + " " + String(e).slice(0, 120); break; }
       if (t === 0) await new Promise((ok) => setTimeout(ok, 2500));
@@ -405,12 +408,15 @@ Deno.serve(async (req) => {
       const { data: meta } = await sb.rpc("ajf_circ_meta");
       const M = ((meta || []) as Record<string, any>[]).filter((r) => r.n > 300);
       if (!M.length) return out({ s: "nosrc" });
-      // المجال: كاونتر / بوابة / ساحة / لود كنترول. "mix" = واحد عشوائي كل مرة
-      const TOP: Record<string, [string, string, string[]]> = {
-        chk: ["الكاونتر وإنهاء إجراءات الركاب", "موظف الكاونتر (إنهاء إجراءات السفر)", ["check-in", "checkin", "counter", "acceptance", "passport", "visa", "iqama", "travel document", "baggage allowance", "excess baggage", "free baggage", "infant", "unaccompanied", "umnr", "wchr", "wchs", "wchc", "prm", "pregnan", "medif", "stretcher", "seat", "exit row", "ticket", "pnr", "dcs", "bag tag", "cabin baggage", "hand baggage", "dangerous goods", "lithium", "power bank", "inad", "deportee", "avih", "petc", "pet", "closing time", "check-in closure", "كاونتر", "اجراءات السفر", "قبول الركاب", "جواز", "تاشيره", "اقامه", "امتعه", "عفش", "وزن زائد", "رضيع", "كرسي متحرك", "حامل", "تذكره", "حجز", "مقعد"]],
-        gate: ["بوابة التصعيد", "موظف بوابة التصعيد (Boarding Gate)", ["boarding", "gate", "boarding pass", "gate closure", "final call", "offload", "off-load", "no-show", "no show", "headcount", "head count", "pax count", "priority boarding", "standby", "upgrade", "denied boarding", "overbook", "misconnect", "deplan", "delay", "cancellation", "compensation", "ambulift", "bus", "jet bridge", "cabin baggage", "gate baggage", "boarding sequence", "unruly", "disruptive", "بوابه", "تصعيد", "صعود", "بطاقه صعود", "اغلاق البوابه", "انزال", "تاخير", "الغاء", "تعويض"]],
-        ramp: ["الساحة (Ramp)", "موظف الساحة والتحميل (Ramp)", ["ramp", "apron", "loading", "unloading", "offloading", "hold", "bulk", "uld", "container", "baggage loading", "belt loader", "high loader", "pushback", "push back", "tow", "chock", "cone", "gpu", "ground power", "fod", "marshal", "wing walker", "refuel", "fuelling", "aircraft damage", "turnaround", "turn around", "lir", "loading instruction", "notoc", "dangerous goods", "avih", "hum", "lightning", "wind", "safety", "ppe", "engine", "door", "cargo door", "ساحه", "تحميل", "تنزيل", "عنبر", "سلامه", "دفع", "معدات", "اضرار"]],
-        lc: ["اللود كنترول (Load Control)", "موظف التحكم بالحمولة (Load Control)", ["load sheet", "loadsheet", "load control", "weight and balance", "balance", "trim", "index", "mzfw", "mtow", "mlw", "zfw", "lir", "loading instruction", "notoc", "lmc", "last minute change", "standard weight", "pax weight", "crew weight", "fuel", "cpm", "ldm", "mvt", "dry operating", "doi", "dow", "captain", "underload", "cg", "centre of gravity", "center of gravity", "لود شيت", "لودشيت", "الحموله", "التوازن", "وزن", "الطاقم"]],
+      // المجال (القسم): كاونتر / بوابة / ساحة / كنترول / مهام TRC / مهام المشرف. "mix" = الأقسام الأقل أسئلة أول
+      // [اسم القسم, الموظف المستهدف, مهامه الفعلية (عشان السؤال يكون من شغله), كلمات البحث في الأدلة]
+      const TOP: Record<string, [string, string, string, string[]]> = {
+        chk: ["الكاونتر وإنهاء إجراءات الركاب", "موظف خدمة العملاء على الكاونتر (C.S)", "قبول الراكب ووثائقه (جواز، تأشيرة، إقامة)، وزن العفش والمسموح والزائد، الحالات الخاصة (رضيع، قاصر، كرسي متحرك، حامل، مريض)، البضائع الخطرة مع الراكب (بطاريات، باور بانك)، المقاعد ومخارج الطوارئ، إقفال الكاونتر", ["check-in", "checkin", "counter", "acceptance", "passport", "visa", "iqama", "travel document", "baggage allowance", "excess baggage", "free baggage", "infant", "unaccompanied", "umnr", "wchr", "wchs", "wchc", "prm", "pregnan", "medif", "stretcher", "seat", "exit row", "ticket", "pnr", "dcs", "bag tag", "cabin baggage", "hand baggage", "dangerous goods", "lithium", "power bank", "inad", "deportee", "avih", "petc", "pet", "closing time", "check-in closure", "كاونتر", "اجراءات السفر", "قبول الركاب", "جواز", "تاشيره", "اقامه", "امتعه", "عفش", "وزن زائد", "رضيع", "كرسي متحرك", "حامل", "تذكره", "حجز", "مقعد"]],
+        gate: ["بوابة التصعيد", "موظف خدمة العملاء على بوابة التصعيد (C.S)", "فتح وإقفال البوابة وأوقاتها، النداء الأخير، عدّ الركاب ومطابقته، إنزال راكب لم يصعد وعفشه (offload)، الأولوية في الصعود، حقائب المقصورة الزائدة، التأخير والإلغاء وحقوق الراكب، الراكب المشاغب", ["boarding", "gate", "boarding pass", "gate closure", "final call", "offload", "off-load", "no-show", "no show", "headcount", "head count", "pax count", "priority boarding", "standby", "upgrade", "denied boarding", "overbook", "deplan", "delay", "cancellation", "compensation", "ambulift", "bus", "cabin baggage", "gate baggage", "boarding sequence", "unruly", "disruptive", "بوابه", "تصعيد", "صعود", "بطاقه صعود", "اغلاق البوابه", "انزال", "تاخير", "الغاء", "تعويض"]],
+        ramp: ["الساحة (Ramp)", "موظف الساحة والتحميل (Ramp)", "سلامة الساحة ومعداتها، تحميل وتنزيل العفش في العنابر، الكوابح والأقماع، الـ GPU، الدفع (pushback)، الـ FOD، الإشارات، البضائع الخطرة والحيوانات في العنبر، الطقس والبرق، أضرار الطائرة", ["ramp", "apron", "loading", "unloading", "offloading", "hold", "bulk", "baggage loading", "belt loader", "pushback", "push back", "tow", "chock", "cone", "gpu", "ground power", "fod", "marshal", "wing walker", "refuel", "fuelling", "aircraft damage", "loading instruction", "notoc", "dangerous goods", "avih", "hum", "lightning", "wind", "safety", "ppe", "engine", "cargo door", "ساحه", "تحميل", "تنزيل", "عنبر", "سلامه", "دفع", "معدات", "اضرار"]],
+        lc: ["الكنترول (Load Control)", "موظف الكنترول (Load Control)", "إعداد الـ Load Sheet وتعليمات التحميل LIR، الأوزان القياسية للركاب والطاقم والعفش، الحدود (MZFW, MTOW, MLW)، التوازن والـ trim، الـ NOTOC، التغييرات في آخر لحظة LMC، رسائل LDM و CPM، تسليم الأوراق للكابتن", ["load sheet", "loadsheet", "load control", "weight and balance", "balance", "trim", "index", "mzfw", "mtow", "mlw", "zfw", "lir", "loading instruction", "notoc", "lmc", "last minute change", "standard weight", "pax weight", "crew weight", "cpm", "ldm", "dry operating", "doi", "dow", "underload", "centre of gravity", "center of gravity", "لود شيت", "لودشيت", "الحموله", "التوازن", "وزن", "الطاقم"]],
+        trc: ["مهام منسق الحركة (TRC)", "منسق الحركة (Turnaround Coordinator - TRC)", "تنسيق دوران الطائرة على الأرض من الوصول للإقلاع: جدول زمن الدوران، التنسيق بين الساحة والتنظيف والتموين والوقود والكنترول، فحوصات السلامة حول الطائرة، استلام وتسليم الأوراق مع الطاقم والكابتن، إقفال الأبواب والدفع، تسجيل أسباب التأخير وأكوادها", ["turnaround coordinator", "turnaround", "turn around", "coordinator", "trc", "ground time", "minimum ground time", "on-block", "off-block", "chocks on", "door clos", "doors closed", "catering", "cleaning", "fuelling", "refuel", "pushback", "delay code", "flight documents", "captain", "crew", "safety walk", "pre-departure", "arrival", "departure", "منسق", "دوران", "تنسيق", "تاخير", "الكابتن", "الطاقم"]],
+        sup: ["مسؤوليات ومهام مشرف العمليات", "مشرف العمليات / مشرف المناوبة", "مسؤوليات المشرف: توزيع الموظفين والمهام في الوردية، متابعة الرحلات والتأخير وقراراته، التعامل مع الحالات غير الطبيعية والطوارئ والشكاوى، التبليغ عن الحوادث والتقارير، التنسيق مع شركات الطيران وإدارة المطار، تطبيق الإجراءات على كل الأقسام", ["supervisor", "duty manager", "duty officer", "station manager", "shift", "responsibilit", "duties", "irregularit", "occurrence", "incident", "accident", "report", "emergency", "evacuation", "delay", "cancellation", "diversion", "complaint", "vip", "briefing", "staff", "roster", "coordination", "escalat", "مشرف", "مسؤوليات", "مهام", "المناوبه", "الورديه", "طوارئ", "حادث", "تقرير", "بلاغ", "شكوى", "تنسيق"]],
       };
       // ===== تنويع + سرعة: نقسم الطلب لدفعات صغيرة (5 أسئلة) تشتغل بنفس الوقت، كل دفعة من جزء مختلف من الأدلة =====
       const { data: oldAll } = await sb.from("ajf_quiz_q").select("q,o,a,tp,st,src_id,page").neq("st", "no").order("id", { ascending: false }).limit(3000);
@@ -425,7 +431,8 @@ Deno.serve(async (req) => {
       const pgOf = (t: string) => { const m = String(t).match(/\[صفحة (\d+)\]/); return m ? m[1] : ""; };
       // "كل المجالات": نبدأ بالمجال اللي أسئلته أقل حتى يتوازن البنك بين التخصصات
       const cntTp = (k: string) => OLD.filter((x) => x.tp === k).length;
-      const nb = Math.max(1, Math.min(3, Math.ceil(want / 5)));
+      // دفعات صغيرة (4 أسئلة) تشتغل كلها بنفس الوقت = أسرع من دفعة كبيرة وحدة
+      const nb = Math.max(1, Math.min(4, Math.ceil(want / 4)));
       const tks: string[] = TOP[a.topic] ? Array(nb).fill(a.topic)
         : Object.keys(TOP).sort((x, y) => cntTp(x) - cntTp(y) + (Math.random() - 0.5) * 0.1).slice(0, nb);
       const takenCk = new Set<string>();
@@ -443,7 +450,7 @@ Deno.serve(async (req) => {
           const all = String(r?.body || "") + "\n\n" + String(r?.ftext || ""); const st = all.length > 9000 ? Math.floor(Math.random() * (all.length - 8000)) : 0;
           return { c, txt: all.slice(st, st + 8000) };
         }
-        const groups = TOP[tk][2].map((k) => { const n = NORM(k); return [{ n, k: n.includes(" ") ? "" : SK(n) }]; }).filter((g) => g[0].n.length > 2);
+        const groups = TOP[tk][3].map((k) => { const n = NORM(k); return [{ n, k: n.includes(" ") ? "" : SK(n) }]; }).filter((g) => g[0].n.length > 2);
         const { data: ch } = await sb.rpc("ajf_chunk_search", { p_groups: groups, p_limit: 150 });
         const L = ((ch || []) as any[]).filter((x) => x.hit >= 2 && M.some((r) => r.id === x.cid) && !takenCk.has(x.cid + ":" + x.n));
         if (!L.length) return null;
@@ -457,55 +464,90 @@ Deno.serve(async (req) => {
       };
       const SYS_QZ = `أنت مدرّب خبير في الخدمات الأرضية (SGS) والخطوط السعودية (Saudia). تكتب أسئلة اختيار من متعدد لتحدي يومي لموظفي محطة مطار الجوف AJF.
 واقع محطة الجوف: مطار صغير، رحلات داخلية أغلبها (السعودية، طيران ناس، طيران أديل) إلى الرياض وجدة والدمام وغيرها، وبعض الرحلات الدولية لمصر (Air Cairo، Nile Air). طائرات ضيقة البدن (عائلة A320/A321). ما فيه صالات ترانزيت ولا تحويل أمتعة بين رحلات ولا طائرات عريضة ولا مبنى شحن كبير.
-الموظفين: كاونتر إنهاء الإجراءات، بوابة التصعيد، الساحة (Ramp)، اللود كنترول، ومشرفين.
+الموظفين: خدمة العملاء C.S (كاونتر وبوابة)، الساحة (Ramp)، منسق الحركة TRC، الكنترول (Load Control)، ومشرفي العمليات.
 دقتك ووضوح السؤال وفائدته للموظف أهم من عدد الأسئلة.`;
-      const STY = ["موقف مع راكب", "قرار سريع قبل الإقلاع", "رقم أو حد مسموح (وزن، عدد، وقت، Wh)", "الخطوة الصحيحة التالية في إجراء", "خطأ شائع: أي تصرف غلط", "متى يُسمح ومتى يُرفض"];
+      const STY = ["موقف مع راكب", "قرار سريع قبل الإقلاع", "رقم أو حد مسموح (وزن، عدد، وقت، Wh)", "الخطوة الصحيحة التالية في إجراء", "خطأ شائع: أي تصرف غلط", "متى يُسمح ومتى يُرفض", "مين المسؤول عن هذا الإجراء"];
+      // شكل الجواب إجباري (responseSchema) = ما يطلع JSON خربان ويضيع التوليد
+      const QS_SCHEMA = { type: "OBJECT", properties: { qs: { type: "ARRAY", items: { type: "OBJECT", properties: {
+        q: { type: "STRING" }, o: { type: "ARRAY", items: { type: "STRING" } }, a: { type: "INTEGER" }, d: { type: "INTEGER" },
+        why: { type: "STRING" }, ev: { type: "STRING" }, page: { type: "STRING" }, rel: { type: "INTEGER" } },
+        required: ["q", "o", "a", "d", "why", "ev", "rel"] } } }, required: ["qs"] };
+      const VF_SCHEMA = { type: "OBJECT", properties: { r: { type: "ARRAY", items: { type: "OBJECT", properties: {
+        i: { type: "INTEGER" }, p: { type: "INTEGER" }, gl: { type: "ARRAY", items: { type: "OBJECT", properties: { t: { type: "STRING" }, ar: { type: "STRING" } }, required: ["t", "ar"] } } },
+        required: ["i", "p", "gl"] } } }, required: ["r"] };
+      // الدليل (ev) لازم يكون منسوخ من النص فعلاً: نتأكد بالكود بدل ما نصدّق النموذج
+      const NT = (t: string) => NORM(t).split(" ").filter((w) => w.length > 1);
+      const inText = (ev: string, txtN: string, txtW: Set<string>) => {
+        const e = NORM(ev); if (e.length < 12) return false;
+        if (txtN.includes(e)) return true;
+        const w = NT(ev); if (w.length < 4) return false;
+        return w.filter((x) => txtW.has(x)).length / w.length >= 0.9;
+      };
+      let dropped = 0;
       const batch = async (tk: string, k: number) => {
         const s = await pickSrc(tk); if (!s) return { rows: [] as Record<string, unknown>[], src: "" };
-        const [tName, tRole] = TOP[tk], c = s.c;
+        const [tName, tRole, tDuty] = TOP[tk], c = s.c;
+        const txtN = NORM(s.txt), txtW = new Set(NT(s.txt));
         // نرسل للنموذج بس الأسئلة السابقة من نفس المصدر (أقصر = أسرع، وأدق في منع التكرار)
-        const avoid = OLD.filter((x) => x.src_id === c.id).slice(0, 60).map((x) => "- " + String(x.q).slice(0, 120)).join("\n");
+        const avoid = OLD.filter((x) => x.src_id === c.id).slice(0, 40).map((x) => "- " + String(x.q).slice(0, 110)).join("\n");
         const sty = [...STY].sort(() => Math.random() - 0.5).slice(0, 3).join("، ");
-        const prompt = `المجال المطلوب: ${tName} — الأسئلة موجهة لـ ${tRole} في محطة الجوف.
+        const prompt = `القسم: ${tName} — الأسئلة موجهة لـ ${tRole} في محطة الجوف.
+شغل هذا الموظف: ${tDuty}.
 المصدر: ${c.title || ""}${c.cd ? " (" + c.cd + ")" : ""}\nالنص:\n${s.txt}\n\n=====\nاكتب حتى ${k} أسئلة من هذا النص فقط، بهذه الشروط:
-- كل سؤال عن شي يسويه أو يقرره ${tRole} بيده في شغله اليومي في الجوف. إذا موظف الجوف ما بيواجه الموقف فعلاً، لا تكتب السؤال.
-- كل سؤال عن معلومة مختلفة تماماً عن باقي الأسئلة (ممنوع سؤالين عن نفس المعلومة بصياغتين). نوّع أنواع الأسئلة، مثل: ${sty}.
-- ممنوع: أي شي خاص بمحطات كبيرة أو دولية (الترانزيت والتحويل، الصالات، الطائرات العريضة، مستودعات الشحن، مكاتب التذاكر، مراكز التحكم، الإدارة)، وتعاريف المصطلحات، وأرقام النماذج والمراجع، وتواريخ الإصدار، وأسماء الإدارات والأشخاص.
-- كل سؤال مبني على معلومة مكتوبة صراحة في النص، والجواب الصحيح مؤكد منه 100%. لا تخترع ولا تعتمد على معلوماتك العامة.
-- السؤال موقف تشغيلي واضح وقصير (سطر أو سطرين) بلغة الشغل اليومية، والموظف يفهمه من أول قراءة.
-- عربي مبسط، والمصطلح الفني بالإنجليزي بين قوسين إذا لزم.
+- كل سؤال عن شي يسويه أو يقرره ${tRole} بنفسه في شغله اليومي (حسب شغله المكتوب فوق). إذا السؤال يخص قسم ثاني أو موظف الجوف ما بيواجهه، لا تكتبه.
+- ev: انسخ حرفياً من النص الجملة (أو جزء منها، 10 إلى 40 كلمة) اللي تثبت الجواب الصحيح. لا تعدّل فيها ولا تترجمها. إذا ما لقيت جملة تثبت الجواب صراحة، لا تكتب السؤال.
+- الجواب الصحيح مأخوذ من الجملة اللي في ev نفسها، مو استنتاج ولا من معلوماتك العامة.
+- كل سؤال عن معلومة مختلفة (ممنوع سؤالين عن نفس المعلومة). نوّع، مثل: ${sty}.
+- ممنوع: أشياء المحطات الكبيرة (الترانزيت، الصالات، الطائرات العريضة، مستودعات الشحن)، وتعاريف المصطلحات، وأرقام النماذج والمراجع، وتواريخ الإصدار، وأسماء الإدارات والأشخاص.
+- السؤال موقف تشغيلي واضح وقصير (سطر أو سطرين)، والموظف يفهمه من أول قراءة. عربي مبسط، والمصطلح الفني بالإنجليزي بين قوسين إذا لزم.
 - 4 خيارات قصيرة ومتقاربة الطول، واحد فقط صحيح، والخاطئة معقولة لكنها خاطئة بوضوح حسب النص. ممنوع "كل ما سبق" و"لا شيء مما سبق".
-- d: 1 سهل، 2 متوسط، 3 صعب — نوّع بينها.
-- why: سطر أو سطرين ليش الجواب صحيح حسب النص.
-- page: رقم الصفحة إذا ظاهر في النص مثل [صفحة 214]، وإلا "".
-- gl: كل كلمة أو اختصار بالإنجليزي في q أو o أو why مع شرح عربي مختصر (2 إلى 10 كلمات). إذا ما فيه إنجليزي أرجع [].
-- rel: من 1 إلى 5، كم السؤال مفيد فعلاً لـ ${tRole} في الجوف (5 = موقف يتكرر ولازم يعرفه). كن صارم.
-- لا تكرر ولا تعيد صياغة هذه الأسئلة الموجودة من نفس المصدر:\n${avoid || "(ما فيه)"}
-- إذا النص ما فيه معلومات تنفع هذا المجال، أرجع قائمة فاضية.
-أرجع JSON فقط: {"qs":[{"q":"...","o":["...","...","...","..."],"a":0,"d":1,"why":"...","page":"","rel":5,"gl":[{"t":"...","ar":"..."}]}]}`;
+- a: رقم الخيار الصحيح (0 إلى 3). d: 1 سهل، 2 متوسط، 3 صعب. why: سطر ليش الجواب صحيح. page: رقم الصفحة إذا ظاهر مثل [صفحة 214]، وإلا "".
+- rel: 1 إلى 5، كم السؤال مفيد فعلاً لـ ${tRole} في الجوف (5 = يتكرر ولازم يعرفه). كن صارم.
+- لا تكرر هذه الأسئلة الموجودة من نفس المصدر:\n${avoid || "(ما فيه)"}
+- إذا النص ما فيه معلومات تنفع هذا القسم، أرجع {"qs":[]}.`;
         let j: any = {};
-        try { j = JSON.parse(await gem(prompt, SYS_QZ, true, true)); } catch (_) { j = {}; }
-        const rows: Record<string, unknown>[] = [];
+        try { j = JSON.parse(await gem(prompt, SYS_QZ, true, true, { schema: QS_SCHEMA, ms: 45000 })); } catch (_) { j = {}; }
+        const cand: { q: string; o: string[]; a: number; x: any }[] = [];
         for (const x of (Array.isArray(j.qs) ? j.qs : []) as any[]) {
           const q = String(x.q || "").trim(), o = (Array.isArray(x.o) ? x.o : []).map((t: unknown) => String(t || "").trim()), ai = Number(x.a);
-          if (Number(x.rel) < 4 || q.length < 8 || o.length !== 4 || o.some((t: string) => !t) || new Set(o).size !== 4 || !(ai >= 0 && ai <= 3)) continue;
+          if (Number(x.rel) < 4 || q.length < 8 || o.length !== 4 || o.some((t: string) => !t) || new Set(o).size !== 4 || !(ai >= 0 && ai <= 3)) { dropped++; continue; }
+          if (o.some((t: string) => /كل ما سبق|جميع ما سبق|لا شيء مما سبق|كل الخيارات/.test(t))) { dropped++; continue; }
+          if (!inText(String(x.ev || ""), txtN, txtW)) { dropped++; continue; } // الدليل مو موجود في النص = ممكن مخترع
           const f = fp(q, o[ai]);
-          if (FP.some((g) => sim(f, g) >= 0.7)) continue; // نفس المعلومة موجودة (حتى لو بصياغة ثانية)
+          if (FP.some((g) => sim(f, g) >= 0.7)) { dropped++; continue; } // نفس المعلومة موجودة (حتى لو بصياغة ثانية)
           FP.push(f);
-          const idx = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-          rows.push({ q: q.slice(0, 600), o: idx.map((i) => o[i].slice(0, 200)), a: idx.indexOf(ai), d: [1, 2, 3].includes(Number(x.d)) ? Number(x.d) : 2,
-            why: String(x.why || "").slice(0, 800), page: String(x.page || pgOf(s.txt) || "").slice(0, 20), gl: glClean(x.gl), src_id: c.id, src_title: String(c.title || "").slice(0, 200),
-            st: "pending", by_ai: true, tp: tk });
+          cand.push({ q, o, a: ai, x });
         }
+        if (!cand.length) return { rows: [] as Record<string, unknown>[], src: String(c.title || "") };
+        // ===== مراجعة مستقلة: نموذج سريع يحل الأسئلة من النص بدون ما يشوف الجواب. نعتمد بس اللي جوابه يطابق =====
+        const vp = `النص:\n${s.txt}\n\n=====\nحل هذه الأسئلة من النص فقط. لكل سؤال:
+- p: رقم الخيار الصحيح (0 إلى 3) حسب النص. إذا النص ما يحدد الجواب بشكل صريح، أو فيه أكثر من خيار صحيح، أو السؤال غامض، أرجع -1.
+- gl: كل كلمة أو اختصار بالإنجليزي ظاهر في السؤال أو الخيارات مع شرح عربي مختصر (2 إلى 10 كلمات). إذا ما فيه أرجع [].
+الأسئلة:\n${cand.map((c, i) => `(${i}) ${c.q}\n${c.o.map((t, n) => `   ${n}) ${t}`).join("\n")}`).join("\n")}
+أرجع JSON: {"r":[{"i":0,"p":2,"gl":[{"t":"...","ar":"..."}]}]}`;
+        let v: any = null;
+        try { v = JSON.parse(await gem(vp, "أنت مراجع صارم لأسئلة تدريب موظفي الخدمات الأرضية. تجاوب من النص المعطى فقط، وإذا مو متأكد 100% من النص ترجع -1.", true, false, { schema: VF_SCHEMA, ms: 30000, fast: true })); } catch (_) { v = null; }
+        const VR = new Map<number, any>(); for (const r of (v && Array.isArray(v.r) ? v.r : [])) VR.set(Number(r.i), r);
+        const rows: Record<string, unknown>[] = [];
+        cand.forEach((cd, i) => {
+          const r = VR.get(i);
+          // إذا المراجعة ما ردّت أصلاً (خدمة مشغولة) نخلي السؤال لاعتماد المشرف؛ وإذا ردّت بجواب مختلف نحذفه
+          if (v && (!r || Number(r.p) !== cd.a)) { dropped++; return; }
+          const x = cd.x, idx = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+          const why = String(x.why || "").trim(), ev = String(x.ev || "").trim();
+          rows.push({ q: cd.q.slice(0, 600), o: idx.map((n) => cd.o[n].slice(0, 200)), a: idx.indexOf(cd.a), d: [1, 2, 3].includes(Number(x.d)) ? Number(x.d) : 2,
+            why: (why + (ev ? `\n📄 النص: «${ev}»` : "")).slice(0, 800), page: String(x.page || pgOf(s.txt) || "").slice(0, 20), gl: glClean(r ? r.gl : []),
+            src_id: c.id, src_title: String(c.title || "").slice(0, 200), st: "pending", by_ai: true, tp: tk });
+        });
         return { rows, src: String(c.title || "") };
       };
-      // نجهّز المصادر بالترتيب (عشان ما تاخذ دفعتين نفس الجزء) والتوليد نفسه يشتغل بالتوازي
-      const per = Math.ceil(want / nb);
+      // نجهّز المصادر والتوليد بالتوازي. نطلب أكثر بشوي لأن المراجعة تحذف اللي مو مؤكد
+      const per = Math.ceil(want / nb) + 1;
       const R = await Promise.all(tks.map((tk) => batch(tk, per)));
       const rows = R.flatMap((r) => r.rows).slice(0, want);
       if (rows.length) { const { error } = await sb.from("ajf_quiz_q").insert(rows); if (error) return out({ s: "err", e: error.message }); }
       const srcs = [...new Set(R.map((r) => r.src).filter(Boolean))].join(" · ");
-      return out({ s: "ok", n: rows.length, src: srcs || "التعاميم والأدلة", topic: [...new Set(tks.map((t) => TOP[t][0]))].join(" + ") });
+      return out({ s: "ok", n: rows.length, drop: dropped, src: srcs || "التعاميم والأدلة", topic: [...new Set(tks.map((t) => TOP[t][0]))].join(" + ") });
     } catch (e) { return out({ s: "aierr", e: String(e).slice(0, 300) }); }
   }
   // ---------- 📖 شرح الكلمات الإنجليزية بالعربي للأسئلة القديمة (20 سؤال كل مرة، والجوال يكرر لين تخلص) ----------

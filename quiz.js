@@ -6,9 +6,9 @@ const FN=SB_URL+"/functions/v1/ajf-files";
 const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const LV=["","سهل","متوسط","صعب"],LT=["أ","ب","ج","د"];
 /* اختصاص السؤال: يحدد مين يطلع له (supabase/quiz_roles.sql) */
-const TPS=[["","🌐 عام للكل"],["chk","🧳 كاونتر"],["gate","🚪 بوابة"],["ramp","🛫 ساحة"],["lc","📋 لود كنترول"]];
-const TPN=t=>(TPS.find(x=>x[0]===(t||""))||TPS[0])[1];
-const TPK={"الكاونتر وإنهاء إجراءات الركاب":"chk","بوابة التصعيد":"gate","الساحة (Ramp)":"ramp","اللود كنترول (Load Control)":"lc"};
+const TPS=[["","🌐 عام للكل"],["chk","🧳 كاونتر"],["gate","🚪 بوابة"],["ramp","🛫 ساحة"],["lc","📋 كنترول"],["trc","🧭 مهام TRC"],["sup","👔 مهام المشرف"]];
+/* مين يشوف أي قسم (نفس ajf__qz_tps في supabase/quiz_roles2.sql) */
+const TPW=[["👔 المشرف","كل الأقسام + مهام المشرف"],["🧭 TRC","ساحة + مهام TRC"],["📋 كنترول","كنترول + كاونتر + بوابة"],["🧳 C.S","كاونتر + بوابة"]];
 const CSS=`
 .qz{display:grid;gap:12px;padding-bottom:70px}
 .qz-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
@@ -65,6 +65,8 @@ const CSS=`
 .qa-f label{display:flex;gap:8px;align-items:center;font-size:13px}.qa-f label input[type=radio]{width:auto}
 .qa-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.qa-st div{background:var(--raise);border-radius:12px;padding:8px 4px}.qa-st b{display:block;font:700 18px var(--mono)}.qa-st span{font-size:11.5px;color:var(--muted)}
 .qa-m{font-size:12.5px;color:var(--muted);line-height:1.7}
+.qa-tpn{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.qa-tpn div{display:flex;align-items:center;gap:6px;background:var(--raise);border-radius:10px;padding:6px 9px;font-size:12.5px}
+.qa-tpn div span{flex:1}.qa-tpn b{font:700 15px var(--mono)}.qa-tpn small{color:var(--amber);font-size:11px}
 .qa-tp{background:var(--raise);color:var(--ink);border:1px solid var(--line);color-scheme:dark;width:auto!important;display:inline-block;padding:2px 6px!important;font-size:12px!important;border-radius:8px!important;margin-inline-end:4px}
 .qe-ans{font:700 14px var(--body);color:var(--go);padding:4px 2px}
 .qz-gl{background:var(--raise);border:1px dashed var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:4px;font-size:13px;line-height:1.6;text-align:start;margin-top:6px}
@@ -283,12 +285,15 @@ function admPaint(){if(!root||VIEW!=="adm")return;const a=(ST&&ST.adm)||{},r=ST&
   <div class="qz-card"><div class="bd-sec" style="margin:0 0 10px"><span>📊 بنك الأسئلة</span></div>
     <div class="qa-st"><div><b>${a.ok||0}</b><span>معتمد</span></div><div><b>${a.pending||0}</b><span>بانتظار الاعتماد</span></div><div><b>${a.players||0}</b><span>مشارك بالجولة</span></div></div>
     <div class="qa-m" style="margin-top:8px">المعتمد: سهل ${a.ok1||0} · متوسط ${a.ok2||0} · صعب ${a.ok3||0}<br>كل موظف يحتاج ${need} سؤال في الجولة. عشان تكون أسئلة كل موظف خاصة فيه، يكون المعتمد تقريباً ${need} × عدد الموظفين. إذا البنك أقل، تتوزع الأسئلة الأقل استخداماً أول.</div></div>
+  <div class="qz-card qa-f"><b>🗂️ الأسئلة حسب القسم</b>
+    <div class="qa-tpn">${TPS.map(([k,t])=>{const c=(AL&&AL.tpn&&AL.tpn[k])||{};return `<div><span>${t}</span><b>${c.ok||0}</b>${c.p?`<small>+${c.p} بانتظار</small>`:""}</div>`}).join("")}</div>
+    <div class="qa-m">مين يطلع له وش:<br>${TPW.map(([w,t])=>`${w} ← ${t}`).join("<br>")}<br>🌐 "عام للكل" يطلع لكل الموظفين. القسم يتحدد من المسمى الوظيفي.</div></div>
   <div class="qz-card qa-f"><b>✨ توليد أسئلة بالذكاء الاصطناعي</b>
-    <select id="qaTop">${[["mix","كل المجالات (بالتناوب)"],["chk","الكاونتر وإنهاء إجراءات الركاب"],["gate","بوابة التصعيد"],["ramp","الساحة (Ramp)"],["lc","اللود كنترول"]].map(([k,t])=>`<option value="${k}" ${k===ATOP?"selected":""}>${t}</option>`).join("")}</select>
+    <select id="qaTop">${[["mix","كل الأقسام (الأقل أسئلة أول)"],["chk","🧳 الكاونتر (C.S)"],["gate","🚪 بوابة التصعيد (C.S)"],["ramp","🛫 الساحة (TRC)"],["trc","🧭 مهام منسق الحركة TRC"],["lc","📋 الكنترول (Load Control)"],["sup","👔 مسؤوليات ومهام المشرف"]].map(([k,t])=>`<option value="${k}" ${k===ATOP?"selected":""}>${t}</option>`).join("")}</select>
     <select id="qaSrc"><option value="">يختار المصدر المناسب للمجال من التعاميم والأدلة</option>${(ASRC||[]).map(c=>`<option value="${E(c.id)}">${E(c.title)}</option>`).join("")}</select>
     <select id="qaN">${[5,10,15].map(n=>`<option value="${n}" ${n===10?"selected":""}>${n} أسئلة</option>`).join("")}</select>
-    <button class="qz-go" id="qaGen" style="margin:0" ${AGEN?"disabled":""}>${AGEN?"… جاري التوليد (قرابة 15 ثانية)":"توليد الأسئلة"}</button>
-    <div class="qa-m">الأسئلة الجديدة تروح لـ "بانتظار الاعتماد" وما تظهر للموظفين لين تعتمدها.${AMSG?"<br><b style='color:var(--ink)'>"+E(AMSG)+"</b>":""}</div></div>
+    <button class="qz-go" id="qaGen" style="margin:0" ${AGEN?"disabled":""}>${AGEN?"… جاري التوليد والمراجعة (قرابة 20 ثانية)":"توليد الأسئلة"}</button>
+    <div class="qa-m">كل سؤال يتولّد من نص الدليل مع الجملة اللي تثبته، وبعدها يراجعه الذكاء الاصطناعي ويحله بدون ما يشوف الجواب، واللي ما يتطابق ينحذف. الأسئلة الجديدة تروح لـ "بانتظار الاعتماد" وما تظهر للموظفين لين تعتمدها.${AMSG?"<br><b style='color:var(--ink)'>"+E(AMSG)+"</b>":""}</div></div>
   <div class="qz-card qa-f"><b>📖 شرح الكلمات الإنجليزية</b><div class="qa-m">يجهّز شرح عربي مختصر لكل كلمة إنجليزية في الأسئلة القديمة (مثل CUTE و Backup). الأسئلة الجديدة تنولّد مع شرحها تلقائياً.${AGL?"<br><b style='color:var(--ink)'>"+E(AGL)+"</b>":""}</div>
     <button class="qz-go" id="qaGl" ${AGLB?"disabled":""}>${AGLB?"جاري التجهيز…":"📖 تجهيز الشرح للأسئلة"}</button></div>
   <div class="qz-card qa-f"><b>🏁 الجولة</b><div class="qa-m">3 أيام · 10 أسئلة يومياً · 30 ثانية للسؤال<br>${r?`الجولة ${r.no}: ${r.ph==="on"?"شغّالة، اليوم "+r.day+" من "+r.days:r.ph==="wait"?"تبدأ "+E(fdate(r.starts)):r.ph==="stop"?"موقوفة":"انتهت"} · ${r.auto?"الجولة اللي بعدها تبدأ تلقائياً":"بدون تجديد تلقائي"}`:"ما فيه جولات للحين"}</div>
@@ -311,7 +316,7 @@ function admPaint(){if(!root||VIEW!=="adm")return;const a=(ST&&ST.adm)||{},r=ST&
   $q("#qaGen").onclick=async()=>{AGEN=true;AMSG="";const src=$q("#qaSrc").value,n=+$q("#qaN").value;ATOP=$q("#qaTop").value;admPaint();
     try{const j=await edge({action:"quizgen",n,src,topic:ATOP==="mix"?"":ATOP});
       /* الاختصاص ينحفظ مع كل سؤال من الخادم مباشرة */
-      AMSG=j.s==="ok"?(j.n?`✓ انضاف ${j.n} سؤال (${j.topic||""}) من: ${j.src}`:`ما طلع أسئلة مفيدة كفاية من: ${j.src}. اضغط توليد مرة ثانية.`):j.s==="nokey"?"مفتاح Gemini غير موجود":j.s==="nosrc"?"ما فيه تعاميم مرفوعة":j.s==="aierr"?"خدمة الذكاء الاصطناعي ما ردّت، جرّب بعد دقيقة":"تعذّر التوليد"}
+      AMSG=j.s==="ok"?(j.n?`✓ انضاف ${j.n} سؤال (${j.topic||""}) من: ${j.src}${j.drop?` · انحذف ${j.drop} ما تأكدنا من دقتها`:""}`:`ما طلع أسئلة مؤكدة كفاية من: ${j.src}${j.drop?` (انحذف ${j.drop} بعد المراجعة)`:""}. اضغط توليد مرة ثانية.`):j.s==="nokey"?"مفتاح Gemini غير موجود":j.s==="nosrc"?"ما فيه تعاميم مرفوعة":j.s==="aierr"?"خدمة الذكاء الاصطناعي ما ردّت، جرّب بعد دقيقة":"تعذّر التوليد"}
     catch(e){AMSG=/fn 404/.test(e.message)?"حدّث الدالة ajf-files في Supabase أول":"تعذّر التوليد، تأكد من الإنترنت"}
     AGEN=false;AT="pending";AOFF=0;await re()};
   $q("#qaRound").onclick=async()=>{if(r&&(r.ph==="on"||r.ph==="wait")&&!confirm("فيه جولة شغّالة. توقفها وتبدأ جولة جديدة؟"))return;
