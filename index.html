@@ -2409,6 +2409,23 @@ function csCdTick(){
   csCdT=setTimeout(csCdTick,60000-(Date.now()%60000)+80);
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(csCdT);else csCdTick()});
+/* ⏱ ملخص التأخير (بدل DLY CODE/NOTE): تأخير الوصول + أثره على المغادرة + تأخير المناولة — محسوب تلقائياً من أوقات الرحلة */
+function csDlyCard(f,date,d,fld){
+  try{
+    const w=x=>{while(x>720)x-=1440;while(x<-720)x+=1440;return x};
+    const ro=(l,v,c)=>fld(l,`<input value="${v}" readonly style="color:var(${c})">`);
+    let arr="—",ac="--muted";
+    if(f.ia){const I=inboundInfo(f,date);let m=null,e=false;
+      if(hm(d.ata))m=toMin(d.ata);else if(I&&I.kind!=="eta"&&I.kind!=="sched"){m=I.m;e=!certI(I)}
+      if(m!=null){const v=w(m-tm(f.ia));arr=(e?"≈":"")+(v>0?v+"M":"ON TIME");ac=e?"--muted":v>0?"--warn":"--go"}}
+    const X=dlyInfo(f,date);let r="—",h="—",rc="--muted",hc="--muted";
+    if(X){const e=X.est||X.approx?"≈":"";
+      if(X.no){r=h=e+"0M";rc=hc=e?"--muted":"--go"}
+      else{const re=X.react||0,ot=X.other==null?X.dly:X.other;
+        r=e+re+"M";h=e+ot+"M";rc=e?"--muted":re>0?"--warn":"--go";hc=e?"--muted":ot>0?"--warn":"--go"}}
+    return`<div class="cs-card"><h5>DELAY SUMMARY</h5><div class="cs-g">${ro("ARR DELAY",arr,ac)}${ro("LATE ARR → DEP",r,rc)}${ro("HANDLING DELAY",h,hc)}</div></div>`;
+  }catch(e){return""}
+}
 function renderCS(){
   const{f,date}=csCur,d=csData(f,date),P=csPlan(f,d);
   const inp=(id,v,ph="",type="text",extra="")=>`<input data-k="${id}" value="${escT(v||"")}" placeholder="${ph}" type="${type}" ${extra}>`;
@@ -2445,7 +2462,7 @@ function renderCS(){
     ${X.no?"":`<div class="tu-n" style="direction:ltr;text-align:left">${dlyText(X)}</div>
     ${(X.other==null||X.other>0)?fld("DELAY REASON / REMARKS",`<input data-dly value="${((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||(LIVE.dly&&LIVE.dly[f.n])||"").replace(/"/g,"&quot;")}" placeholder="e.g. 13 Late Check-in" style="font-family:var(--body);direction:ltr">`)+(dcAirOf(f)?`<button class="dc-pick" data-dcpick>📋 اختر كود التأخير من دليل ${DC_SHORT[dcAirOf(f)]}</button>`:""):""}`}</div>${/^SV/.test(f.n)&&!X.no?dmCard(f,date,X,d):""}`})()}
   ${/^F3/.test(f.n)&&f3OK()?f3Card(f,date,d):""}
-  <div class="cs-card"><h5>NOTE</h5>${fld("DLY CODE",inp("dlyc",d.dlyc,csAutoCode(f,date,d)||"00","text",'dir="ltr" autocapitalize="characters"'))}${fld("NOTE",inp("rem",d.rem,"","text",'dir="ltr"'))}</div>`;
+  ${csDlyCard(f,date,d,fld)}`;
   try{const{f,date}=csCur,d=csData(f,date);for(const[k]of CS_SEQ){const v=csGet(d,k);if(!hm(v))continue;const e=csCheck(f,date,d,k,v);
     $("csBody").querySelectorAll(`[data-k="${k}"]`).forEach(el=>{if(e){el.style.outline="2px solid var(--warn)";el.title=e;(el.closest(".cs-tm")||el).insertAdjacentHTML?.("afterend",`<div class="dm-w" style="grid-column:1/-1">⚠︎ ${escT(e)}</div>`)}})}}catch(x){}
   /* اسم اللي سجّل كل خانة */
