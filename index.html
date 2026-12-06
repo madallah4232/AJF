@@ -1682,7 +1682,7 @@ setInterval(dayCheck,60e3);document.addEventListener("visibilitychange",()=>{if(
 /* what flies on a given date */
 function flightsOn(date,{all=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
-  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&(!f.until||k<=f.until)&&(all||!f.start||k>=f.start))
+  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&!(f.cxl&&f.cxl.includes(k))&&(!f.until||k<=f.until)&&(all||!f.start||k>=f.start))
     .map(f=>({...f,t:f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start)}))
     .sort((a,b)=>a.t.localeCompare(b.t));
 }
