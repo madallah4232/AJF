@@ -1,6 +1,7 @@
 -- تحدي التشغيل: النتائج وإجابات الموظفين لمدالله (15024232) فقط — حتى المشرفين ما يشوفونها
 -- شغّل هذا الملف مرة واحدة في Supabase: SQL Editor ← New query ← الصق ← Run
 -- ما يمسح أي شي موجود. يعدّل دالتين فقط.
+-- تحديث 2026-12-06: اللوحة تعرض كل موظف دخل التحدي (حتى المشرفين، وحتى لو ما جاوب للحين)
 
 create or replace function public.ajf_qz_board(p_token text, p_device text, p_scope text default 'round')
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
@@ -13,10 +14,10 @@ begin
   select coalesce(jsonb_agg(x order by x.rk), '[]'::jsonb) into res from (
     select row_number() over (order by count(*) filter (where a.ok) desc, sum(a.ms) asc, min(a.shown)) as rk,
       m.name, (a.emp = e.emp) as me, a.emp as emp,
-      count(*) filter (where a.ok) as ok, count(*) as n, sum(a.ms) as ms
+      count(*) filter (where a.ok) as ok, count(*) filter (where a.ans is not null) as n, sum(a.ms) as ms
     from ajf_quiz_a a join employees m on m.emp = a.emp
-    where a.ans is not null and not m.is_admin
-      and (p_scope = 'all' or (r.id is not null and a.rid = r.id and (p_scope <> 'day' or a.day = dy)))
+    -- لوحة مدالله: كل من دخل التحدي يظهر، حتى المشرفين، وحتى لو ما جاوب للحين (2026-12-06)
+    where (p_scope = 'all' or (r.id is not null and a.rid = r.id and (p_scope <> 'day' or a.day = dy)))
     group by a.emp, m.name) x;
   return jsonb_build_object('s','ok', 'rows', res, 'round', ri);
 end $$;
