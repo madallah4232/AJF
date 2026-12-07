@@ -1870,8 +1870,11 @@ function fidsRemark(f,date){
   let etd=null,sure=false;
   if(hm(V.ata)){etd=doorAt(f,toMin(V.ata));sure=true}
   else{
-    if(k===T&&f.ia){const I=inboundInfo(f,date);if(I&&I.kind!=="sched"){etd=doorAt(f,I.m);sure=certI(I)||I.kind==="adsb"}}
-    if(L&&L.s==="delayed"&&L.t){const t=tm(L.t);if(!isNaN(t)){let d=t-std;if(d<-720)d+=1440;if(d>720)d-=1440;const e=std+d;if(etd==null||e>etd){etd=e;sure=isCert(L)}}}
+    /* التأخير يُحسب فقط من وصول الطائرة + الوقت الأرضي. تقدير FR24 لإقلاع الرحلة المغادرة لا يُعتمد (7 ديسمبر)،
+       ورحلة الوصول اللي لم تُقلع من محطتها بعد ما تُحسب (تقدير قبل الإقلاع = تخمين) */
+    if(k===T&&f.ia){const I=inboundInfo(f,date),LI=LV(date).flights[f.ino];
+      const flying=LIVE_ETA[f.ino]!=null||!!(LI&&LI.s==="departed");
+      if(I&&I.kind!=="sched"&&!(I.kind==="eta"&&!flying)){etd=doorAt(f,I.m);sure=certI(I)||I.kind==="adsb"}}
   }
   if(etd!=null&&etd-std>=5)return["dly",`تأخير إلى <span class="num">${sure?"":"≈"}${fmt((etd+1440)%1440)}</span>`];
   if(k<T)return["wait",LV(date).date?"—":"مضت"];
