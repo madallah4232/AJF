@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-08T16:00:44Z",
+  "fetched": "2026-12-08T16:05:46Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -50,6 +50,33 @@
       "clouds": [
         {
           "cover": "BKN",
+          "base": 4000
+        }
+      ],
+      "fltCat": "VFR"
+    },
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-08T13:00:19.383Z",
+      "obsTime": 1796734800,
+      "reportTime": "2026-12-08T13:00:00.000Z",
+      "temp": 12,
+      "dewp": 2,
+      "wdir": 270,
+      "wspd": 17,
+      "visib": "6+",
+      "altim": 1020,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 081300Z 27017KT 9999 SCT040 12/02 Q1020 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "SCT",
+      "clouds": [
+        {
+          "cover": "SCT",
           "base": 4000
         }
       ],
