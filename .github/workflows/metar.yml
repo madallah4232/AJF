@@ -1,37 +1,51 @@
 name: METAR OESK
-# يجيب الرصد الرسمي لمطار الجوف (METAR/TAF) كل 20 دقيقة ويحفظه في wx.json
+# يجيب الرصد الرسمي لمطار الجوف (METAR/SPECI + TAF) ويحفظه في wx.json
 # لأن موقع aviationweather.gov ما يسمح للمتصفح يقرأ منه مباشرة (CORS)
+# جدولة GitHub تتأخر ساعات، فالمهمة تشتغل متواصلة (فحص كل 5 دقائق لمدة ~5:40 ساعة)
+# ثم تعيد تشغيل نفسها تلقائياً — والجدولة الاحتياطية تعيدها لو توقفت لأي سبب
 on:
   schedule:
     - cron: "*/20 * * * *"
   workflow_dispatch:
   push:
+    branches: [main]
     paths: [".github/workflows/metar.yml"]
 permissions:
   contents: write
+  actions: write
 concurrency: { group: metar, cancel-in-progress: false }
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch METAR + TAF
-        run: |
-          set -e
-          M=$(curl -sf --max-time 30 "https://aviationweather.gov/api/data/metar?ids=OESK&format=json&hours=3" || echo "[]")
-          T=$(curl -sf --max-time 30 "https://aviationweather.gov/api/data/taf?ids=OESK&format=json" || echo "[]")
-          echo "$M" | jq -e 'type=="array"' >/dev/null || M="[]"
-          echo "$T" | jq -e 'type=="array"' >/dev/null || T="[]"
-          if [ "$M" = "[]" ] && [ "$T" = "[]" ]; then echo "no data"; exit 0; fi
-          jq -n --argjson m "$M" --argjson t "$T" --arg at "$(date -u +%FT%TZ)" '{fetched:$at,metar:$m,taf:$t}' > wx.json
-          cat wx.json | head -c 600
-      - name: Commit if changed
+      - name: Watch METAR (every 5 min)
         run: |
           git config user.name "metar-bot"
           git config user.email "metar-bot@users.noreply.github.com"
-          git add wx.json
-          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
-          # نتجاهل تغيّر وقت الجلب فقط
-          if git diff --cached -U0 wx.json | grep -E '^[+-] ' | grep -vq '"fetched"'; then :; else git reset -q wx.json; echo "only timestamp"; exit 0; fi
-          git commit -qm "METAR OESK update [skip ci]"
-          git pull -q --rebase && git push -q
+          END=$((SECONDS + 340*60))
+          while [ $SECONDS -lt $END ]; do
+            M=$(curl -sf --max-time 30 "https://aviationweather.gov/api/data/metar?ids=OESK&format=json&hours=3" || echo "[]")
+            T=$(curl -sf --max-time 30 "https://aviationweather.gov/api/data/taf?ids=OESK&format=json" || echo "[]")
+            echo "$M" | jq -e 'type=="array"' >/dev/null 2>&1 || M="[]"
+            echo "$T" | jq -e 'type=="array"' >/dev/null 2>&1 || T="[]"
+            if [ "$M" != "[]" ] || [ "$T" != "[]" ]; then
+              jq -n --argjson m "$M" --argjson t "$T" --arg at "$(date -u +%FT%TZ)" '{fetched:$at,metar:$m,taf:$t}' > wx.json
+              git add wx.json
+              # نحفظ فقط إذا تغيّر الرصد نفسه (مو وقت الجلب)
+              if ! git diff --cached --quiet && git diff --cached -U0 wx.json | grep -E '^[+-] ' | grep -vq '"fetched"'; then
+                git commit -qm "METAR OESK update [skip ci]"
+                for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+                echo "$(date -u +%H:%MZ) updated: $(echo "$M" | jq -r '.[0].rawOb // ""')"
+              else
+                git reset -q wx.json; git checkout -q -- wx.json 2>/dev/null || true
+              fi
+            fi
+            sleep 300
+          done
+      - name: Restart itself
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run metar.yml --ref main -R "${{ github.repository }}" || true

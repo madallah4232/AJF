@@ -131,7 +131,7 @@
      🔋 ما فيه أي مؤقت: تتحدث فقط لما الطقس ينرسم من جديد (كل 10 دقائق) أو لما تتنقل بين اللوحات */
   const LVC=["#30d158","#e8c547","#ff9f0a","#ff453a"];
   const WXS={ts:"رعد وبرق",fog:"ضباب",dust:"غبار",heat:"حر شديد"};
-  function wxNote(){try{if(typeof WX==="undefined"||!WX.ok||!WX.cur)return null;
+  function wxNote(){try{if(typeof WX==="undefined"||!WX.ok||!WX.cur||!WX.cur.obs)return null;/* لا تنبيه بدون رصد رسمي */
       return wxHaz(WX.cur).find(x=>x.k==="ts"||x.k==="rain"||x.k==="fog"||x.k==="dust"||(x.k==="wind"&&x.lv>=2)||(x.k==="heat"&&x.lv>=2))||null}catch(e){return null}}
   function wxBuild(){const wx=$("wx"),sr=document.querySelector(".top .search");if(!wx||!sr||$("iosWx"))return;
     const c=document.createElement("button");c.className="ios-wxc";c.id="iosWx";c.setAttribute("aria-label","طقس الساحة");
