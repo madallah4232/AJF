@@ -1631,7 +1631,7 @@ function validSched(j){
         c:C[f.c]||(/^#[0-9a-f]{6}$/i.test(f.c||"")?f.c:C.sv),note:f.note||""};
       const alt=map(f.alt,HM),altNo=map(f.altNo,NO),inAlt=map(f.inAlt,HM),inAltNo=map(f.inAltNo,NO);
       if(alt)o.alt=alt;if(altNo)o.altNo=altNo;if(inAlt)o.inAlt=inAlt;if(inAltNo)o.inAltNo=inAltNo;
-      if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.extra&&f.extra.length)o.extra=[...new Set(f.extra)].sort();if(f.est===true)o.est=true;
+      if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.extra&&f.extra.length)o.extra=[...new Set(f.extra)].sort();if(f.est===true)o.est=true;if(f.quiet===true)o.quiet=true;
       if(f.dt!=null){if(typeof f.dt!=="object"||Array.isArray(f.dt))throw 0;const d={};for(const[k,v]of Object.entries(f.dt)){if(!DT.test(k)||!v||typeof v!=="object"||!HM.test(v.t)||v.ia!=null&&!HM.test(v.ia))throw 0;d[k]=v.ia?{t:v.t,ia:v.ia}:{t:v.t}}if(Object.keys(d).length)o.dt=d}
       if(f.cxl!=null){if(!Array.isArray(f.cxl)||f.cxl.length>60||!f.cxl.every(d=>DT.test(d)))throw 0;if(f.cxl.length)o.cxl=[...new Set(f.cxl)].sort()}
       return o});
@@ -1683,7 +1683,7 @@ setInterval(dayCheck,60e3);document.addEventListener("visibilitychange",()=>{if(
 /* what flies on a given date */
 function flightsOn(date,{all=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
-  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&!(f.cxl&&f.cxl.includes(k))&&(!f.until||k<=f.until)&&(all||!f.start||k>=f.start))
+  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&!(f.cxl&&f.cxl.includes(k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
     .map(f=>{const x=f.dt&&f.dt[k]||{};return{...f,t:x.t||f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:x.ia||f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start)}})
     .sort((a,b)=>a.t.localeCompare(b.t));
 }
