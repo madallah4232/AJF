@@ -36,8 +36,8 @@ async function loadSched(fallback) {
 }
 function arrivals(F, iso, dow) {
   return F.filter((f) => f.inNo && (f.days.includes(dow) || (f.extra && f.extra.includes(iso))) && !(f.cxl && f.cxl.includes(iso)) && (!f.until || iso <= f.until) && (!f.start || iso >= f.start))
-    .map((f) => ({ ino: (f.inAltNo && f.inAltNo[dow]) || f.inNo, ia: (f.inAlt && f.inAlt[dow]) || f.inArr,
-      n: (f.altNo && f.altNo[dow]) || f.no, t: (f.alt && f.alt[dow]) || f.time, from: f.dest, airline: f.airline }));
+    .map((f) => { const x = (f.dt && f.dt[iso]) || {}; return { ino: (f.inAltNo && f.inAltNo[dow]) || f.inNo, ia: x.ia || (f.inAlt && f.inAlt[dow]) || f.inArr,
+      n: (f.altNo && f.altNo[dow]) || f.no, t: x.t || (f.alt && f.alt[dow]) || f.time, from: f.dest, airline: f.airline }; });
 }
 // المرحلة الحالية لرحلة وصول، أو null
 export function stageOf(f, state, nowMin) {
