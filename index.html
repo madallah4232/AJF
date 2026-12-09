@@ -3608,19 +3608,20 @@ function giText(){const{f,date}=giCur,S=giSt();
     ...giRows(S).flatMap(r=>[`PNR: ${r.pnr.trim().toUpperCase()}`,`SECTOR: ${r.sec.trim().toUpperCase()} ${r.fl.trim().toUpperCase()}`,`Alternative flight: ${r.asec.trim().toUpperCase()} ${r.alt.trim().toUpperCase()}`.trim(),""]),
     "ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات","Please revalidate tickets after rebooking"].join("\n")}
 /* شكل الإيميل الأصلي: خلفية داكنة، رؤوس خضراء، صفوف متناوبة، والأحمر للسبب والرحلة البديلة */
-function giHtml(){const{f,date}=giCur,S=giSt(),e=x=>escT(String(x||"").trim().toUpperCase()),BG="#2b2b2b",GR="#1e5c00",AL="#4f5a48",BD="1px solid #9bcf6b",RD="#ef5a2f",FT="font-family:Calibri,'Segoe UI',Arial,sans-serif";
+/* الإيميل الأصلي ألوانه فاتحة (أبيض وأخضر فاتح) وأوت لوك بالوضع الداكن يقلبها داكنة — فننسخ الألوان الفاتحة الأصلية (dk=false) ونعرض المعاينة داكنة مثل ما تطلع في أوت لوك */
+function giHtml(dk){const{f,date}=giCur,S=giSt(),e=x=>escT(String(x||"").trim().toUpperCase()),P=dk?{bg:"#2b2b2b",gr:"#365f1a",al:"#4f5a48",bd:"#9bcf6b",tx:"#dfe3f0",th:"#fff",pn:"#ddd",nb:"#000"}:{bg:"#ffffff",gr:"#A8D08D",al:"#C5E0B3",bd:"#A8D08D",tx:"#000000",th:"#000000",pn:"#404040",nb:"#000"},BG=P.bg,GR=P.gr,AL=P.al,BD="1px solid "+P.bd,RD="#E2572B",FT="font-family:Calibri,'Segoe UI',Arial,sans-serif";
   const rows=giRows(S),n=Math.max(8,rows.length+1),cell=(i,h,c)=>`<td style="border:${BD};padding:6px 10px;text-align:${c?"center":"left"};vertical-align:top;background:${i%2?BG:AL}">${h}</td>`;
   const tr=[];for(let i=0;i<n;i++){const r=rows[i];
-    tr.push(r?`<tr>${cell(i,`<span style="font-family:'Courier New',monospace;color:#ddd;font-size:15px">${e(r.pnr)}</span>`)}${cell(i,`<b style="color:#fff">${e(r.sec)}<br>${e(r.fl)}</b>`,1)}${cell(i,`<b style="color:#fff">${e(r.asec)}</b><br><b style="color:${RD}">${e(r.alt)}</b>`,1)}</tr>`
+    tr.push(r?`<tr>${cell(i,`<span style="font-family:'Courier New',monospace;color:${P.pn};font-size:15px">${e(r.pnr)}</span>`)}${cell(i,`<b style="color:${P.th}">${e(r.sec)}<br>${e(r.fl)}</b>`,1)}${cell(i,`<b style="color:${P.th}">${e(r.asec)}</b><br><b style="color:${RD}">${e(r.alt)}</b>`,1)}</tr>`
       :`<tr>${cell(i,"&nbsp;")}${cell(i,"&nbsp;",1)}${cell(i,"&nbsp;",1)}</tr>`)}
-  return`<table width="100%" cellpadding="0" cellspacing="0" style="background:${BG};${FT}" bgcolor="${BG}"><tr><td style="padding:18px 22px;background:${BG};color:#dfe3f0;text-align:center">
-<div style="font-size:22px;font-weight:bold;color:#dfe3f0" dir="rtl">تحية طيبة ...</div><div style="font-size:19px;color:#dfe3f0;margin-top:6px">Greeting ...</div>
-<div style="font-size:21px;font-weight:bold;color:#dfe3f0;margin-top:6px" dir="rtl">نأمل منكم التكرم بتأمين الضيوف أدناه</div><div style="font-size:18px;color:#dfe3f0;margin-top:6px">Please your kind to protect below guests:</div>
-<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:22px;${FT}"><tr><td style="border:${BD};background:${GR};color:#fff;font-size:19px;font-weight:bold;text-align:center;padding:8px">Reason of interrupted سبب التعثر</td></tr>
+  return`<table width="100%" cellpadding="0" cellspacing="0" style="background:${BG};${FT}" bgcolor="${BG}"><tr><td style="padding:18px 22px;background:${BG};color:${P.tx};text-align:center">
+<div style="font-size:22px;font-weight:bold;color:${P.tx}" dir="rtl">تحية طيبة ...</div><div style="font-size:19px;color:${P.tx};margin-top:6px">Greeting ...</div>
+<div style="font-size:21px;font-weight:bold;color:${P.tx};margin-top:6px" dir="rtl">نأمل منكم التكرم بتأمين الضيوف أدناه</div><div style="font-size:18px;color:${P.tx};margin-top:6px">Please your kind to protect below guests:</div>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:22px;${FT}"><tr><td style="border:${BD};background:${GR};color:${P.th};font-size:19px;font-weight:bold;text-align:center;padding:8px">Reason of interrupted سبب التعثر</td></tr>
 <tr><td style="border:${BD};background:${AL};color:${RD};font-size:20px;font-weight:bold;text-align:center;padding:8px" dir="rtl">بسبب ${escT(giReason(S))}&nbsp; الرحلة رقم ${escT(f.n)} / ${giD(date,1)}</td></tr></table>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:36px;font-size:15px;${FT}"><tr>
-<th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:28%">رقم الحجز<br>PNR</th><th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:36%">خط السير المتعثر<br>SECTOR</th><th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:36%">الرحلة البديلة<br>Alternative flight</th></tr>${tr.join("")}</table>
-<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:36px;${FT}"><tr><td style="border:1px solid #000;background:${AL};color:${RD};font-size:20px;font-weight:bold;text-align:center;padding:10px" dir="rtl">ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات<br>Please revalidate tickets after rebooking</td></tr></table>
+<th style="border:${BD};background:${GR};color:${P.th};padding:6px 10px;width:28%">رقم الحجز<br>PNR</th><th style="border:${BD};background:${GR};color:${P.th};padding:6px 10px;width:36%">خط السير المتعثر<br>SECTOR</th><th style="border:${BD};background:${GR};color:${P.th};padding:6px 10px;width:36%">الرحلة البديلة<br>Alternative flight</th></tr>${tr.join("")}</table>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:36px;${FT}"><tr><td style="border:1px solid ${P.nb};background:${AL};color:${RD};font-size:20px;font-weight:bold;text-align:center;padding:10px" dir="rtl">ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات<br>Please revalidate tickets after rebooking</td></tr></table>
 </td></tr></table>`}
 function giRender(){if(!giCur||$("gi").hidden)return;const S=giSt(),v=x=>escT(x||""),ok=giRows(S).length,inp=(i,k,lab,ph)=>`<label class="cs-f"><span>${lab}</span><input data-gik="${i}.${k}" value="${v(S.rows[i][k])}" class="l" autocapitalize="characters" dir="ltr" placeholder="${ph}"></label>`;
   $("giBody").innerHTML=`<div class="mvt-src">✉︎ إلى: <b dir="ltr">${GI_TO.join(" · ")}</b><br>نسخة CC: <b dir="ltr">${GI_CC.join(" · ")}</b></div>
@@ -3632,12 +3633,12 @@ function giRender(){if(!giCur||$("gi").hidden)return;const S=giSt(),v=x=>escT(x|
    <div class="cs-g two">${inp(i,"sec","خط السير المتعثر","AJF-JED")}${inp(i,"fl","الرحلة المتعثرة","SV1383-03JAN")}</div>
    <div class="cs-g two">${inp(i,"asec","خط السير البديل","AJF-JED")}${inp(i,"alt","الرحلة البديلة","SV1383-04JAN")}</div></div>`).join("")}
   <button class="dc-pick" data-giadd style="border-style:solid">＋ إضافة حجز</button>
-  <div class="cs-card"><h5>شكل الإيميل</h5><div id="giPrev" style="border-radius:10px;overflow:hidden;direction:ltr">${giHtml()}</div>
+  <div class="cs-card"><h5>شكل الإيميل</h5><div id="giPrev" style="border-radius:10px;overflow:hidden;direction:ltr">${giHtml(1)}</div>
    <button class="ol-btn" data-gimail ${ok?"":"disabled"}><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="6" width="17" height="20" rx="2" fill="#fff" opacity=".95"/><path d="M12 11l8.5 5.5L29 11" fill="none" stroke="#0078d4" stroke-width="2"/><rect x="3" y="8" width="15" height="16" rx="2" fill="#0a4f9c"/><ellipse cx="10.5" cy="16" rx="3.6" ry="4.6" fill="none" stroke="#fff" stroke-width="2.2"/></svg> إرسال · فتح في أوت لوك</button>
    <div class="tu-n">الزر ينسخ الإيميل بشكله هذا ويفتح أوت لوك والمستلمين والعنوان جاهزين: اضغط داخل نص الرسالة ← «لصق» ← راجع وأرسل.</div></div>`}
 $("giBody").addEventListener("input",e=>{const k=e.target.dataset.gik;if(!k)return;const S=giSt();
   if(k==="ro")S.ro=e.target.value;else{const[i,f]=k.split(".");S.rows[+i][f]=e.target.value}
-  const p=$("giPrev");if(p)p.innerHTML=giHtml();const m=$("giBody").querySelector("[data-gimail]");if(m)m.disabled=!giRows(S).length});
+  const p=$("giPrev");if(p)p.innerHTML=giHtml(1);const m=$("giBody").querySelector("[data-gimail]");if(m)m.disabled=!giRows(S).length});
 $("giBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!giCur)return;const S=giSt(),{f,date}=giCur;
   if(b.dataset.gir!=null){S.r=+b.dataset.gir;giRender();return}
   if(b.dataset.giadd!=null){const L=S.rows[S.rows.length-1],r=giRow(f,date);if(L){r.sec=L.sec;r.fl=L.fl;r.asec=L.asec;r.alt=L.alt}S.rows.push(r);giRender();return}
