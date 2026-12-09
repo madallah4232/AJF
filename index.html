@@ -3547,14 +3547,14 @@ function f3Me(){try{return JSON.parse(localStorage.getItem("ajf_f3me")||"null")|
 function f3Ask(){const o=f3Me();const n=prompt("اسمك كما تبيه في نموذج فلاي اديل (Staff Name):",o.n||(AUTH.me&&AUTH.me.name)||"");if(n==null)return null;
   const e=prompt("إيميلك (تجيك عليه نسخة التقرير):",o.e||"");if(e==null)return null;const v={n:n.trim(),e:e.trim()};try{localStorage.setItem("ajf_f3me",JSON.stringify(v))}catch(x){}return v}
 function f3Data(f,date,d){
-  const n=v=>String(v??"").trim(),num=v=>n(v).replace(/\D/g,""),U=v=>hm(v)?utc(toMin(v)):"",sum=g=>{const o=d[g]||{};const t=["F","J","Y"].reduce((a,k)=>a+(+o[k]||0),0);return["F","J","Y"].some(k=>n(o[k])!=="")?String(t):""};
+  const n=v=>String(v??"").trim(),num=v=>n(v).toUpperCase().replace(/^F3\s*/,"").replace(/\D/g,""),/* رقم الرحلة بدون كود الشركة F3 (F3253 → 253) */U=v=>hm(v)?utc(toMin(v)):"",sum=g=>{const o=d[g]||{};const t=["F","J","Y"].reduce((a,k)=>a+(+o[k]||0),0);return["F","J","Y"].some(k=>n(o[k])!=="")?String(t):""};
   const D0=csDerived(f,d),X=dlyInfo(f,date),me=f3Me(),g=n(d.gpu).toUpperCase(),reg=n(d.reg).toUpperCase().replace(/[^A-Z0-9]/g,"");
   const R={staffName:me.n||"",station:"AJF",reportDate:iso(date),senderEmail:me.e||"",arrFlightNum:num(f.ino),depFlightNum:num(f.n),destination:f.iata,
     acReg:reg?(reg.startsWith("HZ")&&reg.length>2?"HZ-"+reg.slice(2):reg):"",sta:f.ia?utc(toMin(f.ia)):"",std:utc(tm(f.t)),ata:U(d.ata),atd:U(D0.atd),
     embStart:U(csGet(d,"act.bdF.s")),embEnd:U(csGet(d,"act.bdL.s")),disembStart:U(csGet(d,"act.dpF.s")),disembEnd:U(csGet(d,"act.dpL.s")),
     checkInStart:utc(toMin("15:00")),checkInEnd:utc(toMin("17:15")),stand:"contact",/* ثابتة لأديل (محلي 15:00–17:15 · Contact Stand) */
     arrPax:sum("pa"),depPax:sum("pd"),delayDuration:X&&!X.est?(X.no?"00:00":hhmm(X.dly)):"",
-    delayRemarks:X&&!X.no&&!X.est?n((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||""):"",remarks:n(d.rem),
+    lbbCount:"0",/* Left Behind Baggage = 0 افتراضياً */delayRemarks:X&&!X.no&&!X.est?n((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||""):"",remarks:n(d.rem),
     gse:["GPU","ACU","ASU"].filter(k=>g.includes(k))};
   const L={staffName:"الاسم",senderEmail:"الإيميل",acReg:"A/C REG",ata:"ATA",atd:"ATD",embStart:"Boarding Start",embEnd:"Boarding Finish",disembStart:"Deplane Start",disembEnd:"Deplane Finish",arrPax:"Arrival PAX",depPax:"Departure PAX"};
   R.miss=Object.keys(L).filter(k=>!R[k]).map(k=>L[k]);
@@ -3565,7 +3565,7 @@ function f3Card(f,date,d){const R=f3Data(f,date,d),me=f3Me();
   return`<div class="cs-card"><h5>flyadeal · FHR Form</h5>
    <div class="tu-n">١) اضغط «نسخ رابط النموذج» ٢) افتح سفاري ← اضغط شريط العنوان ← «لصق وانتقال» ٣) 📖 ← المفضلة ← «تعبئة AJF». الأوقات تتحول UTC. راجع واضغط Submit بنفسك.</div>
    ${R.miss.length?`<div class="dm-w">ناقص من الشيت: ${R.miss.map(escT).join(" · ")}</div>`:""}
-   <div class="tu-n">ثابتة تلقائياً: Check-in 15:00–17:15 محلي (12:00–14:15 UTC) · Contact Stand<br>تكملها بيدك في نموذجهم: PRM · Left Behind Baggage${R.delayDuration?"":" · Delay"}</div>
+   <div class="tu-n">ثابتة تلقائياً: Check-in 15:00–17:15 محلي (12:00–14:15 UTC) · Contact Stand<br>Left Behind Baggage = 0 تلقائياً (عدّله لو فيه شنط)<br>تكملها بيدك في نموذجهم: PRM${R.delayDuration?"":" · Delay"}</div>
    <div class="mvt-row"><button class="dc-pick" data-f3="go" style="border-style:solid">✈️ نسخ رابط نموذج فلاي اديل</button><button class="dc-pick" data-f3="bm">🔖 نسخ كود الإشارة</button></div>
    <button class="dc-pick" data-f3="me" style="margin-top:6px">👤 ${me.n?escT(me.n)+" · "+escT(me.e||"بدون إيميل"):"حدد اسمك وإيميلك للنموذج"}</button></div>`}
 $("csBody").addEventListener("click",e=>{const b=e.target.closest("[data-f3]");if(!b||!f3OK())return;e.preventDefault();
