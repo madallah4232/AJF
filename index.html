@@ -3591,57 +3591,66 @@ $("mvtBody").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)retu
 $("mvtBack").onclick=()=>{$("mvt").hidden=true;mvtPend=false};
 $("mvtRf").onclick=()=>{const b=$("mvtRf");b.disabled=true;csSync(true).finally(()=>{b.disabled=false;mvtRender()})};
 /* ---------- ركاب متعثرين · Interrupted Guests (رحلات السعودية) ----------
-   نفس نموذج إيميل AJF-OPS: يفتح مسودة في أوت لوك بالمستلمين والعنوان والنص جاهزة — ما ينرسل شي إلا من أوت لوك بعد المراجعة */
+   نفس نموذج الإيميل الأصلي طبق الأصل: زر «فتح في أوت لوك» ينسخ الإيميل بتنسيقه (الجدول والألوان) ويفتح مسودة أوت لوك بالمستلمين والعنوان —
+   الموظف يلصق في نص الرسالة ويراجع ويرسل بنفسه. التطبيق ما يرسل شي */
 const GI_TO=["gdu@saudia.com","JEDRCSV@saudia.com"],GI_CC=["AJFS1SV@saudia.com"];
 const GI_SUBJ="*********** Guests Interrupted ركاب متعثرين ************";
 const GI_R=[["البيع الزائد","Overbooking"],["إلغاء الرحلة","Flight cancellation"],["تأخير الرحلة","Flight delay"],["فوات الربط","Missed connection"],["تغيير الطائرة","Aircraft change"],["عطل فني","Technical"],["الطقس","Weather"],["أخرى","Other"]];
 const GI={};let giCur=null;
-const giD=(d,y)=>pad(d.getUTCDate())+MON[d.getUTCMonth()].toUpperCase()+(y?String(d.getUTCFullYear()).slice(2):"");
-function giSt(){const{f,date}=giCur,k=iso(date)+"_"+f.n;
-  return GI[k]||(GI[k]={r:0,ro:"",rows:[{pnr:"",sec:"AJF/"+(f.iata||""),fl:f.n+"-"+giD(date).replace(/^0/,""),alt:"",rem:""}]})}
+const giD=(d,y)=>pad(d.getUTCDate())+MON[d.getUTCMonth()].toUpperCase()+(y?d.getUTCFullYear():"");
+const giRow=(f,date)=>({pnr:"",sec:"AJF-"+(f.iata||""),fl:f.n+"-"+giD(date),asec:"AJF-"+(f.iata||""),alt:""});
+function giSt(){const{f,date}=giCur,k=iso(date)+"_"+f.n;return GI[k]||(GI[k]={r:0,ro:"",rows:[giRow(f,date)]})}
 function openGI(f,date){ajfAct("gi",f&&f.n);giCur={f,date};$("gi").hidden=false;$("giS").textContent=f.n+" AJF→"+f.iata+" · "+fmDate(date);giRender();$("gi").scrollTop=0}
-function giText(){const{f,date}=giCur,S=giSt(),R=GI_R[S.r],rs=R[1]==="Other"?(S.ro.trim()||"أخرى"):R[0]+" ("+R[1]+")";
-  const rows=S.rows.filter(r=>r.pnr.trim()||r.sec.trim()).map((r,i)=>[`${i+1}) PNR رقم الحجز: ${r.pnr.trim().toUpperCase()||"—"}`,`   SECTOR خط السير: ${r.sec.trim().toUpperCase()}`,r.fl.trim()?`   ${r.fl.trim().toUpperCase()}`:"",`   Alternative flight الرحلة البديلة: ${r.alt.trim().toUpperCase()||"—"}`,r.rem.trim()?`   ملاحظات: ${r.rem.trim()}`:""].filter(Boolean).join("\n"));
-  return["نأمل منكم التكرم بتأمين الضيوف أدناه","Please your kind to protect below guests:","",`Reason of interrupted سبب التعثر: ${rs}`,`${f.n}/${giD(date,1)}`,"",...rows.flatMap(x=>[x,""]),"ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات","Please revalidate tickets after rebooking"].join("\n")}
-function giHtml(){const{f,date}=giCur,S=giSt(),R=GI_R[S.r],rs=R[1]==="Other"?(S.ro.trim()||"أخرى"):R[0],e=x=>escT(String(x||"")).replace(/\n/g,"<br>");
-  const th="border:1px solid #8bc34a;background:#365f1a;color:#fff;padding:6px 10px;text-align:center;font-weight:bold",td="border:1px solid #8bc34a;padding:6px 10px;text-align:center";
-  const rows=S.rows.filter(r=>r.pnr.trim()||r.sec.trim()).map(r=>`<tr><td style="${td}">${e(r.sec.toUpperCase())}${r.fl.trim()?"<br>"+e(r.fl.toUpperCase()):""}</td><td style="${td}">${e(r.alt.toUpperCase())}</td><td style="${td}">${e(r.pnr.toUpperCase())}</td><td style="${td}" dir="rtl">${e(r.rem)}</td></tr>`).join("");
-  return`<div style="font-family:Calibri,Arial,sans-serif;font-size:14px"><p dir="rtl">نأمل منكم التكرم بتأمين الضيوف أدناه<br>Please your kind to protect below guests:</p>
-<table style="border-collapse:collapse;margin:8px 0"><tr><td style="${th}">Reason of interrupted سبب التعثر</td></tr><tr><td style="${td}"><b>${e(f.n+"/"+giD(date,1))}</b> <span style="color:#e2572b;font-weight:bold">${e(rs)}</span></td></tr></table>
-<table style="border-collapse:collapse;margin:8px 0"><tr><th style="${th}">خط السير المتعثر<br>SECTOR</th><th style="${th}">الرحلة البديلة<br>Alternative flight</th><th style="${th}">رقم الحجز<br>PNR</th><th style="${th}">ملاحظات</th></tr>${rows}</table>
-<p style="color:#e2572b;font-weight:bold;text-align:center">ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات<br>Please revalidate tickets after rebooking</p></div>`}
-function giRender(){if(!giCur||$("gi").hidden)return;const S=giSt(),v=x=>escT(x||""),ok=S.rows.some(r=>r.pnr.trim());
-  $("giBody").innerHTML=`<div class="mvt-src">✉︎ إلى: <b dir="ltr">${GI_TO.join(" · ")}</b><br>نسخة CC: <b dir="ltr">${GI_CC.join(" · ")}</b><br>الزر يفتح مسودة في أوت لوك فقط — راجعها وأرسلها بنفسك من حساب AJF-OPS.</div>
+const giReason=S=>GI_R[S.r][1]==="Other"?(S.ro.trim()||"أخرى"):GI_R[S.r][0];
+const giRows=S=>S.rows.filter(r=>r.pnr.trim());
+function giText(){const{f,date}=giCur,S=giSt();
+  return["تحية طيبة ...","Greeting ...","نأمل منكم التكرم بتأمين الضيوف أدناه","Please your kind to protect below guests:","","Reason of interrupted سبب التعثر",`بسبب ${giReason(S)}  الرحلة رقم ${f.n} / ${giD(date,1)}`,"",
+    ...giRows(S).flatMap(r=>[`PNR: ${r.pnr.trim().toUpperCase()}`,`SECTOR: ${r.sec.trim().toUpperCase()} ${r.fl.trim().toUpperCase()}`,`Alternative flight: ${r.asec.trim().toUpperCase()} ${r.alt.trim().toUpperCase()}`.trim(),""]),
+    "ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات","Please revalidate tickets after rebooking"].join("\n")}
+/* شكل الإيميل الأصلي: خلفية داكنة، رؤوس خضراء، صفوف متناوبة، والأحمر للسبب والرحلة البديلة */
+function giHtml(){const{f,date}=giCur,S=giSt(),e=x=>escT(String(x||"").trim().toUpperCase()),BG="#2b2b2b",GR="#1e5c00",AL="#4f5a48",BD="1px solid #9bcf6b",RD="#ef5a2f",FT="font-family:Calibri,'Segoe UI',Arial,sans-serif";
+  const rows=giRows(S),n=Math.max(8,rows.length+1),cell=(i,h,c)=>`<td style="border:${BD};padding:6px 10px;text-align:${c?"center":"left"};vertical-align:top;background:${i%2?BG:AL}">${h}</td>`;
+  const tr=[];for(let i=0;i<n;i++){const r=rows[i];
+    tr.push(r?`<tr>${cell(i,`<span style="font-family:'Courier New',monospace;color:#ddd;font-size:15px">${e(r.pnr)}</span>`)}${cell(i,`<b style="color:#fff">${e(r.sec)}<br>${e(r.fl)}</b>`,1)}${cell(i,`<b style="color:#fff">${e(r.asec)}</b><br><b style="color:${RD}">${e(r.alt)}</b>`,1)}</tr>`
+      :`<tr>${cell(i,"&nbsp;")}${cell(i,"&nbsp;",1)}${cell(i,"&nbsp;",1)}</tr>`)}
+  return`<table width="100%" cellpadding="0" cellspacing="0" style="background:${BG};${FT}" bgcolor="${BG}"><tr><td style="padding:18px 22px;background:${BG};color:#dfe3f0;text-align:center">
+<div style="font-size:22px;font-weight:bold;color:#dfe3f0" dir="rtl">تحية طيبة ...</div><div style="font-size:19px;color:#dfe3f0;margin-top:6px">Greeting ...</div>
+<div style="font-size:21px;font-weight:bold;color:#dfe3f0;margin-top:6px" dir="rtl">نأمل منكم التكرم بتأمين الضيوف أدناه</div><div style="font-size:18px;color:#dfe3f0;margin-top:6px">Please your kind to protect below guests:</div>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:22px;${FT}"><tr><td style="border:${BD};background:${GR};color:#fff;font-size:19px;font-weight:bold;text-align:center;padding:8px">Reason of interrupted سبب التعثر</td></tr>
+<tr><td style="border:${BD};background:${AL};color:${RD};font-size:20px;font-weight:bold;text-align:center;padding:8px" dir="rtl">بسبب ${escT(giReason(S))}&nbsp; الرحلة رقم ${escT(f.n)} / ${giD(date,1)}</td></tr></table>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:36px;font-size:15px;${FT}"><tr>
+<th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:28%">رقم الحجز<br>PNR</th><th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:36%">خط السير المتعثر<br>SECTOR</th><th style="border:${BD};background:${GR};color:#fff;padding:6px 10px;width:36%">الرحلة البديلة<br>Alternative flight</th></tr>${tr.join("")}</table>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:36px;${FT}"><tr><td style="border:1px solid #000;background:${AL};color:${RD};font-size:20px;font-weight:bold;text-align:center;padding:10px" dir="rtl">ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات<br>Please revalidate tickets after rebooking</td></tr></table>
+</td></tr></table>`}
+function giRender(){if(!giCur||$("gi").hidden)return;const S=giSt(),v=x=>escT(x||""),ok=giRows(S).length,inp=(i,k,lab,ph)=>`<label class="cs-f"><span>${lab}</span><input data-gik="${i}.${k}" value="${v(S.rows[i][k])}" class="l" autocapitalize="characters" dir="ltr" placeholder="${ph}"></label>`;
+  $("giBody").innerHTML=`<div class="mvt-src">✉︎ إلى: <b dir="ltr">${GI_TO.join(" · ")}</b><br>نسخة CC: <b dir="ltr">${GI_CC.join(" · ")}</b></div>
   <div class="cs-card"><h5>سبب التعثر · Reason</h5>
    <div class="dm-q">${GI_R.map((r,i)=>`<button data-gir="${i}" aria-pressed="${S.r===i}">${r[0]}<small>${r[1]}</small></button>`).join("")}</div>
-   ${GI_R[S.r][1]==="Other"?`<label class="cs-f"><span>اكتب السبب</span><input data-gik="ro" value="${v(S.ro)}"></label>`:""}</div>
-  ${S.rows.map((r,i)=>`<div class="cs-card"><h5>الراكب ${i+1}${S.rows.length>1?` <button class="mvt-cor" data-gidel="${i}" style="float:left">✕ حذف</button>`:""}</h5>
-   <div class="cs-g two"><label class="cs-f"><span>رقم الحجز PNR</span><input data-gik="${i}.pnr" value="${v(r.pnr)}" class="l" autocapitalize="characters" dir="ltr" placeholder="949SQO"></label>
-   <label class="cs-f"><span>خط السير SECTOR</span><input data-gik="${i}.sec" value="${v(r.sec)}" class="l" autocapitalize="characters" dir="ltr" placeholder="AJF/JED/BLR"></label></div>
-   <label class="cs-f"><span>الرحلات المتعثرة</span><input data-gik="${i}.fl" value="${v(r.fl)}" class="l" autocapitalize="characters" dir="ltr" placeholder="SV1383-9JAN/SV866-9JAN"></label>
-   <label class="cs-f"><span>الرحلة البديلة (اختياري)</span><input data-gik="${i}.alt" value="${v(r.alt)}" class="l" autocapitalize="characters" dir="ltr"></label>
-   <label class="cs-f"><span>ملاحظات</span><input data-gik="${i}.rem" value="${v(r.rem)}" style="text-align:right;font-family:var(--body)" placeholder="الراكب يريد السفر في اليوم نفسه"></label></div>`).join("")}
-  <button class="dc-pick" data-giadd style="border-style:solid">＋ إضافة راكب / حجز</button>
-  <div class="cs-card"><h5>معاينة الإيميل</h5><pre class="dm-out" id="giOut">${escT(giText())}</pre>
-   <div class="mvt-row"><button class="dc-pick" data-gicp style="border-style:solid">📋 نسخ كجدول</button><button class="ol-btn" data-gimail ${ok?"":"disabled"}><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="6" width="17" height="20" rx="2" fill="#fff" opacity=".95"/><path d="M12 11l8.5 5.5L29 11" fill="none" stroke="#0078d4" stroke-width="2"/><rect x="3" y="8" width="15" height="16" rx="2" fill="#0a4f9c"/><ellipse cx="10.5" cy="16" rx="3.6" ry="4.6" fill="none" stroke="#fff" stroke-width="2.2"/></svg> فتح في أوت لوك</button></div>
-   <div class="tu-n">«نسخ كجدول» ينسخ الإيميل بنفس شكل الجدول الأخضر — الصقه مكان النص في المسودة لو تبيه جدول.</div></div>`}
+   ${GI_R[S.r][1]==="Other"?`<label class="cs-f"><span>اكتب السبب</span><input data-gik="ro" value="${v(S.ro)}" style="text-align:right;font-family:var(--body)"></label>`:""}</div>
+  ${S.rows.map((r,i)=>`<div class="cs-card"><h5>الحجز ${i+1}${S.rows.length>1?` <button class="mvt-cor" data-gidel="${i}" style="float:left">✕ حذف</button>`:""}</h5>
+   ${inp(i,"pnr","رقم الحجز PNR","TI8XYI")}
+   <div class="cs-g two">${inp(i,"sec","خط السير المتعثر","AJF-JED")}${inp(i,"fl","الرحلة المتعثرة","SV1383-03JAN")}</div>
+   <div class="cs-g two">${inp(i,"asec","خط السير البديل","AJF-JED")}${inp(i,"alt","الرحلة البديلة","SV1383-04JAN")}</div></div>`).join("")}
+  <button class="dc-pick" data-giadd style="border-style:solid">＋ إضافة حجز</button>
+  <div class="cs-card"><h5>شكل الإيميل</h5><div id="giPrev" style="border-radius:10px;overflow:hidden;direction:ltr">${giHtml()}</div>
+   <button class="ol-btn" data-gimail ${ok?"":"disabled"}><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="6" width="17" height="20" rx="2" fill="#fff" opacity=".95"/><path d="M12 11l8.5 5.5L29 11" fill="none" stroke="#0078d4" stroke-width="2"/><rect x="3" y="8" width="15" height="16" rx="2" fill="#0a4f9c"/><ellipse cx="10.5" cy="16" rx="3.6" ry="4.6" fill="none" stroke="#fff" stroke-width="2.2"/></svg> إرسال · فتح في أوت لوك</button>
+   <div class="tu-n">الزر ينسخ الإيميل بشكله هذا ويفتح أوت لوك والمستلمين والعنوان جاهزين: اضغط داخل نص الرسالة ← «لصق» ← راجع وأرسل.</div></div>`}
 $("giBody").addEventListener("input",e=>{const k=e.target.dataset.gik;if(!k)return;const S=giSt();
   if(k==="ro")S.ro=e.target.value;else{const[i,f]=k.split(".");S.rows[+i][f]=e.target.value}
-  const o=$("giOut");if(o)o.textContent=giText();const m=$("giBody").querySelector("[data-gimail]");if(m)m.disabled=!S.rows.some(r=>r.pnr.trim())});
-$("giBody").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!giCur)return;const S=giSt(),{f,date}=giCur;
+  const p=$("giPrev");if(p)p.innerHTML=giHtml();const m=$("giBody").querySelector("[data-gimail]");if(m)m.disabled=!giRows(S).length});
+$("giBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!giCur)return;const S=giSt(),{f,date}=giCur;
   if(b.dataset.gir!=null){S.r=+b.dataset.gir;giRender();return}
-  if(b.dataset.giadd!=null){S.rows.push({pnr:"",sec:"AJF/"+(f.iata||""),fl:f.n+"-"+giD(date).replace(/^0/,""),alt:"",rem:""});giRender();return}
+  if(b.dataset.giadd!=null){const L=S.rows[S.rows.length-1],r=giRow(f,date);if(L){r.sec=L.sec;r.fl=L.fl;r.asec=L.asec;r.alt=L.alt}S.rows.push(r);giRender();return}
   if(b.dataset.gidel!=null){S.rows.splice(+b.dataset.gidel,1);giRender();return}
-  if(b.dataset.gicp!=null){const lab=b.textContent,h=giHtml(),t=giText();
-    try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([h],{type:"text/html"}),"text/plain":new Blob([t],{type:"text/plain"})})])}
-    catch(x){try{await navigator.clipboard.writeText(t)}catch(y){prompt("انسخ النص:",t);return}}
-    b.textContent="✓ انسخ";setTimeout(()=>b.textContent=lab,1800);return}
-  if(b.dataset.gimail!=null){if(!S.rows.some(r=>r.pnr.trim())){csErr("اكتب رقم الحجز PNR أول.",null,"النموذج ناقص");return}
-    ajfAct("gimail",f.n);const q=x=>encodeURIComponent(x),body=giText().replace(/\n/g,"\r\n");
-    const qs=`subject=${q(GI_SUBJ)}&body=${q(body)}&cc=${q(GI_CC.join(","))}`;
-    const ol=`ms-outlook://compose?to=${q(GI_TO.join(","))}&${qs}`,ml=`mailto:${GI_TO.map(q).join(",")}?${qs}`;
-    let gone=false;const vis=()=>{if(document.hidden)gone=true};document.addEventListener("visibilitychange",vis);
-    mvtGo(ol);setTimeout(()=>{document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden)mvtGo(ml)},1600)}
+  if(b.dataset.gimail!=null){if(!giRows(S).length){csErr("اكتب رقم الحجز PNR أول.",null,"النموذج ناقص");return}ajfAct("gimail",f.n);
+    const q=x=>encodeURIComponent(x),t=giText(),go=html=>{
+      const qs=`subject=${q(GI_SUBJ)}&cc=${q(GI_CC.join(","))}`+(html?"":`&body=${q(t.replace(/\n/g,"\r\n"))}`);
+      const ol=`ms-outlook://compose?to=${q(GI_TO.join(","))}&${qs}`,ml=`mailto:${GI_TO.map(q).join(",")}?${qs}`;
+      let gone=false;const vis=()=>{if(document.hidden)gone=true};document.addEventListener("visibilitychange",vis);
+      mvtGo(ol);setTimeout(()=>{document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden)mvtGo(ml)},1600)};
+    /* النسخ لازم يصير مباشرة مع الضغطة (شرط سفاري) */
+    let p;try{p=navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([giHtml()],{type:"text/html"}),"text/plain":new Blob([t],{type:"text/plain"})})])}catch(x){p=Promise.reject(x)}
+    const lab=b.innerHTML;p.then(()=>{b.textContent="✓ انسخ الإيميل — الصقه في أوت لوك";setTimeout(()=>{b.innerHTML=lab},4000);go(true)}).catch(()=>go(false))}
 });
 $("giBack").onclick=()=>{$("gi").hidden=true};
 /* ---------- delay codes (Saudia booklet) ---------- */
