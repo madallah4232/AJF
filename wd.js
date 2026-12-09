@@ -49,7 +49,7 @@ const stamp=()=>({n:meN(),at:Date.now()});
 async function cget(k){const j=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k});if(j.s!=="ok")throw new Error(j.s);return j.v}
 async function roster(){try{const v=await cget("wd_roster");if(v&&Array.isArray(v.p)&&v.p.length){setRoster(v);lsSet("ajf_wd_roster",v)}}catch(e){}return RST}
 async function cset(k,v){const j=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k,p_v:v});if(j.s!=="ok")throw new Error(j.s)}
-function norm(s,d){s=s&&s.g?s:auto(d);GR.forEach(([k])=>{if(!s.g[k])s.g[k]=[]});if(!s.rem)s.rem=[];if(!s.f)s.f={};if(!s.by)s.by={};return sync(s,d)}
+function norm(s,d){s=s&&s.g?s:auto(d);GR.forEach(([k])=>{if(!s.g[k])s.g[k]=[]});if(!s.rem)s.rem=[];if(!s.f)s.f={};if(!s.by)s.by={};if(!s.x)s.x={};return sync(s,d)}
 /* أي يوم غير معتمد يتبع الأوفات والإجازات تلقائياً حتى لو انعدّل: يطلع منه اللي عنده راحة أو إجازة،
    ويرجع له أي موظف يداوم وما هو في الجدول (إلا اللي مشرف حذفه بنفسه). اللي حطه مشرف بيده يبقى وعليه علامة. */
 function sync(s,d){useMonth(d);if(s.ok||!P.length)return s;
@@ -100,18 +100,20 @@ function auto(d){useMonth(d);
   P.forEach(p=>{if(!offReason(p,d))g[p.t].push(p.id)});
   const r=ROT[d];
   if(r){const inG=Object.keys(g).find(k=>g[k].includes(r));if(inG){g[inG]=g[inG].filter(x=>x!==r);g.CP.push(r)}}
-  return{g,rem:[],f:{},by:{},ok:false,t:false};
+  return{g,rem:[],f:{},by:{},x:{},ok:false,t:false};
 }
 function load(){useMonth(cur);const s=lsGet("ajf_wd_"+cur,null);S=norm(s&&s.g&&(s.t||s.ok)?s:null,cur);pull()}
 function save(){lsSet("ajf_wd_"+cur,S)}
+const LB=Object.fromEntries(GR),xOf=id=>(S.x&&S.x[id]||[]).filter(k=>LB[k]);
 const flOf=id=>(S.f&&S.f[id]||[]).join(" / ");
 function inTable(id){return GR.some(([k])=>S.g[k].includes(id))}
 function removeEverywhere(id){GR.forEach(([k])=>S.g[k]=S.g[k].filter(x=>x!==id));S.rem=S.rem.filter(x=>x!==id)}
 function moveTo(id,key,beforeId){
   if(S.ok||!PM[id])return;
   commit(S=>{if(S.ok)return;GR.forEach(([k])=>S.g[k]=S.g[k].filter(x=>x!==id));S.rem=S.rem.filter(x=>x!==id);
-    if(key==="TRASH")S.rem.push(id);
-    else if(S.g[key]){const arr=S.g[key],i=beforeId?arr.indexOf(beforeId):-1;if(i>=0)arr.splice(i,0,id);else arr.push(id)}
+    if(!S.x)S.x={};
+    if(key==="TRASH"){S.rem.push(id);delete S.x[id]}
+    else if(S.g[key]){if(S.x[id]){S.x[id]=S.x[id].filter(k=>k!==key);if(!S.x[id].length)delete S.x[id]}const arr=S.g[key],i=beforeId?arr.indexOf(beforeId):-1;if(i>=0)arr.splice(i,0,id);else arr.push(id)}
     S.by[id]=stamp();S.t=true});
 }
 
@@ -202,7 +204,7 @@ function css(){if(document.getElementById("wdCss"))return;const s=document.creat
 /* ---------- العرض ---------- */
 function chip(p,warn,off){
   return`<div class="wd-chip${off?" off":""}" data-id="${p.id}"><span class="grip" data-grip>⠿</span>
-    <div class="nm" data-open><b>${esc(p.n)}</b><small>${p.id}</small>${S.f&&S.f[p.id]&&S.f[p.id].length?`<i class="fl">✈ ${esc(flOf(p.id))}</i>`:""}${S.by&&S.by[p.id]?`<i class="by">✎ ${esc(S.by[p.id].n)} · ${hhmm(S.by[p.id].at)}</i>`:""}</div><span class="wd-sh s${p.s}">${p.s}</span>${warn?`<span class="wd-w">${esc(warn)}</span>`:""}</div>`;
+    <div class="nm" data-open><b>${esc(p.n)}</b><small>${p.id}</small>${xOf(p.id).length?`<i class="fl">+ ${esc(xOf(p.id).map(k=>LB[k]).join(" / "))}</i>`:""}${S.f&&S.f[p.id]&&S.f[p.id].length?`<i class="fl">✈ ${esc(flOf(p.id))}</i>`:""}${S.by&&S.by[p.id]?`<i class="by">✎ ${esc(S.by[p.id].n)} · ${hhmm(S.by[p.id].at)}</i>`:""}</div><span class="wd-sh s${p.s}">${p.s}</span>${warn?`<span class="wd-w">${esc(warn)}</span>`:""}</div>`;
 }
 function render(){
   if(!root||!root.isConnected)return;useMonth(cur);
@@ -236,7 +238,7 @@ function render(){
 }
 
 /* ---------- الجدول الناتج (نفس الشكل المعتمد) ---------- */
-function rowsOut(){const rows=[];GR.forEach(([k,l])=>S.g[k].forEach(id=>{const p=PM[id];if(p&&SH[p.s])rows.push([p.n,p.id,l,flOf(id)])}));return rows}
+function rowsOut(){const rows=[];GR.forEach(([k,l])=>S.g[k].forEach(id=>{const p=PM[id];if(p&&SH[p.s])rows.push([p.n,p.id,[l,...xOf(id).map(k=>LB[k])].join(" / "),flOf(id)])}));return rows}
 function tableHTML(){
   const TITLE=`توزيع جدول العمل - ${dayName(cur)} ${fmt(cur)}`;
   const base="border:1px solid #999;padding:2px 6px;text-align:center;font-family:Arial,sans-serif;font-size:11px;";
@@ -286,8 +288,8 @@ async function openOutlook(){
 function ov(id){let o=document.getElementById(id);if(!o){o=document.createElement("div");o.id=id;o.className="wd-ov";o.innerHTML=`<div class="wd-pn"></div>`;document.body.appendChild(o)}return o}
 function openSheet(id){
   if(S.ok)return;const p=PM[id];if(!p)return;const where=Object.keys(S.g).find(k=>S.g[k].includes(id)),r=offReason(p,cur);
-  sheet.querySelector(".wd-pn").innerHTML=`<h4>${esc(p.n)}</h4><p>${p.id} · شفت ${p.s}${r?" · "+r+" اليوم":""}</p><div class="wd-opts">${
-    GR.map(([k,l])=>`<button data-mv="${k}" class="${where===k?"cur":""}">${AR[k]||l}<small>${l}</small></button>`).join("")}${where?`<button class="del" data-mv="TRASH">حذف من الجدول</button>`:""}</div>${where?flPick(id):""}`;
+  sheet.querySelector(".wd-pn").innerHTML=`<h4>${esc(p.n)}</h4><p>${p.id} · شفت ${p.s}${r?" · "+r+" اليوم":""}</p><p>المواقع (تقدر تختار أكثر من موقع).</p><div class="wd-opts">${
+    GR.map(([k,l])=>`<button data-mv="${k}" class="${where===k||xOf(id).includes(k)?"cur":""}">${AR[k]||l}<small>${l}</small></button>`).join("")}${where?`<button class="del" data-mv="TRASH">حذف من الجدول</button>`:""}</div>${where?flPick(id):`<button class="wd-btn pr" data-done style="width:100%;margin-top:12px">تم</button>`}`;
   sheet.dataset.id=id;sheet.classList.add("show");
 }
 function flPick(id){
@@ -386,7 +388,14 @@ function bindOnce(){
     if(fl){const id=sheet.dataset.id,n=fl.dataset.fl,on=!(S.f[id]||[]).includes(n);
       commit(S=>{const a=S.f[id]=S.f[id]||[],i=a.indexOf(n);if(on&&i<0)a.push(n);if(!on&&i>=0)a.splice(i,1);if(!a.length)delete S.f[id];S.by[id]=stamp();S.t=true});openSheet(id);return}
     if(e.target.closest("[data-done]")){sheet.classList.remove("show");return}
-    const mv=e.target.closest("[data-mv]");if(mv)moveTo(sheet.dataset.id,mv.dataset.mv);if(mv||e.target===sheet)sheet.classList.remove("show")});
+    const mv=e.target.closest("[data-mv]");
+    if(mv){const id=sheet.dataset.id,k=mv.dataset.mv,where=Object.keys(S.g).find(g=>S.g[g].includes(id));
+      if(k==="TRASH"||!where){moveTo(id,k);if(k==="TRASH")sheet.classList.remove("show");else openSheet(id);return}
+      const xs=xOf(id);
+      if(k===where){if(!xs.length){toast("لازم يبقى موقع واحد على الأقل — للحذف استخدم «حذف من الجدول»");return}moveTo(id,xs[0])}
+      else commit(S=>{if(S.ok)return;const a=S.x[id]=(S.x[id]||[]).filter(g=>g!==k);if(!xs.includes(k))a.push(k);if(!a.length)delete S.x[id];S.by[id]=stamp();S.t=true});
+      openSheet(id);return}
+    if(e.target===sheet)sheet.classList.remove("show")});
   lvs.addEventListener("click",e=>{const t=e.target;
     if(t===lvs||t.id==="wdLvClose"){lvs.classList.remove("show");return}
     if(t.dataset.dl!==undefined){const x=LEAVES[+t.dataset.dl];if(x)commitLeaves(L=>{const i=L.findIndex(l=>l.id===x.id&&l.from===x.from&&l.type===x.type);if(i>=0)L.splice(i,1)});openLeaves();return}
