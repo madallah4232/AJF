@@ -324,7 +324,7 @@ mark{background:color-mix(in oklab,var(--amber) 30%,transparent);color:inherit;b
 .cs-f{min-width:0;overflow:hidden}
 .cs-f input[type=time],.cs-tm input[type=time]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;box-sizing:border-box}
 .cs-f input[type=time]::-webkit-date-and-time-value,.cs-tm input[type=time]::-webkit-date-and-time-value{text-align:center}
-.mvt-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mvt{z-index:33}.ol-btn{height:40px;border-radius:10px;border:1px solid #0a64b4;background:#0078d4;color:#fff;font:700 14px var(--body);display:flex;align-items:center;justify-content:center;gap:7px}.ol-btn svg{width:22px;height:22px;flex:none}.ol-btn:disabled{opacity:.5}.mvt-src{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 12px}.mvt-cor{font-size:12.5px;padding:7px 11px;border-radius:99px;border:1px solid var(--line);background:var(--raise);color:var(--muted);justify-self:start}.mvt-cor[aria-pressed=true]{color:var(--amber);border-color:var(--amber)}
+.mvt-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mvt{z-index:33}#gi{z-index:33}.ol-btn{height:40px;border-radius:10px;border:1px solid #0a64b4;background:#0078d4;color:#fff;font:700 14px var(--body);display:flex;align-items:center;justify-content:center;gap:7px}.ol-btn svg{width:22px;height:22px;flex:none}.ol-btn:disabled{opacity:.5}.mvt-src{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 12px}.mvt-cor{font-size:12.5px;padding:7px 11px;border-radius:99px;border:1px solid var(--line);background:var(--raise);color:var(--muted);justify-self:start}.mvt-cor[aria-pressed=true]{color:var(--amber);border-color:var(--amber)}
 .cs-f input,.cs-f select{height:40px;min-width:0;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:600 15px var(--mono);text-align:center;padding:0 6px;color-scheme:dark}
 .cs-f input[readonly]{background:transparent;border-style:dashed;color:var(--muted)}
 .cs-f input:focus{outline:2px solid var(--amber);outline-offset:-1px}
@@ -1281,6 +1281,13 @@ document.getElementById("hubClk").textContent=new Date(Date.now()+3*36e5).toISOS
     <button class="cs-rf" id="mvtRf" type="button" aria-label="تحديث">🔄</button>
   </div>
   <div class="cs-body" id="mvtBody"></div>
+</div>
+<div class="cs" id="gi" role="dialog" aria-modal="true" aria-labelledby="giT" hidden>
+  <div class="trk-top">
+    <button class="trk-back" id="giBack" aria-label="رجوع"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div><b id="giT">ركاب متعثرين · Interrupted Guests</b><span id="giS"></span></div>
+  </div>
+  <div class="cs-body" id="giBody"></div>
 </div>
 <div id="csPrint"></div>
 <button class="acct-b" id="acctBtn" aria-label="الحساب" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><i id="acctN" hidden></i></button>
@@ -3583,6 +3590,60 @@ $("mvtBody").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)retu
   csSet(k,v);if(e.target.type==="time")mvtPend=true;else mvtRender()});
 $("mvtBack").onclick=()=>{$("mvt").hidden=true;mvtPend=false};
 $("mvtRf").onclick=()=>{const b=$("mvtRf");b.disabled=true;csSync(true).finally(()=>{b.disabled=false;mvtRender()})};
+/* ---------- ركاب متعثرين · Interrupted Guests (رحلات السعودية) ----------
+   نفس نموذج إيميل AJF-OPS: يفتح مسودة في أوت لوك بالمستلمين والعنوان والنص جاهزة — ما ينرسل شي إلا من أوت لوك بعد المراجعة */
+const GI_TO=["gdu@saudia.com","JEDRCSV@saudia.com"],GI_CC=["AJFS1SV@saudia.com"];
+const GI_SUBJ="*********** Guests Interrupted ركاب متعثرين ************";
+const GI_R=[["البيع الزائد","Overbooking"],["إلغاء الرحلة","Flight cancellation"],["تأخير الرحلة","Flight delay"],["فوات الربط","Missed connection"],["تغيير الطائرة","Aircraft change"],["عطل فني","Technical"],["الطقس","Weather"],["أخرى","Other"]];
+const GI={};let giCur=null;
+const giD=(d,y)=>pad(d.getUTCDate())+MON[d.getUTCMonth()].toUpperCase()+(y?String(d.getUTCFullYear()).slice(2):"");
+function giSt(){const{f,date}=giCur,k=iso(date)+"_"+f.n;
+  return GI[k]||(GI[k]={r:0,ro:"",rows:[{pnr:"",sec:"AJF/"+(f.iata||""),fl:f.n+"-"+giD(date).replace(/^0/,""),alt:"",rem:""}]})}
+function openGI(f,date){ajfAct("gi",f&&f.n);giCur={f,date};$("gi").hidden=false;$("giS").textContent=f.n+" AJF→"+f.iata+" · "+fmDate(date);giRender();$("gi").scrollTop=0}
+function giText(){const{f,date}=giCur,S=giSt(),R=GI_R[S.r],rs=R[1]==="Other"?(S.ro.trim()||"أخرى"):R[0]+" ("+R[1]+")";
+  const rows=S.rows.filter(r=>r.pnr.trim()||r.sec.trim()).map((r,i)=>[`${i+1}) PNR رقم الحجز: ${r.pnr.trim().toUpperCase()||"—"}`,`   SECTOR خط السير: ${r.sec.trim().toUpperCase()}`,r.fl.trim()?`   ${r.fl.trim().toUpperCase()}`:"",`   Alternative flight الرحلة البديلة: ${r.alt.trim().toUpperCase()||"—"}`,r.rem.trim()?`   ملاحظات: ${r.rem.trim()}`:""].filter(Boolean).join("\n"));
+  return["نأمل منكم التكرم بتأمين الضيوف أدناه","Please your kind to protect below guests:","",`Reason of interrupted سبب التعثر: ${rs}`,`${f.n}/${giD(date,1)}`,"",...rows.flatMap(x=>[x,""]),"ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات","Please revalidate tickets after rebooking"].join("\n")}
+function giHtml(){const{f,date}=giCur,S=giSt(),R=GI_R[S.r],rs=R[1]==="Other"?(S.ro.trim()||"أخرى"):R[0],e=x=>escT(String(x||"")).replace(/\n/g,"<br>");
+  const th="border:1px solid #8bc34a;background:#365f1a;color:#fff;padding:6px 10px;text-align:center;font-weight:bold",td="border:1px solid #8bc34a;padding:6px 10px;text-align:center";
+  const rows=S.rows.filter(r=>r.pnr.trim()||r.sec.trim()).map(r=>`<tr><td style="${td}">${e(r.sec.toUpperCase())}${r.fl.trim()?"<br>"+e(r.fl.toUpperCase()):""}</td><td style="${td}">${e(r.alt.toUpperCase())}</td><td style="${td}">${e(r.pnr.toUpperCase())}</td><td style="${td}" dir="rtl">${e(r.rem)}</td></tr>`).join("");
+  return`<div style="font-family:Calibri,Arial,sans-serif;font-size:14px"><p dir="rtl">نأمل منكم التكرم بتأمين الضيوف أدناه<br>Please your kind to protect below guests:</p>
+<table style="border-collapse:collapse;margin:8px 0"><tr><td style="${th}">Reason of interrupted سبب التعثر</td></tr><tr><td style="${td}"><b>${e(f.n+"/"+giD(date,1))}</b> <span style="color:#e2572b;font-weight:bold">${e(rs)}</span></td></tr></table>
+<table style="border-collapse:collapse;margin:8px 0"><tr><th style="${th}">خط السير المتعثر<br>SECTOR</th><th style="${th}">الرحلة البديلة<br>Alternative flight</th><th style="${th}">رقم الحجز<br>PNR</th><th style="${th}">ملاحظات</th></tr>${rows}</table>
+<p style="color:#e2572b;font-weight:bold;text-align:center">ملاحظة : نأمل ربط التذاكر بعد تأمين الحجوزات<br>Please revalidate tickets after rebooking</p></div>`}
+function giRender(){if(!giCur||$("gi").hidden)return;const S=giSt(),v=x=>escT(x||""),ok=S.rows.some(r=>r.pnr.trim());
+  $("giBody").innerHTML=`<div class="mvt-src">✉︎ إلى: <b dir="ltr">${GI_TO.join(" · ")}</b><br>نسخة CC: <b dir="ltr">${GI_CC.join(" · ")}</b><br>الزر يفتح مسودة في أوت لوك فقط — راجعها وأرسلها بنفسك من حساب AJF-OPS.</div>
+  <div class="cs-card"><h5>سبب التعثر · Reason</h5>
+   <div class="dm-q">${GI_R.map((r,i)=>`<button data-gir="${i}" aria-pressed="${S.r===i}">${r[0]}<small>${r[1]}</small></button>`).join("")}</div>
+   ${GI_R[S.r][1]==="Other"?`<label class="cs-f"><span>اكتب السبب</span><input data-gik="ro" value="${v(S.ro)}"></label>`:""}</div>
+  ${S.rows.map((r,i)=>`<div class="cs-card"><h5>الراكب ${i+1}${S.rows.length>1?` <button class="mvt-cor" data-gidel="${i}" style="float:left">✕ حذف</button>`:""}</h5>
+   <div class="cs-g two"><label class="cs-f"><span>رقم الحجز PNR</span><input data-gik="${i}.pnr" value="${v(r.pnr)}" class="l" autocapitalize="characters" dir="ltr" placeholder="949SQO"></label>
+   <label class="cs-f"><span>خط السير SECTOR</span><input data-gik="${i}.sec" value="${v(r.sec)}" class="l" autocapitalize="characters" dir="ltr" placeholder="AJF/JED/BLR"></label></div>
+   <label class="cs-f"><span>الرحلات المتعثرة</span><input data-gik="${i}.fl" value="${v(r.fl)}" class="l" autocapitalize="characters" dir="ltr" placeholder="SV1383-9JAN/SV866-9JAN"></label>
+   <label class="cs-f"><span>الرحلة البديلة (اختياري)</span><input data-gik="${i}.alt" value="${v(r.alt)}" class="l" autocapitalize="characters" dir="ltr"></label>
+   <label class="cs-f"><span>ملاحظات</span><input data-gik="${i}.rem" value="${v(r.rem)}" style="text-align:right;font-family:var(--body)" placeholder="الراكب يريد السفر في اليوم نفسه"></label></div>`).join("")}
+  <button class="dc-pick" data-giadd style="border-style:solid">＋ إضافة راكب / حجز</button>
+  <div class="cs-card"><h5>معاينة الإيميل</h5><pre class="dm-out" id="giOut">${escT(giText())}</pre>
+   <div class="mvt-row"><button class="dc-pick" data-gicp style="border-style:solid">📋 نسخ كجدول</button><button class="ol-btn" data-gimail ${ok?"":"disabled"}><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="6" width="17" height="20" rx="2" fill="#fff" opacity=".95"/><path d="M12 11l8.5 5.5L29 11" fill="none" stroke="#0078d4" stroke-width="2"/><rect x="3" y="8" width="15" height="16" rx="2" fill="#0a4f9c"/><ellipse cx="10.5" cy="16" rx="3.6" ry="4.6" fill="none" stroke="#fff" stroke-width="2.2"/></svg> فتح في أوت لوك</button></div>
+   <div class="tu-n">«نسخ كجدول» ينسخ الإيميل بنفس شكل الجدول الأخضر — الصقه مكان النص في المسودة لو تبيه جدول.</div></div>`}
+$("giBody").addEventListener("input",e=>{const k=e.target.dataset.gik;if(!k)return;const S=giSt();
+  if(k==="ro")S.ro=e.target.value;else{const[i,f]=k.split(".");S.rows[+i][f]=e.target.value}
+  const o=$("giOut");if(o)o.textContent=giText();const m=$("giBody").querySelector("[data-gimail]");if(m)m.disabled=!S.rows.some(r=>r.pnr.trim())});
+$("giBody").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!giCur)return;const S=giSt(),{f,date}=giCur;
+  if(b.dataset.gir!=null){S.r=+b.dataset.gir;giRender();return}
+  if(b.dataset.giadd!=null){S.rows.push({pnr:"",sec:"AJF/"+(f.iata||""),fl:f.n+"-"+giD(date).replace(/^0/,""),alt:"",rem:""});giRender();return}
+  if(b.dataset.gidel!=null){S.rows.splice(+b.dataset.gidel,1);giRender();return}
+  if(b.dataset.gicp!=null){const lab=b.textContent,h=giHtml(),t=giText();
+    try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([h],{type:"text/html"}),"text/plain":new Blob([t],{type:"text/plain"})})])}
+    catch(x){try{await navigator.clipboard.writeText(t)}catch(y){prompt("انسخ النص:",t);return}}
+    b.textContent="✓ انسخ";setTimeout(()=>b.textContent=lab,1800);return}
+  if(b.dataset.gimail!=null){if(!S.rows.some(r=>r.pnr.trim())){csErr("اكتب رقم الحجز PNR أول.",null,"النموذج ناقص");return}
+    ajfAct("gimail",f.n);const q=x=>encodeURIComponent(x),body=giText().replace(/\n/g,"\r\n");
+    const qs=`subject=${q(GI_SUBJ)}&body=${q(body)}&cc=${q(GI_CC.join(","))}`;
+    const ol=`ms-outlook://compose?to=${q(GI_TO.join(","))}&${qs}`,ml=`mailto:${GI_TO.map(q).join(",")}?${qs}`;
+    let gone=false;const vis=()=>{if(document.hidden)gone=true};document.addEventListener("visibilitychange",vis);
+    mvtGo(ol);setTimeout(()=>{document.removeEventListener("visibilitychange",vis);if(!gone&&!document.hidden)mvtGo(ml)},1600)}
+});
+$("giBack").onclick=()=>{$("gi").hidden=true};
 /* ---------- delay codes (Saudia booklet) ---------- */
 /* أدلة أكواد التأخير: كل شركة لها دليلها المستقل (delay-xx.json في قاعدة البيانات المحمية) — لإضافة شركة: ملف + سطر هنا */
 const DC_AIRS={SV:["السعودية","السعودية","السعودية · Saudia Delay Codes","مسؤولية المناولة فقط"],XY:["ناس","طيران ناس","طيران ناس · flynas Delay Codes","على المناولة فقط"],SM:["إير كايرو","إير كايرو","إير كايرو · Air Cairo Delay Codes","على المحطة أو المناولة"],F3:["فلاي أديل","فلاي أديل","فلاي أديل · flyadeal Delay Codes","على الخدمات الأرضية GS فقط"],FZ:["فلاي دبي","فلاي دبي","فلاي دبي · flydubai Delay Codes","مجموعات المناولة 11-19 · 31-39"],NP:["النيل","طيران النيل","طيران النيل · Nile Air Delay Codes (IATA)","مجموعات المناولة 11-19 · 31-39"]};
@@ -4202,10 +4263,10 @@ function bdRender(){const B=$("bdB");
         return`<button class="bf ${dn?"done":""}" data-trc="${escT(f.n)}"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${f.ino?escT(f.ino)+" "+f.iata+"→AJF · STA "+(f.ia||"—")+" · ":""}${escT(f.airline||"")}</small></div>${(LV(d).flights[f.n]||{}).s==="canceled"&&!dn?`<span class="st x">✕ ملغاة</span>`:`<span class="st ${dn?"g":""}">${dn?"✓ أقلعت":n?"✍︎ "+n:"جديدة"}</span>`}</div></button>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);{const o=B.querySelector(".bd-days.wk .on");if(o)o.scrollIntoView({block:"nearest",inline:"center"})}return}
   if(BOARD==="lc"){const{d,list}=bdFlights();
     B.innerHTML=`<div class="bd-sec"><span>📋 أكواد التأخير</span></div><div class="dcg">${Object.entries(DC_AIRS).map(([k,v])=>`<button data-dcair="${k}"><b>${escT(v[1])}</b><small>${escT(k)} · ${escT(v[3]||"")}</small></button>`).join("")}</div>
-      <div class="bd-sec"><span>✈️ رحلات اليوم</span></div>`+bdDaysH()+`<div class="bd-h">اللودشيت اليدوي (Load Sheet · Balance · LIR) لرحلات السعودية، وبرقيات MVT لطيران ناس، ونموذج GACA لكل الرحلات.</div>`+
+      <div class="bd-sec"><span>✈️ رحلات اليوم</span></div>`+bdDaysH()+`<div class="bd-h">اللودشيت اليدوي (Load Sheet · Balance · LIR) لرحلات السعودية، وبرقيات MVT لطيران ناس، ونموذج GACA لكل الرحلات، وإيميل الركاب المتعثرين لرحلات السعودية.</div>`+
       (list.length?list.map(f=>{const V=CSV[iso(d)+"_"+f.n]||{},sv=/^SV/i.test(f.n),nl=Object.keys(V).filter(k=>k.startsWith("lc.")).length,ng=fmN(V,"bsd");
         return`<div class="bf"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${escT(f.airline||"")}</small></div></div>
-          <div class="a">${dcAirOf(f)==="XY"?`<button class="p" data-mvt="${escT(f.n)}">✉︎ MVT ناس<small>${V.atd||V["act.push.s"]?"ARR · DEP جاهزة":hm(csData(f,d).ata)?"ARR جاهزة":"برقيات الوصول والمغادرة"}</small></button>`:`<button class="p" data-ls="${escT(f.n)}" ${sv?"":"disabled"}>⚖︎ Load Sheet<small>${sv?(nl?"✍︎ "+nl+" خانة":"Balance · LIR"):"للسعودية فقط"}</small></button>`}<button data-gaca="${escT(f.n)}">🛄 نموذج GACA<small>${ng?"✍︎ "+ng+" خانة":"Baggage Security"}</small></button></div></div>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);return}
+          <div class="a">${dcAirOf(f)==="XY"?`<button class="p" data-mvt="${escT(f.n)}">✉︎ MVT ناس<small>${V.atd||V["act.push.s"]?"ARR · DEP جاهزة":hm(csData(f,d).ata)?"ARR جاهزة":"برقيات الوصول والمغادرة"}</small></button>`:`<button class="p" data-ls="${escT(f.n)}" ${sv?"":"disabled"}>⚖︎ Load Sheet<small>${sv?(nl?"✍︎ "+nl+" خانة":"Balance · LIR"):"للسعودية فقط"}</small></button>`}<button data-gaca="${escT(f.n)}">🛄 نموذج GACA<small>${ng?"✍︎ "+ng+" خانة":"Baggage Security"}</small></button>${sv?`<button data-gi="${escT(f.n)}" style="grid-column:1/-1">✉︎ ركاب متعثرين<small>Interrupted Guests · أوت لوك</small></button>`:""}</div></div>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);return}
   if(BOARD==="dr"){if(!drOwn()){B.innerHTML=`<div class="dc-lock"><i>🔒</i><b>غير مصرّح لك</b><p>التقرير اليومي خاص بالمشرف.</p></div>`;return}
     let r=$("drRoot");if(!r){B.innerHTML=`<div id="drRoot"><div class="bd-empty">جاري التحميل…</div></div>`;r=$("drRoot")}
     drLoad().then(()=>{const x=$("drRoot");if(x&&window.DR)DR.mount(x)}).catch(()=>{const x=$("drRoot");if(x)x.innerHTML=`<div class="bd-empty">تعذّر التحميل، تأكد من الإنترنت</div>`});return}
@@ -4261,6 +4322,7 @@ $("bdB").addEventListener("click",async e=>{const t=e.target.closest("button");i
   if(t.dataset.dcair){openDC(null,t.dataset.dcair);return}
   if(t.dataset.trc){const f=fOf(t.dataset.trc);if(f)openCS(f,d);return}
   if(t.dataset.mvt){const f=fOf(t.dataset.mvt);if(f)openMVT(f,d);return}
+  if(t.dataset.gi){const f=fOf(t.dataset.gi);if(f)openGI(f,d);return}
   if(t.dataset.ls){const f=fOf(t.dataset.ls);if(f){csCur={f,date:d};openLC()}return}
   if(t.dataset.gaca){const f=fOf(t.dataset.gaca);if(f){csCur={f,date:d};openForm("bsd")}return}
   if(t.id==="ciGo"){const T=$("ciT").value.trim(),Bd=$("ciB").value.trim();if(!T||!Bd){$("ciM").textContent="اكتب العنوان والنص";return}
