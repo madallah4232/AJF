@@ -3554,12 +3554,17 @@ function f3Data(f,date,d){
     embStart:U(csGet(d,"act.bdF.s")),embEnd:U(csGet(d,"act.bdL.s")),disembStart:U(csGet(d,"act.dpF.s")),disembEnd:U(csGet(d,"act.dpL.s")),
     checkInStart:utc(toMin("15:00")),checkInEnd:utc(toMin("17:15")),stand:"contact",/* ثابتة لأديل (محلي 15:00–17:15 · Contact Stand) */
     arrPax:sum("pa"),depPax:sum("pd"),delayDuration:X&&!X.est?(X.no?"00:00":hhmm(X.dly)):"",
-    lbbCount:"0",/* Left Behind Baggage = 0 افتراضياً */delayRemarks:X&&!X.no&&!X.est?n((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||""):"",remarks:n(d.rem),
+    lbbCount:"0",/* Left Behind Baggage = 0 افتراضياً */delayRemarks:X&&!X.no&&!X.est?f3Rem(X,n((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||"")):"",remarks:n(d.rem),
     gse:["GPU","ACU","ASU"].filter(k=>g.includes(k))};
   const L={staffName:"الاسم",senderEmail:"الإيميل",acReg:"A/C REG",ata:"ATA",atd:"ATD",embStart:"Boarding Start",embEnd:"Boarding Finish",disembStart:"Deplane Start",disembEnd:"Deplane Finish",arrPax:"Arrival PAX",depPax:"Departure PAX"};
   R.miss=Object.keys(L).filter(k=>!R[k]).map(k=>L[k]);
   return R;
 }
+/* Delay Remarks بصيغة اديل: DL<كود>/<ساعات دقائق> — مثال 106 دقيقة تأخير وصول = DL93/0146 */
+function f3Rem(X,r){const H=m=>pad(Math.floor(m/60))+pad(m%60),c=(r.match(/^\s*(?:DL)?\s*(\d{2}[A-Z]{0,2})\b/i)||[])[1],o=[];
+  if(X.react>0)o.push("DL93/"+H(X.react));
+  const m=X.other==null?X.dly:X.other;if(m>0){if(c)o.push("DL"+c.toUpperCase()+"/"+H(m));else if(r)o.push(r)}
+  return o.join(" ")}
 function f3Url(R){const b=new TextEncoder().encode(JSON.stringify(R));let s="";b.forEach(c=>s+=String.fromCharCode(c));return F3_FORM+"#ajf="+btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function f3Card(f,date,d){const R=f3Data(f,date,d),me=f3Me();
   return`<div class="cs-card"><h5>flyadeal · FHR Form</h5>

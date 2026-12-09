@@ -54,6 +54,8 @@
   if (D.stand && typeof window.selectStand === "function") window.selectStand(D.stand);
   (D.gse || []).forEach(function (g) { setCheck("gse" + g, true); });
   (D.dis || []).forEach(function (g) { setCheck("dis" + g, true); });
+  /* وقت التأخير وملاحظته بالأحمر عشان ينتبه لها الموظف */
+  ["delayDuration", "delayRemarks"].forEach(function (k) { var el = $(k); if (el && el.value) { el.style.color = "#d0021b"; el.style.fontWeight = "700"; el.style.webkitTextFillColor = "#d0021b"; } });
   document.querySelectorAll(".section-card.collapsed").forEach(function (c) { c.classList.remove("collapsed"); });
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   var miss = (D.miss || []).length;
