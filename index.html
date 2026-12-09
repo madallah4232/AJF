@@ -2161,13 +2161,13 @@ function dlyInfo(f,date){
   if(I&&I.kind!=="eta"&&I.kind!=="sched")react=Math.max(0,Math.min(dly,doorAt(f,I.m)-std));
   return{atd,std,dly,raw:dly,no:false,est,tko:Q.tko,react,other:react==null?null:dly-react,approx:est||(!!I&&!certI(I)),reason:dlyReason(f,date)};
 }
-function dlyText(X){
+function dlyText(X,h){/* h = عرض ساعات:دقائق (للكوردنيتر شيت تحت البوش باك) */
   if(!X)return"";if(X.no)return X.est?"≈NO DELAY (تقديري)":"NO DELAY";
-  const parts=[];
-  if(X.react)parts.push("93 Late Arrival "+X.react+"M"+(X.approx?" ≈":""));
+  const M=m=>h?hhmm(m):m+"M",parts=[];
+  if(X.react)parts.push("93 Late Arrival "+M(X.react)+(X.approx?" ≈":""));
   if(X.other==null)parts.push(X.reason?X.reason:"Reason: —");
-  else if(X.other>0)parts.push(X.react?"Other "+X.other+"M: "+(X.reason||"—"):(X.reason||"Reason: —"));
-  return(X.est?"≈DLY "+X.dly+"M (تقديري)":"DLY "+X.dly+"M")+" · "+parts.join(" · ");
+  else if(X.other>0)parts.push(X.react?"Other "+M(X.other)+": "+(X.reason||"—"):(X.reason||"Reason: —"));
+  return(X.est?"≈DLY "+M(X.dly)+" (تقديري)":"DLY "+M(X.dly))+" · "+parts.join(" · ");
 }
 function dlyTag(f,date){
   const X=dlyInfo(f,date);if(!X)return"";
@@ -2476,8 +2476,8 @@ function renderCS(){
   </div>
   <div class="cs-card"><h5>ACTIVITIES <span style="font-family:var(--mono)">${now}</span></h5>${acts}</div>
   ${(()=>{const X=dlyInfo(f,date);if(!X)return"";return`<div class="cs-card"><h5>DELAY</h5>
-    <div class="cs-g">${fld("STD",`<input value="${f.t}" readonly>`)}${fld(X.est?"ATD ≈ تقديري":"ATD (Off-block)",`<input value="${X.est?"≈":""}${fmt(X.atd)}" readonly${X.est?' style="color:var(--muted)"':""}>`)}${fld(X.est?"DLY ≈ تقديري":"DLY",`<input value="${X.est?"≈":""}${X.no?"NO DELAY":X.dly+"M"}" readonly style="color:var(${X.est?"--muted":X.no?"--go":"--warn"})">`)}</div>
-    ${X.no?"":`<div class="tu-n" style="direction:ltr;text-align:left">${dlyText(X)}</div>
+    <div class="cs-g">${fld("STD",`<input value="${f.t}" readonly>`)}${fld(X.est?"ATD ≈ تقديري":"ATD (Off-block)",`<input value="${X.est?"≈":""}${fmt(X.atd)}" readonly${X.est?' style="color:var(--muted)"':""}>`)}${fld(X.est?"DLY ≈ تقديري":"DLY",`<input value="${X.est?"≈":""}${X.no?"NO DELAY":hhmm(X.dly)}" readonly style="color:var(${X.est?"--muted":X.no?"--go":"--warn"})">`)}</div>
+    ${X.no?"":`<div class="tu-n" style="direction:ltr;text-align:left;font-weight:600;color:var(${X.est?"--muted":"--warn"})">${dlyText(X,1)}</div>
     ${(X.other==null||X.other>0)?fld("DELAY REASON / REMARKS",`<input data-dly value="${((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||(LIVE.dly&&LIVE.dly[f.n])||"").replace(/"/g,"&quot;")}" placeholder="e.g. 13 Late Check-in" style="font-family:var(--body);direction:ltr">`)+(dcAirOf(f)?`<button class="dc-pick" data-dcpick>📋 اختر كود التأخير من دليل ${DC_SHORT[dcAirOf(f)]}</button>`:""):""}`}</div>${/^SV/.test(f.n)&&!X.no?dmCard(f,date,X,d):""}`})()}
   ${/^F3/.test(f.n)&&f3OK()?f3Card(f,date,d):""}
   ${csDlyCard(f,date,d,fld)}`;
