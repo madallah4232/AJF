@@ -2467,7 +2467,7 @@ function renderCS(){
   const now=fmt(NOW.mins);
   const tIn=(lbl,k)=>{const v=csGet(d,k)||"";return`<label><span>${lbl}</span><input type="time" data-k="${k}" value="${escT(v)}">${v?"":`<button class="cs-now" data-now="${k}">الآن</button>`}</label>`};
   const acts=CS_ROWS.map(([id,n,ks,ke,ps,pe])=>{
-    const st=hm(csGet(d,ks)||"")?"done":"",pl=ps?(P[ps]||"—")+(pe?" – "+(P[pe]||"—"):""):"";
+    const st=hm(csGet(d,ks)||"")?"done":"",pl="";/* البلان يبقى فاضي بطلب المشرف */
     return`<div class="cs-act ${st}"><div class="h"><b>${n}</b>${pl?`<small>Plan ${pl}</small>`:""}</div>
       <div class="cs-tm ${ke?"":"one"}">${tIn(ke?"Start":id==="push"?"Off-block":"Time",ks)}${ke?tIn("Finish",ke):""}</div>
       ${id==="bd"?`<div class="cs-tm one">${tIn("Pax Request","act.paxReq.s")}</div>`:""}
@@ -2619,7 +2619,7 @@ function csFormHTML(){
   const box=on=>`<i class="bx">${on?"✓":""}</i>`,tm4=v=>csHM(v)||(String(v||"").startsWith("≈")?"≈"+csHM(v.slice(1)):"");
   const code=n0(d.dlyc,csAutoCode(f,date,d)||(dly===0?"NIL":"")),ata=csHM(d.ata);
   const rows=CS_ROWS.map(([id,nm,ks,ke,ps,pe])=>{let r=rm[id]||"";if(id==="bd"&&hm(csGet(d,"act.paxReq.s")||""))r="Pax Req "+csHM(csGet(d,"act.paxReq.s"))+(r?" · "+r:"");
-    return`<tr class="ac"><td class="l">${nm}</td><td>${ps?csHM(P[ps]):""}</td><td>${pe?csHM(P[pe]):""}</td><td>${csHM(csGet(d,ks))}</td><td>${ke?csHM(csGet(d,ke)):""}</td><td colspan="3" class="l rm">${e(r)}</td></tr>`}).join("");
+    return`<tr class="ac"><td class="l">${nm}</td><td></td><td></td><td>${csHM(csGet(d,ks))}</td><td>${ke?csHM(csGet(d,ke)):""}</td><td colspan="3" class="l rm">${e(r)}</td></tr>`}).join("");
   return`<div class="csf"><img class="lg" src="media/f-lg.png" alt=""><div class="tt">COORDINATION SHEET</div>
   <table class="t1"><colgroup><col style="width:17.6%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12.8%"><col style="width:12.8%"><col style="width:12.8%"></colgroup>
   <tr><td class="l">&nbsp;DATE: <b>${dt}</b></td><td colspan="2" class="l">REG : <b>${e(d.reg||"")}</b></td><td colspan="5" class="g"></td></tr>
