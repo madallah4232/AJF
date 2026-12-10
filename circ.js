@@ -257,11 +257,36 @@ function citeUnits(inner){const Q=[];const t=String(inner).replace(/«([^»]*)»
     else if(tok==="≈"){if(u)u.ap=1}
     else if(/^\d{1,2}$/.test(tok)&&!(u&&u.p&&!u.q&&+tok>9))U.push({n:+tok,p:"",q:""})});return U}
 const CITE_RX=/\[(\d{1,2}(?:[^\[\]]{0,700}?))\]/g;
-function fmtAns(t){let h=E(String(t).replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm,"").replace(/\n{3,}/g,"\n\n")).replace(/^\s*#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^\s*[*-]\s+/gm,"• ");
+/* عرض الجواب منسّق: جداول، عناوين، قوائم مرقمة ونقاط، ملاحظات (>)، مسارات (أ → ب → ج) كأشكال، ورسوم نصية (```) — بدون مكتبات */
+function mdHTML(src){const L=E(String(src||"").replace(/\r/g,"").replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm,"").replace(/\n{3,}/g,"\n\n")).split("\n"),o=[];
+  const inl=s=>s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,'<code dir="ltr">$1</code>');
+  const cells=l=>l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
+  const sep=l=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(l)||/^\s*\|\s*:?-{2,}:?\s*\|\s*$/.test(l);
+  const pipes=l=>(l.match(/\|/g)||[]).length;
+  const flow=t=>{const p=t.split(/\s*(?:→|←|⬅|➡|=&gt;|-&gt;)\s*/);if(p.length<3||p.some(x=>!x||x.length>45)||t.length>220)return"";
+    return`<div class="ax-flow">${p.map(x=>`<span>${inl(x)}</span>`).join("<i>←</i>")}</div>`};
+  let i=0,para=[];const flush=()=>{if(para.length){o.push(`<p class="ax-p">${para.join("<br>")}</p>`);para=[]}};
+  while(i<L.length){const l=L[i],t=l.trim();
+    if(/^```/.test(t)){flush();const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;o.push(`<pre class="ax-pre" dir="auto">${b.join("\n")}</pre>`);continue}
+    if(pipes(l)>=2&&i+1<L.length&&sep(L[i+1])){flush();const hd=cells(l);i+=2;const rows=[];while(i<L.length&&pipes(L[i])>=1&&L[i].trim())rows.push(cells(L[i++]));
+      rows.forEach((r,k)=>{while(r.length>hd.length){const e=r.lastIndexOf("");if(e<0)break;r.splice(e,1)}});
+      const n=Math.max(hd.length,...rows.map(r=>r.length));const pad=r=>r.concat(Array(n-r.length).fill(""));
+      o.push(`<div class="ax-tw"><table class="ax-tb"><thead><tr>${pad(hd).map(c=>`<th dir="auto">${inl(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${pad(r).map(c=>`<td dir="auto">${inl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);continue}
+    if(!t){flush();i++;continue}
+    let m;
+    if((m=t.match(/^\*\*([^*]{2,80})\*\*:?$/))){flush();o.push(`<div class="ax-hd">${m[1]}</div>`);i++;continue}
+    if((m=t.match(/^#{1,4}\s*(.+)$/))){flush();o.push(`<div class="ax-hd">${inl(m[1].replace(/\*\*/g,""))}</div>`);i++;continue}
+    if((m=t.match(/^&gt;\s?(.*)$/))){flush();const b=[m[1]];i++;while(i<L.length&&(m=L[i].trim().match(/^&gt;\s?(.*)$/))){b.push(m[1]);i++}o.push(`<div class="ax-note">${b.map(inl).join("<br>")}</div>`);continue}
+    if((m=t.match(/^(\d{1,2})[).]\s+(.+)$/))){flush();o.push(`<div class="ax-ol"><i>${m[1]}</i><span>${flow(m[2])||inl(m[2])}</span></div>`);i++;continue}
+    if((m=l.match(/^(\s*)(?:[*-]|•)\s+(.+)$/))){flush();o.push(`<div class="ax-li${m[1].length>=2?" sub":""}">${flow(m[2])||inl(m[2])}</div>`);i++;continue}
+    const f=flow(t);if(f){flush();o.push(f);i++;continue}
+    para.push(inl(t));i++}
+  flush();return o.join("")}
+function fmtAns(t){let h=mdHTML(t);
   h=h.replace(CITE_RX,(m,inner)=>{const U=citeUnits(inner);if(!U.length)return m;
     return U.map(u=>{const bad=u.bad,old=!u.q&&!u.bad;
       return`<button class="ax-c${bad?" bad":u.ap?" ap":""}" data-asrc="${u.n-1}"${u.p?` data-pg="${u.p}"`:""}${u.q?` data-q="${u.q}"`:""}${u.bad?` data-bad="1"`:""}${u.ap?` data-ap="1"`:""}${old?` data-old="1"`:""}>${u.n}${u.p&&!u.bad?" · ص"+u.p:""}${u.bad?" ⚠︎":u.ap?" ≈":""}</button>`}).join("")});
-  return h.replace(/\n/g,"<br>")}
+  return h}
 /* المصادر اللي ذكرها الجواب فقط */
 const cited=t=>{const c=new Set();String(t).replace(CITE_RX,(m,inner)=>{citeUnits(inner).forEach(u=>c.add(u.n-1));return m});return c}
 /* المحادثة: كل الأسئلة والأجوبة مربوطة ببعض لين يضغط "محادثة جديدة" — وتنحفظ على الجوال */
@@ -483,6 +508,7 @@ function bind(el){if(el.__cx)return;el.__cx=1;
   /* مسودة التعميم المكتوب تنحفظ أول بأول */
   el.addEventListener("input",e=>{const box=e.target.closest(".cx-ed");if(!box||!box.querySelector('[data-save="__new"]'))return;const o={};box.querySelectorAll("[data-f]").forEach(i=>o[i.dataset.f]=i.value);try{localStorage.setItem("ajf_cx_draft",JSON.stringify(o))}catch(x){}})}
 
+window.AJFMD=mdHTML;
 window.CIRCM={mount:(el,q)=>{bind(el);mount(el,q)},count:async()=>{const j=await R("ajf_circ_list",{p_offset:0,p_limit:1});return{n:j.n,last:j.rows[0]&&j.rows[0].id}},
-  _t:{citeUnits,vwLocate,vwPages,qGroups,indexText,NORM,SK,guessDate,pdfText,fmtAns,cited}};
+  _t:{citeUnits,vwLocate,vwPages,qGroups,indexText,NORM,SK,guessDate,pdfText,fmtAns,cited,mdHTML}};
 })();

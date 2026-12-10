@@ -931,6 +931,20 @@ html:has(#hub:not([hidden])),body:has(#hub:not([hidden])){overflow:hidden}
 .ax textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:16px/1.6 var(--body);padding:10px 12px;resize:vertical}
 .ax-cur{display:inline-block;margin-inline-start:2px;color:var(--amber,#e8a25a);animation:axb 1s steps(2) infinite}@keyframes axb{50%{opacity:0}}
 .ax-a{padding:12px 14px;border-radius:14px;background:var(--night);border:1px solid var(--line);font-size:15px;line-height:1.85}
+.ax-p{margin:0 0 8px}.ax-p:last-child{margin:0}
+.ax-hd{margin:12px 0 6px;padding-inline-start:9px;border-inline-start:3px solid var(--c);font:700 15.5px/1.6 var(--display)}.ax-a>.ax-hd:first-child{margin-top:0}
+.ax-li{position:relative;padding-inline-start:16px;margin:3px 0}.ax-li:before{content:"";position:absolute;inset-inline-start:3px;top:.8em;width:6px;height:6px;border-radius:50%;background:var(--c)}.ax-li.sub{margin-inline-start:16px}.ax-li.sub:before{background:none;border:1.5px solid var(--c)}
+.ax-ol{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.ax-ol>i{flex:none;font-style:normal;min-width:22px;height:22px;margin-top:3px;border-radius:50%;display:grid;place-items:center;background:color-mix(in oklab,var(--c) 28%,var(--panel));color:var(--ink);font:700 12px var(--mono)}.ax-ol>span{flex:1;min-width:0}
+.ax-note{margin:8px 0;padding:8px 11px;border-radius:10px;background:color-mix(in oklab,var(--c) 12%,var(--panel));border-inline-start:3px solid var(--c);font-size:14px}
+.ax-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.ax-flow span{padding:3px 10px;border-radius:999px;background:var(--panel);border:1px solid color-mix(in oklab,var(--c) 45%,var(--line));font-size:13.5px;line-height:1.6}.ax-flow i{font-style:normal;color:var(--c);font-weight:700}
+.ax-tw{margin:8px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--line)}
+.ax-tb{border-collapse:collapse;width:100%;font-size:12.5px;line-height:1.5}
+.ax-tb th,.ax-tb td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;min-width:64px;overflow-wrap:break-word;hyphens:auto}
+.ax-tb th{position:sticky;top:0;background:color-mix(in oklab,var(--c) 22%,var(--panel));font-weight:700;font-size:12.5px}
+.ax-tb tbody tr:nth-child(even){background:color-mix(in oklab,var(--ink) 4%,transparent)}.ax-tb tbody tr:last-child td{border-bottom:0}
+.ax-tb th+th,.ax-tb td+td{border-inline-start:1px solid var(--line)}
+.ax-pre{margin:8px 0;padding:10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);overflow-x:auto;font:12.5px/1.45 var(--mono);white-space:pre}
+.ax-a code{padding:0 4px;border-radius:5px;background:var(--panel);font:12.5px var(--mono)}
 .ax-c{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;margin:0 2px;border-radius:6px;background:var(--c);color:#110b07;font:700 11px var(--mono);vertical-align:middle}
 .ax-c.bad{background:#7a2a20;color:#ffd6cc}
 .ax-c.ap{background:#8a5a12;color:#fff1d0}
@@ -4317,14 +4331,14 @@ const tvrOK=()=>!!(AUTH.me&&AUTH.me.admin);
 const dcOK=()=>!!(AUTH.me&&(AUTH.me.admin||DCP.includes(AUTH.me.emp)||TVP.includes(AUTH.me.emp)));
 let TIMTAB="tv";
 const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab="rv" class="${TIMTAB==="rv"?"on":""}">📥 مراجعات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`:!tvOK()?`<div class="bd-days tabs"><button class="on" disabled>📢 التعاميم${CIRCN?" · "+CIRCN:""}</button><button disabled style="opacity:.45">🔒 اشتراطات السفر (تحت المراجعة)</button></div>`:`<div class="bd-days tabs"><button data-ttab="tv" class="${TIMTAB==="tv"?"on":""}">🛂 اشتراطات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`;
-let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=31")).then(()=>window.TV||ldJs("tv.js?v=46")).catch(e=>{tvP=null;throw e}));
+let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=31")).then(()=>window.TV||ldJs("tv.js?v=47")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=17").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط مثل G9) */
 window.wdFlights=k=>{try{const d=new Date(k+"T00:00:00Z");return flightsOn(d).filter(f=>!f.off&&formOk(f)&&((LV(d).flights||{})[f.n]||{}).s!=="canceled").map(f=>({n:f.n,t:f.t,d:f.dest||""}))}catch(e){return[]}};
 let wdP=null;const wdLoad=()=>window.WD?Promise.resolve():wdP||(wdP=ldJs("wd.js?v=14").catch(e=>{wdP=null;throw e}));
 let qzP=null;const qzLoad=()=>window.QZ?Promise.resolve():qzP||(qzP=ldJs("quiz.js?v=18").catch(e=>{qzP=null;throw e}));
-let timP=null;const timLoad=()=>window.CIRCM?Promise.resolve():timP||(timP=ldJs("circ.js?v=31").catch(e=>{timP=null;throw e}));
+let timP=null;const timLoad=()=>window.CIRCM?Promise.resolve():timP||(timP=ldJs("circ.js?v=32").catch(e=>{timP=null;throw e}));
 function timPaintList(){const L=$("cqList");if(!L)return;const adm=!!(AUTH.me&&AUTH.me.admin),seen=circSeen();
   const card=(c,terms,open)=>`<details class="ci ${c.id===CIRC[0].id&&c.id!==seen?"new":""}" ${open?"open":""}><summary><div class="h"><div><b>${hiLite(c.t,terms)}</b><small>${escT(c.d||"")}${c.by?" · "+escT(c.by):""}</small></div><span class="ch">⌄</span></div>${terms?`<p class="sn">${hiLite(snip(c.b||"",terms),terms)}</p>`:""}</summary><p>${hiLite(c.b||"",terms)}</p>${adm?`<div class="cact"><button class="ed" data-ced="${escT(c.id)}">تعديل</button><button class="x" data-cdel="${escT(c.id)}">حذف</button></div>`:""}</details>`;
   if(!CIRC.length){L.innerHTML=`<div class="bd-empty">ما فيه تعاميم حالياً</div>`;return}
