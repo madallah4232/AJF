@@ -1,6 +1,28 @@
 {
-  "fetched": "2026-12-10T23:00:17Z",
+  "fetched": "2026-12-10T23:05:19Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-10T23:00:38.467Z",
+      "obsTime": 1796943600,
+      "reportTime": "2026-12-10T23:00:00.000Z",
+      "temp": 6,
+      "dewp": -1,
+      "wdir": 120,
+      "wspd": 6,
+      "visib": "6+",
+      "altim": 1027,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 102300Z 12006KT CAVOK 06/M01 Q1027 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CAVOK",
+      "clouds": [],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-10T22:00:22.371Z",
