@@ -2701,16 +2701,17 @@ let fmEl=null;
 function fmPop(sel,el){fmSel=sel;const v=sel.v||"",P=$("fmPop");$("fmIn").value=v;$("fmDel").hidden=!v;
   document.querySelectorAll(".fm-edit").forEach(x=>x.classList.remove("fm-edit"));fmEl=el||null;if(el)el.classList.add("fm-edit");
   P.hidden=false;fmPlace();setTimeout(()=>{$("fmIn").focus({preventScroll:true});fmPlace()},60)}
-/* مكان نافذة الكتابة: صغيرة وجنب الخانة دائماً، حتى لو الصفحة مكبّرة أو الكيبورد مفتوح */
+/* مكان نافذة الكتابة: مثبتة أعلى الشاشة (الكيبورد ما يغطيها فما يحرّك آيفون الصفحة لفوق)، والخانة تنزل تحتها وتبقى ظاهرة */
 function fmPlace(){const P=$("fmPop");if(P.hidden)return;const vv=window.visualViewport,s=vv?vv.scale:1,ox=vv?vv.offsetLeft:0,oy=vv?vv.offsetTop:0,
   SW=(vv?vv.width:innerWidth)*s,SH=(vv?vv.height:innerHeight)*s,Wp=Math.min(340,SW-16);
-  P.style.width=Wp+"px";P.style.transformOrigin="0 0";P.style.transform=s!==1?`scale(${1/s})`:"";const ph=P.offsetHeight;
-  let L=(SW-Wp)/2,T=SH-ph-8;
-  if(fmEl&&fmEl.isConnected){let r=fmEl.getBoundingClientRect();let st=(r.top-oy)*s,sb=(r.bottom-oy)*s;
-    if(sb<0||st>SH-ph-24){const B=$("fmBody"),br=B.getBoundingClientRect();B.scrollTop+=r.top-br.top-Math.max(60,(br.height-ph)/3);r=fmEl.getBoundingClientRect();st=(r.top-oy)*s;sb=(r.bottom-oy)*s}
-    const sl=(r.left-ox)*s,sw=r.width*s;L=Math.max(8,Math.min(SW-Wp-8,sl+sw/2-Wp/2));
-    T=SH-sb>ph+16?sb+8:st>ph+16?st-ph-8:Math.max(8,SH-ph-8)}
-  P.style.left=(ox+L/s)+"px";P.style.top=(oy+T/s)+"px"}
+  P.style.width=Wp+"px";P.style.transformOrigin="0 0";P.style.transform=s!==1?`scale(${1/s})`:"";
+  let L=(SW-Wp)/2;
+  if(fmEl&&fmEl.isConnected){const r=fmEl.getBoundingClientRect();L=Math.max(8,Math.min(SW-Wp-8,(r.left-ox)*s+r.width*s/2-Wp/2))}
+  P.style.left=(ox+L/s)+"px";P.style.top=`calc(${oy+8/s}px + env(safe-area-inset-top))`;
+  if(fmEl&&fmEl.isConnected){const pb=(P.getBoundingClientRect().bottom-oy)*s,r=fmEl.getBoundingClientRect(),st=(r.top-oy)*s,sb=(r.bottom-oy)*s;
+    if(st<pb+12||sb>SH-12){const B=$("fmBody"),d=Math.round((st-(pb+28))/s);if(Math.abs(d)>2)B.scrollTop+=d;
+      /* خانة في أعلى النموذج ما تنزل أكثر: النافذة تحتها مباشرة */
+      const r2=fmEl.getBoundingClientRect(),st2=(r2.top-oy)*s,sb2=(r2.bottom-oy)*s;if(st2<pb+4)P.style.top=(oy+(sb2+8)/s)+"px"}}}
 if(window.visualViewport){visualViewport.addEventListener("resize",fmPlace);visualViewport.addEventListener("scroll",fmPlace)}
 $("fmBody").addEventListener("scroll",()=>{if(!$("fmPop").hidden)fmPlace()},{passive:true});
 /* تكبير بإصبعين داخل النموذج نفسه (بدل تكبير الصفحة كاملة اللي يلخبط الكتابة) */
