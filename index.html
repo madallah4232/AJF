@@ -4338,7 +4338,7 @@ let TIMTAB="tv";
 const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab="rv" class="${TIMTAB==="rv"?"on":""}">📥 مراجعات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`:!tvOK()?`<div class="bd-days tabs"><button class="on" disabled>📢 التعاميم${CIRCN?" · "+CIRCN:""}</button><button disabled style="opacity:.45">🔒 اشتراطات السفر (تحت المراجعة)</button></div>`:`<div class="bd-days tabs"><button data-ttab="tv" class="${TIMTAB==="tv"?"on":""}">🛂 اشتراطات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`;
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=31")).then(()=>window.TV||ldJs("tv.js?v=47")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-let paP=null;const paLoad=()=>window.PA?Promise.resolve():paP||(paP=ldJs("pa.js?v=1").catch(e=>{paP=null;throw e}));
+let paP=null;const paLoad=()=>window.PA?Promise.resolve():paP||(paP=ldJs("pa.js?v=2").catch(e=>{paP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=17").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط مثل G9) */
 window.wdFlights=k=>{try{const d=new Date(k+"T00:00:00Z");return flightsOn(d).filter(f=>!f.off&&formOk(f)&&((LV(d).flights||{})[f.n]||{}).s!=="canceled").map(f=>({n:f.n,t:f.t,d:f.dest||""}))}catch(e){return[]}};

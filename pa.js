@@ -55,6 +55,48 @@ const SCRIPTS={
   ]
 };
 const AIR={F3:"طيران أديل",XY:"طيران ناس",SV:"السعودية"};
+/* ---- الصوت الطبيعي: مقاطع MP3 جاهزة في pa/ تولّدها مهمة GitHub (pa-voice.yml) من نفس النصوص هنا ----
+   اسم كل مقطع = اللغة + بصمة النص، فأي تعديل على النص يولّد مقطعاً جديداً تلقائياً.
+   البوابات الشائعة: الإعلان كاملاً بصوت واحد متصل. أي بوابة ثانية: الإعلان مقسوم (قبل البوابة + البوابة + بعدها).
+   إذا ما فيه مقطع (رحلة جديدة لم تُولَّد بعد) يرجع لصوت الجوال. */
+const VV="v1";                                   /* غيّره لإعادة توليد كل الأصوات */
+const GSET=["4A","4B","5A","5B"];                /* بوابات تتولّد كاملة */
+const GALL=(()=>{const a=[];for(let n=1;n<=9;n++)for(const l of "ABCDEF")a.push(n+l);for(let n=1;n<=9;n++)a.push(String(n));return a})();
+function hsh(t){let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")}
+const clipName=(lang,text)=>lang+"_"+hsh(VV+"|"+lang+"|"+text);
+function pieces(tpl,f,lang){/* القالب مقسوم عند البوابة: [قبل، بعد] بدون البوابة */
+  const i=tpl.indexOf("{g}");if(i<0)return null;
+  const tidy=t=>t.replace(/^[\s،,.]+/,"").trim();
+  const pre=fill(tpl.slice(0,i),f,"",lang,1).trim(),post=tidy(fill(tpl.slice(i+3),f,"",lang,1));
+  return[pre,post];
+}
+const gateSpoken=(g,lang)=>lang==="ar"?gateAr(g):gateEn(g);
+/* كل المقاطع المطلوبة لقائمة رحلات (تستخدمها مهمة التوليد) */
+function jobs(flights){const out=new Map(),add=(lang,text)=>{if(text)out.set(clipName(lang,text),{name:clipName(lang,text),lang,text})};
+  for(const f0 of flights||[]){const nos=new Set([f0.no,...Object.values(f0.altNo||{})]);
+    for(const no of nos){const S=SCRIPTS[String(no).slice(0,2)];if(!S)continue;const f={...f0,n:no};
+      for(const it of S)for(const lang of ["ar","en"]){const tpl=it[lang];
+        if(tpl.includes("{g}")){GSET.forEach(g=>add(lang,fill(tpl,f,g,lang,1)));const p=pieces(tpl,f,lang);add(lang,p[0]);add(lang,p[1])}
+        else add(lang,fill(tpl,f,"",lang,1))}}}
+  for(const lang of ["ar","en"])GALL.forEach(g=>add(lang,gateSpoken(g,lang)));
+  return[...out.values()];
+}
+let IDX=null;
+function loadIdx(){return fetch("pa/index.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(a=>{IDX=new Set(Array.isArray(a)?a:[])}).catch(()=>{IDX=IDX||new Set()})}
+/* أجزاء نداء بلغة: مقاطع جاهزة أو نص لصوت الجوال */
+function parts(tpl,lang){const I=IDX||new Set(),full=fill(tpl,F,GATE,lang,1),n=clipName(lang,full);
+  if(I.has(n))return[{clip:n}];
+  const p=pieces(tpl,F,lang);
+  if(p){const segs=[p[0],gateSpoken(GATE,lang),p[1]].filter(Boolean).map(t=>clipName(lang,t));if(segs.every(x=>I.has(x)))return segs.map(clip=>({clip}))}
+  return[{tts:full}];
+}
+const bufC={};
+function getBuf(name){if(bufC[name])return bufC[name];
+  return bufC[name]=fetch("pa/"+name+".mp3").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(ab=>new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no))).catch(e=>{delete bufC[name];throw e})}
+function playBuf(b,id){return new Promise(ok=>{if(id!==run||!ctx)return ok(false);
+  try{ctx.resume&&ctx.resume();const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);let fin=false;const end=()=>{if(!fin){fin=true;ok(true)}};
+    s.onended=end;timers.push(setTimeout(end,b.duration*1000+800));s.start(0);curSrc=s}catch(e){ok(false)}})}
+let curSrc=null;
 const has=f=>!!SCRIPTS[String(f.n||f.no||"").slice(0,2)];
 
 /* نص العرض (كما يُقرأ على الشاشة) ونص النطق (كيف ينطقه الصوت) */
@@ -93,7 +135,7 @@ function say(text,lang,id){return new Promise(ok=>{
   speechSynthesis.speak(u);
 })}
 const wait=ms=>new Promise(r=>timers.push(setTimeout(r,ms)));
-function stop(){run++;timers.forEach(clearTimeout);timers=[];try{speechSynthesis.cancel()}catch(e){}paint()}
+function stop(){run++;timers.forEach(clearTimeout);timers=[];try{speechSynthesis.cancel()}catch(e){}try{curSrc&&curSrc.stop()}catch(e){}curSrc=null;paint()}
 
 /* ---- الحالة ---- */
 let F=null,D="",GATE="",playing=null,phase="",DONE={};
@@ -105,12 +147,17 @@ function save(){try{localStorage.setItem(key(),JSON.stringify({g:GATE,done:DONE}
 async function play(it){
   if(!GATE.trim()){const g=$("paG");g&&g.focus();toast("اكتب رقم البوابة أولاً");return}
   unlock();stop();const id=++run;playing=it.k;
+  const L={ar:parts(it.ar,"ar"),en:parts(it.en,"en")};
+  /* تحميل المقاطع أثناء العدّ */
+  const pre={};[...L.ar,...L.en].forEach(x=>{if(x.clip&&ctx)pre[x.clip]=getBuf(x.clip).catch(()=>null)});
   /* عدّ 3 ثواني: وقت تقرّب الجوال من المايك وتضغط زره */
   for(let s=3;s>0;s--){phase=String(s);paint();await wait(1000);if(id!==run)return}
   phase="🔔";paint();await wait(chime());if(id!==run)return;
-  phase="ع";paint();await say(fill(it.ar,F,GATE,"ar",1),"ar",id);if(id!==run)return;
-  await wait(700);if(id!==run)return;
-  phase="EN";paint();await say(fill(it.en,F,GATE,"en",1),"en",id);if(id!==run)return;
+  for(const lang of ["ar","en"]){phase=lang==="ar"?"ع":"EN";paint();
+    for(const x of L[lang]){let b=x.clip&&pre[x.clip]?await pre[x.clip]:null;if(id!==run)return;
+      if(b)await playBuf(b,id);else await say(x.tts||fill(it[lang],F,GATE,lang,1),lang,id);
+      if(id!==run)return;if(!b&&x.clip)break;/* مقطع ناقص: قرأ الجوال النداء كاملاً */}
+    if(lang==="ar"){await wait(700);if(id!==run)return}}
   DONE[it.k]=Date.now();save();playing=null;phase="";paint();
 }
 
@@ -169,8 +216,9 @@ function open(f,date,gate0){
   $("paS").textContent=`${AIR[String(f.n||f.no).slice(0,2)]||f.airline} · ${f.n||f.no} · ${f.dest}`;
   playing=null;phase="";paint();$("pa").hidden=false;
   try{speechSynthesis.getVoices()}catch(e){}
+  loadIdx();
 }
 function close(){stop();playing=null;phase="";const p=$("pa");if(p)p.hidden=true}
 addEventListener("pagehide",()=>{try{stop()}catch(e){}});
-G.PA={open,close,has};
+G.PA={open,close,has,jobs,clipName};
 })(window);
