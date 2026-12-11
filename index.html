@@ -1462,11 +1462,11 @@ function gateEmp(msg){GATE.pass="";$("gateC").innerHTML=`${ICON_LOCK}<h2>لوح�
   $("gGo").onclick=go;$("gEmp").onkeydown=e=>{if(e.key==="Enter")go()};setTimeout(()=>$("gEmp").focus(),80)}
 function gatePass(isNew){GATE.mode=isNew?"new":"old";$("gateC").innerHTML=`${ICON_LOCK}<h2>${isNew?"إنشاء رقم سري":"الرقم السري"}</h2>
   ${GATE.name?`<div class="g-who"><b dir="ltr">${escT(GATE.name)}</b>${GATE.title?`<small dir="ltr">${escT(GATE.title)}</small>`:""}<span>${escT(GATE.emp)}</span></div>`:""}
-  <p>${isNew?(GATE.name?"أول دخول لك. ":"أول دخول للرقم "+escT(GATE.emp)+". ")+"اختر رقم سري (6 خانات على الأقل) واحفظه، يُطلب منك كل ما سجّلت دخول.":GATE.name?"اكتب رقمك السري":"الرقم الوظيفي "+escT(GATE.emp)}</p>
+  <p>${isNew?(GATE.name?"أول دخول لك. ":"أول دخول للرقم "+escT(GATE.emp)+". ")+"اختر رقم سري (8 خانات على الأقل) واحفظه، يُطلب منك كل ما سجّلت دخول.":GATE.name?"اكتب رقمك السري":"الرقم الوظيفي "+escT(GATE.emp)}</p>
   <input id="gP1" type="password" autocomplete="${isNew?"new-password":"current-password"}" placeholder="الرقم السري">${isNew?'<input id="gP2" type="password" autocomplete="new-password" placeholder="أعد كتابة الرقم السري">':""}
   <button class="go" id="gGo">${isNew?"إنشاء ودخول":"دخول"}</button><div class="err" id="gErr"></div><button class="lnk" id="gBack">تغيير الرقم الوظيفي</button>`;
   $("gBack").onclick=()=>gateEmp();
-  const go=async()=>{const p1=$("gP1").value;if(isNew){if(p1.length<6){$("gErr").textContent="الرقم السري لازم 6 خانات على الأقل";return}if(p1!==$("gP2").value){$("gErr").textContent="الرقمين غير متطابقين";return}}
+  const go=async()=>{const p1=$("gP1").value;if(isNew){if(p1.length<8){$("gErr").textContent="الرقم السري لازم 8 خانات على الأقل";return}if(p1!==$("gP2").value){$("gErr").textContent="الرقمين غير متطابقين";return}}
     if(!p1)return;GATE.pass=p1;await gateLogin()};
   $("gGo").onclick=go;$("gateC").querySelectorAll("input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")go()});setTimeout(()=>$("gP1").focus(),80)}
 async function gateLogin(){const b=$("gGo");if(b){b.disabled=true;b.textContent="…"}
@@ -1474,7 +1474,7 @@ async function gateLogin(){const b=$("gGo");if(b){b.disabled=true;b.textContent=
     if(j.s==="ok"){AUTH.tok=j.token;AUTH.me={emp:GATE.emp,name:j.name||GATE.name,title:GATE.title,admin:j.admin};authSave();GATE.pass="";$("gate").hidden=true;$("gateC").innerHTML="";try{if(typeof loadLive==="function")loadSched().then(loadLive)}catch(e){}ajfAct("login",devLabel());acctPaint(0);authCheck();setTimeout(pushOffer,2500);
       try{if(window.bootShow)bootShow()}catch(e){}return}
     if(j.s==="pending"){gateWait(j.new);return}
-    const m={bad:"الرقم الوظيفي أو الرقم السري غير صحيح",locked:"محاولات كثيرة خاطئة. جرّب بعد "+(j.min||15)+" دقيقة",weak:"الرقم السري لازم 6 خانات على الأقل",rejected:"تم رفض هذا الجوال. راجع المشرف."}[j.s]||"صار خطأ، جرّب مرة ثانية";
+    const m={bad:"الرقم الوظيفي أو الرقم السري غير صحيح",locked:"محاولات كثيرة خاطئة. جرّب بعد "+(j.min||15)+" دقيقة",weak:"الرقم السري لازم 8 خانات على الأقل",rejected:"تم رفض هذا الجوال. راجع المشرف."}[j.s]||"صار خطأ، جرّب مرة ثانية";
     if(j.s==="rejected"){gateEmp(m);return}
     if(GATE.mode==="new"&&j.s==="bad"){gateEmp("صار تغيير على الحساب، ادخل من جديد");return}
     $("gErr").textContent=m;b.disabled=false;b.textContent=GATE.mode==="new"?"إنشاء ودخول":"دخول"}
