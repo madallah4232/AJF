@@ -1240,7 +1240,6 @@ document.getElementById("hubClk").textContent=new Date(Date.now()+3*36e5).toISOS
   <div class="dots" id="shD"></div>
   <div class="note" id="shN"></div>
   <button class="track-btn" id="listen" hidden><span class="eq"><i></i><i></i><i></i><i></i></span>استمع لإعلان الرحلة</button>
-  <button class="track-btn" id="paOpen" hidden>🔊 إعلانات التصعيد</button>
   <button class="track-btn" id="csOpen" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 12l2 2 4-4"/></svg>Coordination Sheet</button>
   <button class="track-btn" id="dcOpen" hidden>📋 أكواد التأخير · السعودية</button>
   <button class="track-btn" id="track"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>تتبّع الرحلة على الخريطة</button>
@@ -3400,9 +3399,6 @@ function openSheet(f,date){
   {const X=dlyInfo(f,date);$("shN").textContent=(X?dlyText(X)+" — ":"")+f.note+(f.est?" (* وقت تقديري)":"");}
   $("track").onclick=()=>openTrack(f,date);
   $("csOpen").onclick=()=>openCS(f,date);
-  /* 🔊 إعلانات التصعيد (أديل · ناس · السعودية) — تجربة: لمدالله فقط حتى يعتمدها. الملف ينزل عند الضغط فقط */
-  {const pa=$("paOpen"),ok=hOK()&&/^(SV|XY|F3)/.test(f.n||"");pa.hidden=!ok;
-    pa.onclick=()=>paLoad().then(()=>PA.open(f,iso(date),fidsGate(f))).catch(()=>alert("تعذّر تحميل الإعلانات — تأكد من الاتصال"))}
   const da=dcAirOf(f);$("dcOpen").hidden=true;$("dcOpen").textContent="📋 أكواد التأخير · "+(DC_LONG[da]||"");$("dcOpen").onclick=()=>openDC(null,da);
   clearInterval(turnTimer);turnEdit=false;renderTurn(f,date);turnTimer=setInterval(()=>{if(document.hidden||!$("cs").hidden)return;try{renderTurn(f,date)}catch(e){}},60000);
   const ff={...f,t:f.t||f.time},has=hasClip(ff);
@@ -4338,7 +4334,6 @@ let TIMTAB="tv";
 const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab="rv" class="${TIMTAB==="rv"?"on":""}">📥 مراجعات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`:!tvOK()?`<div class="bd-days tabs"><button class="on" disabled>📢 التعاميم${CIRCN?" · "+CIRCN:""}</button><button disabled style="opacity:.45">🔒 اشتراطات السفر (تحت المراجعة)</button></div>`:`<div class="bd-days tabs"><button data-ttab="tv" class="${TIMTAB==="tv"?"on":""}">🛂 اشتراطات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`;
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=31")).then(()=>window.TV||ldJs("tv.js?v=47")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-let paP=null;const paLoad=()=>window.PA?Promise.resolve():paP||(paP=ldJs("pa.js?v=2").catch(e=>{paP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=17").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط مثل G9) */
 window.wdFlights=k=>{try{const d=new Date(k+"T00:00:00Z");return flightsOn(d).filter(f=>!f.off&&formOk(f)&&((LV(d).flights||{})[f.n]||{}).s!=="canceled").map(f=>({n:f.n,t:f.t,d:f.dest||""}))}catch(e){return[]}};
