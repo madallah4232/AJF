@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-11T11:06:14Z",
+  "fetched": "2026-12-11T11:16:16Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-10T23:11:11.138Z",
-      "bulletinTime": "2026-12-10T23:00:00.000Z",
-      "issueTime": "2026-12-10T23:00:00.000Z",
-      "validTimeFrom": 1796947200,
-      "validTimeTo": 1797055200,
-      "rawTAF": "TAF OESK 102300Z 1100/1206 VRB03KT 9999 FEW040 BECMG 1106/1108 15012KT BECMG 1120/1122 VRB03KT",
+      "dbPopTime": "2026-12-11T11:11:00.937Z",
+      "bulletinTime": "2026-12-11T11:00:00.000Z",
+      "issueTime": "2026-12-11T11:00:00.000Z",
+      "validTimeFrom": 1796990400,
+      "validTimeTo": 1797098400,
+      "rawTAF": "TAF OESK 111100Z 1112/1218 13010KT 7000 NSC",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,80 +86,26 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1796947200,
-          "timeTo": 1796968800,
+          "timeFrom": 1796990400,
+          "timeTo": 1797098400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
+          "wdir": 130,
+          "wspd": 10,
           "wgst": null,
           "wshearHgt": null,
           "wshearDir": null,
           "wshearSpd": null,
-          "visib": "6+",
+          "visib": 4.35,
           "altim": null,
           "vertVis": null,
           "wxString": null,
           "notDecoded": null,
           "clouds": [
             {
-              "cover": "FEW",
-              "base": 4000,
-              "type": null
-            }
-          ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1796968800,
-          "timeTo": 1797019200,
-          "timeBec": 1796976000,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": 150,
-          "wspd": 12,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": "6+",
-          "altim": null,
-          "vertVis": null,
-          "wxString": null,
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "FEW",
-              "base": 4000,
-              "type": null
-            }
-          ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797019200,
-          "timeTo": 1797055200,
-          "timeBec": 1797026400,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": "6+",
-          "altim": null,
-          "vertVis": null,
-          "wxString": null,
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "FEW",
-              "base": 4000,
+              "cover": "NSC",
+              "base": null,
               "type": null
             }
           ],
