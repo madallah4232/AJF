@@ -1,15 +1,17 @@
 name: ADS-B relay
 # يشغّل وسيط مواقع الطائرات الحية (scripts/adsb-relay.mjs) بشكل متواصل
+# جدولة GitHub تُسقط مواعيد كثيرة، فالمهمة تعيد تشغيل نفسها عند انتهائها (مثل METAR)، والجدولة كل 20 دقيقة احتياط لو توقفت
 on:
   schedule:
-    - cron: "0 */3 * * *"
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
     paths: [".github/workflows/adsb.yml", "scripts/adsb-relay.mjs", "scripts/push.mjs", "scripts/duty.mjs"]
 permissions:
   contents: write
-concurrency: { group: adsb-relay, cancel-in-progress: true }
+  actions: write
+concurrency: { group: adsb-relay, cancel-in-progress: false }
 jobs:
   relay:
     runs-on: ubuntu-latest
@@ -30,3 +32,8 @@ jobs:
           SB_SERVICE_KEY: ${{ secrets.SB_SERVICE_KEY }}
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
         run: node scripts/adsb-relay.mjs
+      - name: Restart itself
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run adsb.yml --ref main -R "${{ github.repository }}" || true
