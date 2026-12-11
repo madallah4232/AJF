@@ -197,7 +197,9 @@ export async function pushTick(state, N, fallbackFlights) {
     const st = man && Object.keys(man).length ? { ...state, ata: { ...(state.ata || {}), ...man } } : state;
     // 🔒 إقفال الرحلات + ⚠️ التداخل ← المشرفين على رأس العمل فقط (scripts/duty.mjs)
     dutyTick = dutyTick || makeDuty({ SB_URL, KEY, rpc, wp });
-    await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
+    // فقط من جدول Google Sheet الحي — النسخة القديمة داخل index.html ما تُستخدم لتنبيهات الإقفال والتداخل
+    if (sched && F === sched) await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
+    else console.log("duty: جدول Sheet غير متاح، ما فيه تنبيهات إقفال/تداخل هالمرة");
     for (const f of arrivals(F, N.iso, N.dow)) {
       const s = stageOf(f, st, N.mins);
       if (!s) continue;
