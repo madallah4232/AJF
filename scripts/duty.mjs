@@ -1,0 +1,134 @@
+// 🔒 تنبيه إقفال الرحلة + ⚠️ تنبيه تداخل الرحلات — للمشرفين اللي على رأس العمل فقط.
+// المشرف = موظف عنده صلاحية مشرف في التطبيق. على رأس العمل = موجود في جدول توزيع العمل (wd_roster)،
+// مو في يوم راحة ولا إجازة/انتداب (wd_leaves)، ومو مشال من توزيع اليوم، وشفته يغطي وقت الحدث ووقت الإقلاع.
+// ما يحتاج أي ملف SQL جديد: يقرأ الجداول بمفتاح الخادم مثل باقي التنبيهات.
+
+// ساعات الشفتات (جدول عمل ديسمبر 2026): A 06:00–14:00، B 13:00–21:00، C 16:00–00:00
+const SHIFT = { A: [360, 840], B: [780, 1260], C: [960, 1440] };
+const KSA = new Set(["RUH", "JED", "DMM", "MED", "AHB", "TIF", "TUU", "GIZ", "ELQ", "HAS", "TAB", "AJF", "RAE", "URY", "EAM", "ABT", "BHH", "DWD", "KMX", "WAE", "ULH", "AQI", "YNB", "EJH", "SHW", "HOF", "NUM", "RSI", "AKH"]);
+
+const pad = (n) => String(n).padStart(2, "0");
+const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
+const nm = (s) => String(s || "").replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+
+const pre = (no) => String(no || "").slice(0, 2).toUpperCase();
+const domestic = (f) => ["SV", "XY", "F3"].includes(pre(f.n)) && KSA.has(String(f.iata || "").toUpperCase());
+const ground = (f) => (domestic(f) ? 40 : 60);                                 // 40 دقيقة محلي، 60 دولي
+const closeBefore = (f) => (domestic(f) && pre(f.n) === "F3" ? 45 : 60);       // إقفال الكاونتر: أديل 45، الباقي 60
+
+function departures(F, iso, dow) {
+  return F.filter((f) => f.no && (f.days.includes(dow) || (f.extra && f.extra.includes(iso))) && !(f.cxl && f.cxl.includes(iso)) && (!f.until || iso <= f.until) && (!f.start || iso >= f.start))
+    .map((f) => { const x = (f.dt && f.dt[iso]) || {};
+      return { n: (f.altNo && f.altNo[dow]) || f.no, ino: (f.inAltNo && f.inAltNo[dow]) || f.inNo, ia: x.ia || (f.inAlt && f.inAlt[dow]) || f.inArr,
+        t: x.t || (f.alt && f.alt[dow]) || f.time, iata: f.iata, dest: f.dest, airline: f.airline }; });
+}
+// وقت الطائرة على الأرض: المجدول، والفعلي/المتوقع لو الوصول مؤكد (هبطت أو أقلعت من مطارها). التأخير يجي من الوصول + زمن الأرض فقط
+function windowOf(f, st) {
+  const std = toMin(f.t), sta = toMin(f.ia);
+  if (std == null) return null;
+  const fr = st.fr || {}, a = fr[f.ino], d = fr[f.n];
+  if ((a && (a.s === "canceled" || a.s === "diverted")) || (d && d.s === "canceled")) return null;
+  const s0 = sta != null ? sta : std - ground(f);
+  const sched = [s0, Math.max(std, s0 + ground(f))];
+  let arr = null, sure = false;
+  const ata = (st.ata || {})[f.ino];
+  if (ata) { arr = toMin(String(ata).replace(/[~@]/g, "")); sure = true; }
+  else if (a && a.s === "landed" && a.t) { arr = toMin(a.t); sure = true; }
+  else if (a && a.s === "departed" && a.t) { arr = toMin(a.t); sure = true; }
+  if (arr != null && sta != null && arr < sta - 720) arr += 1440;
+  if (!sure || arr == null) return { sched, act: sched, late: false, std };
+  const dep = Math.max(std, arr + ground(f));
+  return { sched, act: [arr, dep], late: dep > std, arr, std };
+}
+const ov = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
+
+export function makeDuty({ SB_URL, KEY, rpc, wp }) {
+  const hdr = { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) };
+  const rest = async (path) => { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: hdr, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(path.split("?")[0] + " " + r.status); return r.json(); };
+  let cache = null, cacheAt = 0, last = 0;
+
+  async function load(iso) {
+    if (cache && cache.iso === iso && Date.now() - cacheAt < 5 * 60e3) return cache;
+    const day = "wd_" + iso.replace(/-/g, "_");
+    const cfg = await rest("ajf_cfg?select=k,v&k=in.(wd_roster,wd_leaves," + day + ")");
+    const C = Object.fromEntries(cfg.map((x) => [x.k, x.v]));
+    const sups = await rest("employees?select=emp,name&is_admin=eq.true&active=eq.true");
+    cache = { iso, roster: C.wd_roster || null, leaves: C.wd_leaves || null, plan: C[day] || null, sups }; cacheAt = Date.now();
+    return cache;
+  }
+  // نفس منطق لوحة توزيع العمل (wd.js): جدول الشهر يغلب القائمة الأساسية
+  function people(V, iso) {
+    const base = (V.p || []).map((a) => ({ id: String(a[0]), n: a[1], s: a[2], o: [a[3], a[4]] }));
+    const L = V.mo && V.mo[iso.slice(0, 7)];
+    if (!Array.isArray(L) || !L.length) return base;
+    const B = Object.fromEntries(base.map((p) => [p.id, p]));
+    return L.map((a) => ({ id: String(a[0]), n: (B[String(a[0])] && B[String(a[0])].n) || a[1], s: a[2], o: [a[3], a[4]] }));
+  }
+  // المشرفين على رأس العمل اليوم مع شفت كل واحد: {emp: "A"|"B"|"C"}
+  function onDuty(D, iso, dow) {
+    const out = {};
+    if (!D.roster) return out;
+    const P = people(D.roster, iso);
+    const byId = Object.fromEntries(P.map((p) => [p.id, p])), byName = Object.fromEntries(P.map((p) => [nm(p.n), p]));
+    const leaves = Array.isArray(D.leaves) ? D.leaves : (D.roster.lv || []);
+    const plan = D.plan && D.plan.g && (D.plan.t || D.plan.ok) ? D.plan : null;
+    const inPlan = (id) => !plan || Object.values(plan.g).some((g) => Array.isArray(g) && g.map(String).includes(id));
+    for (const s of D.sups) {
+      const p = byId[String(s.emp)] || byName[nm(s.name)];
+      if (!p || !SHIFT[p.s]) continue;                                            // مو في الجدول أو شفت غير معروف ← ما يوصله شي
+      if (dow === p.o[0] || dow === p.o[1]) continue;                             // يوم راحة (أوف)
+      if (leaves.some((l) => String(l.id) === p.id && l.from <= iso && (!l.to || iso <= l.to))) continue; // إجازة/انتداب
+      if (!inPlan(p.id)) continue;                                                // مشال من توزيع اليوم
+      out[String(s.emp)] = p.s;
+    }
+    return out;
+  }
+  const covers = (sh, ...ms) => ms.every((m) => m >= SHIFT[sh][0] && m < SHIFT[sh][1]);
+
+  async function send(N, key, stage, emps, msg, ttl) {
+    if (!emps.length) { console.log(`duty: ${key} ما فيه مشرف على رأس العمل`); return; }
+    if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: key, p_stage: stage }).catch(() => false))) return;
+    const to = new Set(emps), subs = (await rpc("ajf_push_targets_emp")).filter((s) => to.has(String(s.emp)));
+    let ok = 0;
+    await Promise.all(subs.map(async (s) => {
+      try { await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: ttl, urgency: "high", topic: (key + stage).replace(/[^A-Za-z0-9]/g, "").slice(0, 32) }); ok++; }
+      catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await rpc("ajf_push_drop", { p_endpoint: s.endpoint }).catch(() => {}); else console.log("duty: send", e.statusCode || e.message); }
+    }));
+    console.log(`duty: ${key} ${stage} → ${ok}/${subs.length} (${emps.length} مشرف على رأس العمل)`);
+  }
+
+  return async function dutyTick(st, N, F) {
+    if (Date.now() - last < 50e3) return; last = Date.now();
+    let D; try { D = await load(N.iso); } catch (e) { console.log("duty: load", e.message); return; }
+    const duty = onDuty(D, N.iso, N.dow);
+    const sup = (...ms) => Object.keys(duty).filter((e) => covers(duty[e], ...ms));
+    const L = departures(F, N.iso, N.dow).map((f) => ({ f, w: windowOf(f, st) })).filter((x) => x.w);
+
+    // 🔒 إقفال الكاونتر: قبل الإقلاع بـ60 دقيقة (أديل 45). لو الرحلة متأخرة بوصول مؤكد، من وقت الإقلاع الجديد
+    for (const { f, w } of L) {
+      const dep = w.act[1], c = dep - closeBefore(f), late = N.mins - c;
+      if (late < 0 || late > 5 || dep >= 1440) continue;
+      const msg = JSON.stringify({ title: `🔒 إقفال ${f.n} الساعة ${fmt(c)}`,
+        body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${w.late ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });
+      await send(N, f.n, "CLS", sup(c, Math.min(dep, 1439)), msg, 30 * 60);
+    }
+    // ⚠️ تداخل: رحلتين على الأرض بنفس الوقت بسبب تأخير مؤكد (مو موجود في الجدول المعتاد)، مرة وحدة لكل زوج
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j];
+      if (!A.w.late && !B.w.late) continue;
+      const o = ov(A.w.act, B.w.act);
+      if (o < 5 || o - ov(A.w.sched, B.w.sched) < 5) continue;
+      const from = Math.max(A.w.act[0], B.w.act[0]), to = Math.min(A.w.act[1], B.w.act[1]);
+      if (to <= N.mins || from >= 1440) continue;                               // انتهى التداخل
+      const [x, y] = A.w.late ? [A, B] : [B, A];
+      const msg = JSON.stringify({ title: `⚠️ تداخل ${x.f.n} مع ${y.f.n}`,
+        body: `${x.f.n} المتأخرة (الإقلاع المتوقع ${fmt(x.w.act[1])}) بتكون على الأرض مع ${y.f.n} من ${fmt(from)} إلى ${fmt(to)} — ${o} دقيقة تداخل`, tag: "ajf-ovl-" + N.iso + "-" + x.f.n + y.f.n, url: "./" });
+      const at = Math.max(from, N.mins);
+      await send(N, "OVL", [x.f.n, y.f.n].sort().join("-"), sup(Math.min(at, 1439)), msg, 2 * 3600);
+    }
+  };
+}
+
+// للاختبار
+export const _t = { windowOf, departures, SHIFT };

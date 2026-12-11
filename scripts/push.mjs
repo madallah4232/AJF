@@ -11,7 +11,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
 
-let wp = null, ready = null, sched = null, schedAt = 0;
+import { makeDuty } from "./duty.mjs";
+let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null;
 async function init() {
   if (!KEY || !PRIV) { console.log("push: secrets missing, disabled"); return false; }
   try { wp = (await import("web-push")).default; } catch { console.log("push: web-push not installed"); return false; }
@@ -194,6 +195,9 @@ export async function pushTick(state, N, fallbackFlights) {
       delete man.PUSHTEST;
     }
     const st = man && Object.keys(man).length ? { ...state, ata: { ...(state.ata || {}), ...man } } : state;
+    // 🔒 إقفال الرحلات + ⚠️ التداخل ← المشرفين على رأس العمل فقط (scripts/duty.mjs)
+    dutyTick = dutyTick || makeDuty({ SB_URL, KEY, rpc, wp });
+    await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
     for (const f of arrivals(F, N.iso, N.dow)) {
       const s = stageOf(f, st, N.mins);
       if (!s) continue;
