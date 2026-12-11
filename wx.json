@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-11T20:30:03Z",
+  "fetched": "2026-12-11T20:35:11Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -68,5 +68,51 @@
       "fltCat": "VFR"
     }
   ],
-  "taf": []
+  "taf": [
+    {
+      "icaoId": "OESK",
+      "dbPopTime": "2026-12-11T11:11:00.937Z",
+      "bulletinTime": "2026-12-11T11:00:00.000Z",
+      "issueTime": "2026-12-11T11:00:00.000Z",
+      "validTimeFrom": 1796990400,
+      "validTimeTo": 1797098400,
+      "rawTAF": "TAF OESK 111100Z 1112/1218 13010KT 7000 NSC",
+      "mostRecent": 1,
+      "remarks": "",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "prior": 1,
+      "name": "Al-Jouf Arpt",
+      "fcsts": [
+        {
+          "timeFrom": 1796990400,
+          "timeTo": 1797098400,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 130,
+          "wspd": 10,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 4.35,
+          "altim": null,
+          "vertVis": null,
+          "wxString": null,
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        }
+      ]
+    }
+  ]
 }
