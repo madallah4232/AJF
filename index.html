@@ -1397,7 +1397,7 @@ function joinAlert(n){if(!(AUTH.me&&AUTH.me.admin))return;n=+n||0;
   const d=document.createElement("div");d.className="jr-ban";d.id="jrBan";d.setAttribute("role","alert");
   d.innerHTML=`<i>👤</i><div><b>${n===1?"طلب انضمام جديد":n+" طلبات انضمام"}</b><small>${n===1?"موظف بانتظار موافقتك على الدخول":"موظفين بانتظار موافقتك على الدخول"}</small></div><button class="go">مراجعة</button><button class="x" aria-label="إغلاق">✕</button>`;
   d.querySelector(".go").onclick=()=>{d.remove();openAcct()};d.querySelector(".x").onclick=()=>d.remove();
-  document.body.appendChild(d);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
+  document.body.appendChild(d);alertTone();try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
 function acctPaint(n){if(n>0||n===0&&arguments.length>1)joinAlert(n);$("acctBtn").hidden=!AUTH.tok;const i=$("acctN");if(AUTH.me&&AUTH.me.admin&&n>0){i.hidden=false;i.textContent=n}else i.hidden=true}
 async function authCheck(){if(!AUTH.tok)return;try{const j=await rpc("ajf_me",{p_token:AUTH.tok,p_device:AUTH.dev});
   if(j.s==="out"){authOut("طلعت من هذا الجوال (يمكن دخلت بحسابك من جوال ثاني). ادخل برقمك السري مرة ثانية.");return}
@@ -3873,6 +3873,10 @@ async function loadLive(){
 }
 
 /* ---------- welcome + voice announcement ---------- */
+/* 🔔 نغمة تنبيهات التطبيق (audio/alert.mp3) — تشتغل فقط والتطبيق مفتوح. الآيفون يسمح بالصوت بعد أول لمسة، فنجهّز الملف عند أول لمسة */
+const ALT=(()=>{try{const a=new Audio("audio/alert.mp3");a.preload="auto";return a}catch(e){return null}})();
+addEventListener("pointerdown",function prime(){removeEventListener("pointerdown",prime,true);if(!ALT)return;ALT.muted=true;ALT.play().then(()=>{ALT.pause();ALT.currentTime=0;ALT.muted=false}).catch(()=>{ALT.muted=false})},true);
+function alertTone(){if(!ALT||document.visibilityState!=="visible")return;try{ALT.pause();ALT.currentTime=0;ALT.muted=false;ALT.play().catch(()=>{})}catch(e){}}
 /* كل أصوات التطبيق موقوفة بطلب المشرف (الافتتاحية، المذيع، الجرس). تنبيهات الجوال يتحكم فيها إعداد الجوال. */
 const SOUND_OFF=true;
 function chime(){if(SOUND_OFF)return 0;
@@ -4124,7 +4128,7 @@ function wxBanner(x,lv){
   b.innerHTML=`<div style="font-size:26px">${x.ic}</div><div><b>${WX_LVT[lv]}: ${x.t}</b>${x.v?`<em class="wv">${x.v}</em>`:""}<span>${x.a[0][0]}</span></div><button aria-label="إغلاق">✕</button>`;
   b.querySelector("button").onclick=e=>{e.stopPropagation();b.classList.remove("on")};
   b.onclick=()=>{b.classList.remove("on");$("wx").scrollIntoView({behavior:"smooth",block:"start"})};
-  requestAnimationFrame(()=>b.classList.add("on"));try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  requestAnimationFrame(()=>b.classList.add("on"));alertTone();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
   setTimeout(()=>b.classList.remove("on"),12000);
 }
 /* المشهد الحي: ذرات رياح بالاتجاه والسرعة الفعلية، مطر مائل مع الريح، برق، غبار */
@@ -4265,7 +4269,7 @@ function portal(card,B,mid){
 }
 /* ⚔️ تنبيه دعوة تحدي ← يفتح صفحة التحديات مباشرة */
 function duGo(){if(!window.AJF_DUEL_ON){try{history.replaceState(null,"",location.pathname)}catch(e){}return}try{if(/[?&]duel/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}if(!AUTH.tok)return;window.QZ_GO="duel";openBoard("qz")}
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const u=e.data&&e.data.ajfOpen;if(u&&/[?&]duel/.test(u))duGo();if(u&&/[?&]tvr=\d/.test(u))tvrGo(u)});
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.ajfPush)alertTone();const u=e.data&&e.data.ajfOpen;if(u&&/[?&]duel/.test(u))duGo();if(u&&/[?&]tvr=\d/.test(u))tvrGo(u)});
 /* 🛂 تنبيه مراجعة المشرف (طلب جديد أو رد المشرف) ← يفتح الحالة نفسها في اشتراطات السفر */
 function tvrGo(u){const m=String(u||location.search).match(/[?&]tvr=(\d+)/);try{if(/[?&]tvr=/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}
   if(!m||DEMO||!AUTH.tok)return;window.TVR_GO=m[1];TIMTAB=tvOK()?"tv":"rv";try{$("boot").hidden=true}catch(e){}
