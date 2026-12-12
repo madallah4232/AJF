@@ -9,6 +9,12 @@ const T=ctx.TV._t;const far="2030-01-01";
 const P=o=>({pt:"N",ppx:far,pur:"tour",rt:1,days:null,yf:false,qa:{},il:{},nat:"",st:"visit",res:"",age:null,sex:"",sup:[],ebola:false,ticket:"one",legs:[],visas:{},...o,res:o.res||o.nat,qa:{sa_exit:1,...(o.qa||{})}});
 const leg=(to,car,h,bag)=>({to,car,h:h||"",bag:bag||""});
 const C=[
+ ["سعودي إلى الصين سياحة 10 أيام",P({nat:"SA",st:"cit",days:10,legs:[leg("PEK","SV")]}),"ok"],
+ ["سعودي إلى الصين 40 يوم",P({nat:"SA",st:"cit",days:40,legs:[leg("PEK","SV")]}),"x"],
+ ["سعودي إلى لندن — قبل سؤال ETA",P({nat:"SA",st:"cit",legs:[leg("LHR","SV")]}),"w"],
+ ["سعودي إلى لندن — معه ETA",P({nat:"SA",st:"cit",legs:[leg("LHR","SV")],visas:{GB:1}}),"ok"],
+ ["هندي مقيم بالسعودية إلى مسقط — مهنته غير معتمدة",P({nat:"IN",st:"res",res:"SA",legs:[leg("MCT","WY")],qa:{om_prof:0}}),"x"],
+ ["هندي مقيم بالسعودية ترانزيت الكويت",P({nat:"IN",st:"res",res:"SA",legs:[leg("KWI","KU","3"),leg("DXB","KU")]}),"x"],
  ["خليجي (كويتي) إلى الكويت",P({nat:"KW",st:"cit",legs:[leg("KWI","SV")]}),"ok"],
  ["مصري إلى دبي بتأشيرة — قبل أسئلة التأكيد",P({nat:"EG",legs:[leg("DXB","FZ")],visas:{AE:1}}),"w"],
  ["مصري إلى دبي بتأشيرة — بعد التأكيد",P({nat:"EG",legs:[leg("DXB","FZ")],visas:{AE:1},qa:{ae_ext:1}}),"ok"],
