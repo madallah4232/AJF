@@ -1,9 +1,9 @@
 {
-  "fetched": "2026-12-12T19:04:47Z",
+  "fetched": "2026-12-12T19:09:49Z",
   "metar": [
     {
       "icaoId": "OESK",
-      "receiptTime": "2026-12-12T19:00:22.972Z",
+      "receiptTime": "2026-12-12T19:06:17.051Z",
       "obsTime": 1797102000,
       "reportTime": "2026-12-12T19:00:00.000Z",
       "temp": 15,
