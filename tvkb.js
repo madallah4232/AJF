@@ -34,8 +34,8 @@ const SRC={
  kw_isr:{t:"Wikipedia — Visa policy of Kuwait",u:"https://en.wikipedia.org/wiki/Visa_policy_of_Kuwait"},
  bh:{t:"Gulf News — Bahrain visa on arrival for GCC residents",u:"https://gulfnews.com/living-in-uae/visa-immigration/how-uae-expatriates-can-apply-for-a-visa-on-arrival-or-evisa-for-bahrain-1.1692273541514"},
  om:{t:"Oman Observer — كل المقيمين في الخليج يحصلون على تأشيرة",u:"https://www.omanobserver.om/article/1127713/oman/rules-simplified-but-gcc-residents-need-visa-to-enter-oman"},
- tr:{t:"visa-requirements.io — Türkiye e-Visa (حسب وزارة الخارجية التركية)",u:"https://www.visa-requirements.io/visa-requirements/turkiye/evisa/"},
- tr_gcc:{t:"visarun — إقامة الخليج لا تكفي للتأشيرة التركية الإلكترونية",u:"https://visarun.ai/blog/turkey-visa-for-uae-residents-2026"},
+ tr:{t:"وزارة الخارجية التركية — Visa Information For Foreigners (التأشيرة الإلكترونية المشروطة بتأشيرة أو إقامة شنغن/أمريكا/بريطانيا/أيرلندا)",u:"https://mfa.gov.tr/visa-information-for-foreigners.en.mfa",d:"2026-12-12",perm:1},
+ tr_gcc:{t:"وزارة الخارجية التركية — الوثائق الداعمة للتأشيرة الإلكترونية محصورة في شنغن وأمريكا وبريطانيا وأيرلندا (إقامة الخليج مو منها)",u:"https://mfa.gov.tr/visa-information-for-foreigners.en.mfa",d:"2026-12-12",perm:1},
  circ_auh:{t:"تعاميم المحطة المرفوعة في التطبيق",u:""},
  ba:{t:"مجلس وزراء البوسنة والهرسك (FIPA) — الإعفاء الصيفي لمواطني السعودية وعُمان والبحرين",u:"https://fipa.vijeceministara.gov.ba/en/visasinformation-for-visitors"},
  kiwi:{t:"Kiwi.com — مطارات تشترط استلام العفش بين الرحلتين",u:"https://www.kiwi.com/stories/airports-that-require-you-to-reclaim-your-bags-between-flights/"},
@@ -86,6 +86,7 @@ const SRC={
  jo_moi:{t:"وزارة الداخلية الأردنية (بيان لوكالة الأنباء الأردنية بترا، 25 مارس 2025) — دخول المقيمين في الخليج بدون موافقة مسبقة بإقامة 4 شهور",u:"https://www.moi.gov.jo",d:"2026-12-12",perm:1},
  sa_stopv:{t:"هيئة السياحة السعودية (Visit Saudi) — تأشيرة العبور/التوقف",u:"https://visitsaudi.com/en/saudi-stopover",d:"2026-12-12",perm:1},
  gb_eta:{t:"GOV.UK — UK enforces digital permission to travel (تطبيق ETA الكامل من 25 فبراير 2026)",u:"https://www.gov.uk/government/news/uk-enforces-digital-permission-to-travel",d:"2026-12-12",perm:1},
+ sy_ports:{t:"الهيئة العامة للمنافذ والجمارك السورية (تصريح 13 نوفمبر 2026) — مواطنو الخليج وأوروبا: تأشيرة عند الوصول؛ المصري والتونسي وبعض جنسيات شرق آسيا: موافقة الداخلية المسبقة",u:"",d:"2026-11-13"},
  cn_vf:{t:"القنصلية العامة لجمهورية الصين الشعبية — إشعار تمديد الإعفاء الأحادي من التأشيرة لـ 49 دولة حتى 31 ديسمبر 2028 (2 ديسمبر 2026)",u:"https://toronto.china-consulate.gov.cn/eng/zytzxx/202612/t20261202_12071291.htm",d:"2026-12-12"},
  sa_cn_dip:{t:"سفارة المملكة العربية السعودية في بكين — نفاذ اتفاقية الإعفاء المتبادل من التأشيرة للجوازات الدبلوماسية والخاصة والخدمة (29 مايو 2026)",u:"https://cn.saudiembassy.sa/en/MediaAffairs/News/Pages/Mutual-visa-exemption-agreement-between-the-Kingdom-of-Saudi-Arabia-and-the-People's-Republic-of-China-has-entered-into-for.aspx",d:"2026-12-12"},
  pi:{t:"قاعدة عامة غير رسمية (Passport Index — فبراير 2026) — تأكد من TIMATIC",u:""}
@@ -219,6 +220,9 @@ const R=[
 {c:"IR",s:"entry",lv:"w",nat:["TJ"],daysMin:31,t:"الإقامة أكثر من 30 يوم: الإعفاء ما يغطيها — يحتاج تأشيرة.",src:"ir_tj"},
 {c:"TJ",s:"entry",lv:"w",nat:["IR"],daysMin:31,t:"الإقامة أكثر من 30 يوم: الإعفاء ما يغطيها — يحتاج تأشيرة.",src:"ir_tj"},
 /* ===================== عُمان وروسيا ===================== */
+/* ===================== سوريا (تصريح المنافذ 13 نوفمبر 2026) ===================== */
+{c:"SY",s:"entry",lv:"ok",st:"V",nat:["SA","AE","KW","QA","BH","OM"],t:"مواطن الخليج ياخذ تأشيرة سوريا عند الوصول (تصريح الهيئة العامة للمنافذ 13 نوفمبر 2026) — الإجراءات تتغير كثير، تأكد من التعاميم.",src:"sy_ports"},
+{c:"SY",s:"entry",lv:"x",ev:1,vok:1,nat:["EG","TN"],t:"المصري والتونسي يحتاج موافقة وزارة الداخلية السورية المسبقة قبل السفر (يقدّمها شخص داخل سوريا).",src:"sy_ports"},
 /* ===================== بريطانيا ETA ===================== */
 {c:"GB",s:"entry",lv:"i",ev:1,nat:["SA","AE","KW","QA","BH","OM"],t:"بريطانيا: الخليجي ما يحتاج تأشيرة بس لازم ETA إلكتروني معتمد قبل السفر — من 25 فبراير 2026 «بدون تصريح، بدون سفر» (الترانزيت داخل المطار بدون جوازات ما يحتاجه).",src:"gb_eta"},
 /* ===================== الصين (إشعار الخارجية الصينية 2 ديسمبر 2026) ===================== */

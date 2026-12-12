@@ -9,6 +9,8 @@ const T=ctx.TV._t;const far="2030-01-01";
 const P=o=>({pt:"N",ppx:far,pur:"tour",rt:1,days:null,yf:false,qa:{},il:{},nat:"",st:"visit",res:"",age:null,sex:"",sup:[],ebola:false,ticket:"one",legs:[],visas:{},...o,res:o.res||o.nat,qa:{sa_exit:1,...(o.qa||{})}});
 const leg=(to,car,h,bag)=>({to,car,h:h||"",bag:bag||""});
 const C=[
+ ["سعودي إلى دمشق (تأشيرة عند الوصول + شروط)",P({nat:"SA",st:"cit",legs:[leg("DAM","SV")]}),"w"],
+ ["مصري إلى دمشق بدون تأشيرة",P({nat:"EG",legs:[leg("DAM","SV")],visas:{SY:0}}),"x"],
  ["سعودي إلى الصين سياحة 10 أيام",P({nat:"SA",st:"cit",days:10,legs:[leg("PEK","SV")]}),"ok"],
  ["سعودي إلى الصين 40 يوم",P({nat:"SA",st:"cit",days:40,legs:[leg("PEK","SV")]}),"x"],
  ["سعودي إلى لندن — قبل سؤال ETA",P({nat:"SA",st:"cit",legs:[leg("LHR","SV")]}),"w"],
