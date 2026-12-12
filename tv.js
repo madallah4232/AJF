@@ -614,12 +614,14 @@ function aiH(){return`<div class="tv-ai"><h4>🤖 كمّل مع المساعد</
       <textarea id="tvAq" rows="2" placeholder="اكتب متابعة أو تصحيح، مثلاً «إقامته السعودية باقي عليها 4 شهور»">${E(S.aq)}</textarea>
       <button class="tv-go" id="tvAsk" ${S.busy?"disabled":""}>${S.busy?"… جاري التحليل":"أرسل"}</button></div>
     <div class="tv-note tv-adc">⚖️ حكم ADC في نظام القبول (Altea) هو المرجع الرسمي. هذي الأداة تجهزك قبله وتشرح لك بالعربي، والتعميم الأحدث يتقدم على قاعدة البيانات العامة.</div>
-    <div class="tv-note">هذي الأداة تجمع قواعد منشورة من مواقع حكومية وشركات طيران (مو من تيماتيك نفسه). القواعد تتغير، فإذا الحكم ⚠️ أو الحالة نادرة، تأكد قبل القبول. آخر مراجعة للقواعد: ${E(K.D)}.</div>`}
+    <div class="tv-note">هذي الأداة تجمع قواعد منشورة من مواقع حكومية وشركات طيران (مو من تيماتيك نفسه). القواعد تتغير، فإذا الحكم ⚠️ أو الحالة نادرة، تأكد قبل القبول. آخر مراجعة لقاعدة البيانات: ${E(dmy(K.D))}${CVD?` · آخر تعميم مضاف: ${E(dmy(CVD))}`:""} — التعاميم تُراجع مباشرة مع كل فحص.</div>`}
+const dmy=d=>{const[y,m,x]=String(d||"").slice(0,10).split("-");return x?x+"/"+m+"/"+y:String(d||"")};
+let CVD=null,CVDp=0;function lastCirc(){if(CVDp)return;CVDp=1;rpc("ajf_circ_list",{p_token:AUTH.tok||"",p_device:AUTH.dev,p_offset:0,p_limit:1}).then(j=>{if(j&&j.s==="ok"&&j.rows&&j.rows[0]){CVD=j.rows[0].at;paintOut()}else CVDp=0}).catch(()=>{CVDp=0})}
 function fmt(t){if(window.AJFMD)return window.AJFMD(t);return E(String(t||"")).replace(/^\s*#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^\s*[*-]\s+/gm,"• ").replace(/\n/g,"<br>")}
 function legsB(){const n=S.legs.length,k=S.legs.length>1?(S.bagTo!=null&&S.bagTo<n?S.bagTo:null):0;return S.legs.map((l,i)=>({...l,bag:k===-1?(i<n-1?"none":""):k==null?"":i<n-1?(i<k?"thru":i===k?"out":"thru"):""}))}
 function P(){return{pt:S.pt||"N",ppx:S.ppx,pur:S.pur,rt:S.rt,days:S.days===""?null:+S.days,yf:S.yf,qa:S.qa||{},il:S.il||{},ilPending:!!(S.cv&&S.cv.st==="run"),nat:S.nat,st:isGcc()?"cit":S.st,res:resOf(),age:S.age===""?null:+S.age,sex:S.sex,sup:S.sup,ebola:S.ebola,ticket:S.legs.length>1?S.ticket:"one",legs:legsB(),visas:S.visas}}
 function run(){if(!S.nat){S.out={err:"اختر جنسية الراكب أول."};paintOut();return}if(!S.legs[S.legs.length-1].to){S.out={err:"اختر الوجهة النهائية."};paintOut();return}
-  loadPI().then(()=>{S.il={};S.qa={};S.ovr=null;S.ovrR="";S.cv={st:"run"};S.out=analyze(P());S.th=[];paintOut();reviewCirc();try{ajfAct&&ajfAct("tv",S.nat+">"+S.legs.map(l=>l.to).join(">"))}catch(e){}
+  loadPI().then(()=>{S.il={};S.qa={};S.ovr=null;S.ovrR="";S.cv={st:"run"};S.out=analyze(P());S.th=[];paintOut();reviewCirc();lastCirc();try{ajfAct&&ajfAct("tv",S.nat+">"+S.legs.map(l=>l.to).join(">"))}catch(e){}
     setTimeout(()=>{const o=root.querySelector("#tvOut");if(o)o.scrollIntoView({behavior:"smooth",block:"start"})},50)}).catch(()=>{S.out={err:"تعذّر تحميل قاعدة التأشيرات، تأكد من الإنترنت."};paintOut()})}
 function paintOut(){const o=root&&root.querySelector("#tvOut");if(o)o.innerHTML=outHTML();save()}
 function ctxText(){const p=P(),o=S.out;const L=[];
