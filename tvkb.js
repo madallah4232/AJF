@@ -80,9 +80,11 @@ const SRC={
  sch_atv:{t:"لائحة التأشيرات الأوروبية 810/2009 الملحق IV + القوائم الوطنية (يوليو 2026)",u:"https://home-affairs.ec.europa.eu/policies/schengen/visa-policy_en",d:"2026-07-01",perm:1},
  icp_voa:{t:"الهيئة الاتحادية للهوية ICP — توسيع تأشيرة الدخول لمواطني دول معينة (25 يونيو 2026)",u:"https://icp.gov.ae/en/media-center/icp-expands-eligibility-for-uae-entry-visa-for-nationals-of-certain-countries/",d:"2026-06-25"},
  qa_vq:{t:"Visit Qatar (الموقع الرسمي) — تأشيرة الترانزيت",u:"https://visitqatar.com/intl-en/practical-info/visas/visa-details",d:"2026-11-26"},
+ cn_vf:{t:"القنصلية العامة لجمهورية الصين الشعبية — إشعار تمديد الإعفاء الأحادي من التأشيرة لـ 49 دولة حتى 31 ديسمبر 2028 (2 ديسمبر 2026)",u:"https://toronto.china-consulate.gov.cn/eng/zytzxx/202612/t20261202_12071291.htm",d:"2026-12-12"},
+ sa_cn_dip:{t:"سفارة المملكة العربية السعودية في بكين — نفاذ اتفاقية الإعفاء المتبادل من التأشيرة للجوازات الدبلوماسية والخاصة والخدمة (29 مايو 2026)",u:"https://cn.saudiembassy.sa/en/MediaAffairs/News/Pages/Mutual-visa-exemption-agreement-between-the-Kingdom-of-Saudi-Arabia-and-the-People's-Republic-of-China-has-entered-into-for.aspx",d:"2026-12-12"},
  pi:{t:"قاعدة عامة غير رسمية (Passport Index — فبراير 2026) — تأكد من TIMATIC",u:""}
 };
-const D="2026-11-26";
+const D="2026-12-12";
 const NOIL_=["3L","A2","PC","EW","DP","XQ","T5","W6","6Q","J9","IX","QP","6E","BS","HU","PF","PA"];
 const R=[
 /* ===================== مصر ===================== */
@@ -210,6 +212,11 @@ const R=[
 {c:"IR",s:"entry",lv:"w",nat:["TJ"],daysMin:31,t:"الإقامة أكثر من 30 يوم: الإعفاء ما يغطيها — يحتاج تأشيرة.",src:"ir_tj"},
 {c:"TJ",s:"entry",lv:"w",nat:["IR"],daysMin:31,t:"الإقامة أكثر من 30 يوم: الإعفاء ما يغطيها — يحتاج تأشيرة.",src:"ir_tj"},
 /* ===================== عُمان وروسيا ===================== */
+/* ===================== الصين (إشعار الخارجية الصينية 2 ديسمبر 2026) ===================== */
+{c:"CN",s:"entry",lv:"ok",st:"F30",nat:["SA","OM","KW","BH"],pt:["N"],purNot:["work","study"],exp:"2028-12-31",t:"معفى من التأشيرة للصين بالجواز العادي حتى 31/12/2028 — للتجارة أو السياحة أو زيارة الأقارب والأصدقاء أو التبادل والزيارات أو العبور، بشرط ما يزيد بقاؤه عن 30 يوم.",src:"cn_vf"},
+{c:"CN",s:"entry",lv:"x",nat:["SA","OM","KW","BH"],pt:["N"],pur:["work","study"],exp:"2028-12-31",t:"العمل أو الدراسة في الصين ما يدخلون في الإعفاء — يحتاج تأشيرة صينية مسبقة.",src:"cn_vf"},
+{c:"CN",s:"entry",lv:"x",nat:["SA","OM","KW","BH"],pt:["N"],daysMin:31,exp:"2028-12-31",t:"البقاء أكثر من 30 يوم ما يغطيه الإعفاء — يحتاج تأشيرة صينية مسبقة.",src:"cn_vf"},
+{c:"CN",s:"entry",lv:"ok",st:"F",nat:["SA"],pt:["D","O"],from:"2026-05-29",t:"الجواز السعودي الدبلوماسي أو الخاص أو جواز الخدمة معفى من تأشيرة الصين (اتفاقية الإعفاء المتبادل، سارية من 29/5/2026).",src:"sa_cn_dip"},
 {c:"RU",s:"entry",lv:"ok",st:"F30",nat:["OM"],pt:["N"],purNot:["work","study"],t:"العُماني: بدون تأشيرة لروسيا 30 يوم بالزيارة وإجمالي 90 يوم بالسنة.",src:"om_ru"},
 {c:"RU",s:"entry",lv:"x",nat:["OM"],pur:["work","study"],t:"الدراسة أو العمل أو الإقامة الدائمة في روسيا تحتاج تأشيرة — الإعفاء للزيارة فقط.",src:"om_ru"},
 {c:"RU",s:"entry",lv:"w",nat:["OM"],daysMin:31,t:"البقاء أكثر من 30 يوم في الزيارة يحتاج تأشيرة.",src:"om_ru"},
