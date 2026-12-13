@@ -1,0 +1,23 @@
+/* تحسينات القراءة والضغط (رابط التجربة فقط: ?t2=1 للتشغيل، ?t2=0 للإيقاف)
+   - لا يلمس النماذج الرسمية (.csf) ولا الطباعة
+   - بدون أي مؤثرات أو حركة إضافية: لا يزيد استهلاك البطارية */
+@media screen{
+/* 1) تكبير النصوص الصغيرة إلى 12px على الأقل */
+html.t2 .cs-f span,html.t2 .lc .cs-f span,
+html.t2 .cs-tm label span,
+html.t2 .cs-sum span,
+html.t2 .row .t small,
+html.t2 .tl .tick,html.t2 .tl .now::after,
+html.t2 .wx-h,html.t2 .wx-ft,html.t2 .wx-a .who,
+html.t2 .dc-c em{font-size:12px!important}
+
+/* 2) منطقة ضغط 44px بدون تغيير الشكل الظاهر (حد شفاف + الخلفية داخل الحد) */
+html.t2 .weeknav button{width:44px!important;height:44px!important;border:6px solid transparent!important;background-clip:padding-box!important}
+html.t2 .hub-ac{width:44px!important;height:44px!important;border:4px solid transparent!important;background-clip:padding-box!important}
+html.t2 .hub-top .r .ios-wxc:not(.big){height:44px!important;border:4px solid transparent!important;background-clip:padding-box!important}
+}
+
+/* 3) احترام خيار "تقليل الحركة" في إعدادات الآيفون */
+@media (prefers-reduced-motion:reduce){
+html.t2 *,html.t2 *::before,html.t2 *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
