@@ -1612,7 +1612,7 @@ function admBind(){pushPaint();const t2b=$("aT2");if(t2b)t2b.onclick=()=>{try{if
       await admRender()}catch(e){t.disabled=false}}}
 /* التشغيل بعد تحميل باقي السكربتات (تحتاج $ و escT) */
 addEventListener("DOMContentLoaded",()=>{$("acctBtn").onclick=openAcct;$("admBack").onclick=()=>{if(admEmp||admSec){if(admEmp)admEmp=null;else admSec=null;admRender(true);return}$("adm").hidden=true};
-  if(DEMO){/* الوضع التجريبي بدون دخول */}else if(!AUTH.tok)gateShow();else{ajfAct("open",devLabel());acctPaint(0);authCheck();setTimeout(pushOffer,4000);if(/[?&]acct/.test(location.search))openAcct();if(/[?&]duel/.test(location.search))setTimeout(duGo,300);if(/[?&]tvr=\d/.test(location.search))setTimeout(()=>tvrGo(),1900);if(/[?&]dr\b/.test(location.search)&&drOwn())setTimeout(()=>{try{$("boot").hidden=true}catch(e){}openBoard("dr")},1900)}
+  if(DEMO){/* الوضع التجريبي بدون دخول */}else if(!AUTH.tok)gateShow();else{ajfAct("open",devLabel());acctPaint(0);authCheck();setTimeout(pushOffer,4000);if(/[?&]acct/.test(location.search))openAcct();if(/[?&]duel/.test(location.search))setTimeout(duGo,300);if(/[?&]tvr=\d/.test(location.search))setTimeout(()=>tvrGo(),1900);if(/[?&]trh=/.test(location.search))setTimeout(()=>trhGo(),1900);if(/[?&]dr\b/.test(location.search)&&drOwn())setTimeout(()=>{try{$("boot").hidden=true}catch(e){}openBoard("dr")},1900)}
   ajfPulse(()=>{if(!document.hidden)authCheck()},180);/* كل 3 دقائق للجميع (كان الأدمن كل 45 ثانية) */document.addEventListener("visibilitychange",()=>{if(!document.hidden)authCheck()})});
 </script>
 <script>
@@ -4269,7 +4269,20 @@ function portal(card,B,mid){
 }
 /* ⚔️ تنبيه دعوة تحدي ← يفتح صفحة التحديات مباشرة */
 function duGo(){if(!window.AJF_DUEL_ON){try{history.replaceState(null,"",location.pathname)}catch(e){}return}try{if(/[?&]duel/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}if(!AUTH.tok)return;window.QZ_GO="duel";openBoard("qz")}
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.ajfPush)alertTone();const u=e.data&&e.data.ajfOpen;if(u&&/[?&]duel/.test(u))duGo();if(u&&/[?&]tvr=\d/.test(u))tvrGo(u)});
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.ajfPush)alertTone();const u=e.data&&e.data.ajfOpen;if(u&&/[?&]duel/.test(u))duGo();if(u&&/[?&]tvr=\d/.test(u))tvrGo(u);if(u&&/[?&]trh=/.test(u))trhGo(u)});
+/* 📤 تنبيه ترحيل رحلات ناس وأديل ← نافذة «تم الترحيل» توقف تكرار التنبيه (ajf_cfg: trh_YYYY_MM_DD) — للمشرفين */
+function trhGo(u){const s=String(u||location.search),m=s.match(/[?&]trh=([A-Z0-9]{3,8})/),d=(s.match(/[?&]d=(\d{4}-\d{2}-\d{2})/)||[])[1];try{if(/[?&]trh=/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}
+  if(!m||!d||DEMO||!AUTH.tok||!(AUTH.me&&AUTH.me.admin))return;const n=m[1],k="trh_"+d.replace(/-/g,"_");try{$("boot").hidden=true}catch(e){}
+  let o=document.getElementById("trhDlg");if(o)o.remove();o=document.createElement("div");o.id="trhDlg";
+  o.style.cssText="position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";
+  o.innerHTML=`<div style="background:#111;border:1px solid #2c2c2e;border-radius:18px;padding:20px;max-width:340px;width:100%;text-align:center;font:600 16px/1.7 var(--body);color:#fff"><div style="font-size:34px">📤</div><b>ترحيل رحلة ${n}</b><p style="font-weight:400;font-size:14px;opacity:.8;margin:6px 0 16px">بعد ما ترحّل الرحلة اضغط «تم الترحيل» عشان يوقف التنبيه.</p><button data-ok style="width:100%;padding:12px;border:0;border-radius:12px;background:#30d158;color:#000;font:700 16px var(--body)">✅ تم الترحيل</button><button data-x style="width:100%;margin-top:8px;padding:10px;border:0;border-radius:12px;background:#222;color:#ccc;font:600 14px var(--body)">لاحقاً</button></div>`;
+  o.querySelector("[data-x]").onclick=()=>o.remove();
+  o.querySelector("[data-ok]").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="جاري الحفظ…";
+    try{const g=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k});const v=g&&g.s==="ok"&&g.v&&typeof g.v==="object"?g.v:{};
+      v[n]={by:String((AUTH.me&&(AUTH.me.name||AUTH.me.emp))||""),at:new Date().toISOString()};
+      const r=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k,p_v:v});if(!r||r.s!=="ok")throw 0;
+      b.textContent="✅ تم — وقف التنبيه";setTimeout(()=>o.remove(),1200)}catch(x){b.disabled=false;b.textContent="ما انحفظ — حاول مرة ثانية"}};
+  document.body.appendChild(o)}
 /* 🛂 تنبيه مراجعة المشرف (طلب جديد أو رد المشرف) ← يفتح الحالة نفسها في اشتراطات السفر */
 function tvrGo(u){const m=String(u||location.search).match(/[?&]tvr=(\d+)/);try{if(/[?&]tvr=/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}
   if(!m||DEMO||!AUTH.tok)return;window.TVR_GO=m[1];TIMTAB=tvOK()?"tv":"rv";try{$("boot").hidden=true}catch(e){}

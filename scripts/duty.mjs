@@ -41,6 +41,9 @@ function windowOf(f, st) {
   const dep = Math.max(std, arr + ground(f));
   return { sched, act: [arr, dep], late: dep > std, arr, std };
 }
+const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720;
+// 🧪 تجريبي (14 ديسمبر): تنبيه الترحيل وتذكير التقرير اليومي يروحون للمالك فقط وعليها اسم المشرف المقصود، لين يعتمدها
+const TEST_NEW = true, OWNER = "15024232";
 const ov = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
 
 export function makeDuty({ SB_URL, KEY, rpc, wp }) {
@@ -98,6 +101,18 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
     console.log(`duty: ${key} ${stage} → ${ok}/${subs.length} (${emps.length} مشرف على رأس العمل)`);
   }
 
+  // نسخة تجريبية من send: للمالك فقط، والعنوان فيه اسم المشرف/المشرفين اللي كان بيوصلهم
+  async function sendT(N, key, stage, emps, title, body, extra, ttl) {
+    if (TEST_NEW) {
+      const names = emps.map((e) => ((cache && cache.sups) || []).find((x) => String(x.emp) === e)).map((x, i) => (x && x.name) || emps[i]);
+      title = "🧪 " + (names.length ? names.join("، ") : "ما فيه مشرف على رأس العمل") + " · " + title; emps = [OWNER];
+    }
+    await send(N, key, stage, emps, JSON.stringify({ title, body, ...extra }), ttl);
+  }
+  async function trhDone(iso) {
+    const r = await rest("ajf_cfg?select=v&k=eq.trh_" + iso.replace(/-/g, "_")).catch(() => null);
+    return (r && r[0] && r[0].v) || {};
+  }
   return async function dutyTick(st, N, F) {
     if (Date.now() - last < 50e3) return; last = Date.now();
     let D; try { D = await load(N.iso); } catch (e) { console.log("duty: load", e.message); return; }
@@ -112,6 +127,31 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
       const msg = JSON.stringify({ title: `🔒 إقفال ${f.n} الساعة ${fmt(c)}`,
         body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${w.late ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });
       await send(N, f.n, "CLS", sup(c, Math.min(dep, 1439)), msg, 30 * 60);
+    }
+    // 📤 ترحيل رحلات ناس وأديل: بعد الإقلاع بـ5 دقائق، ويتكرر كل 5 دقائق لين يضغط المشرف «تم الترحيل» (يُحفظ في ajf_cfg: trh_YYYY_MM_DD)
+    const TR = departures(F, N.iso, N.dow).filter((f) => ["XY", "F3"].includes(pre(f.n)));
+    if (TR.length) {
+      let done = null;
+      for (const f of TR) {
+        const d = (st.fr || {})[f.n], t = (st.atd || {})[f.n] || (d && d.s === "departed" && d.t);
+        const m = t ? toMin(String(t).replace(/[~@]/g, "")) : null;
+        if (m == null) continue;
+        const since = wrap(N.mins - m);
+        if (since < 5 || since > 180) continue;
+        done = done || await trhDone(N.iso);
+        if (done[f.n]) continue;
+        const k = Math.floor((since - 5) / 5);
+        await sendT(N, "TRH" + f.n, String(k), sup(Math.min(N.mins, 1439)), `📤 ترحيل ${f.n}`,
+          `${f.airline} إلى ${f.dest} · أقلعت ${fmt(m)} — اضغط هنا بعد ما ترحّل الرحلة (التنبيه يتكرر كل 5 دقائق)`,
+          { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso, ri: true }, 300);
+      }
+    }
+    // 📝 قبل نهاية الوردية بنصف ساعة: مراجعة التقرير اليومي (لمشرفي هالوردية اللي على رأس العمل)
+    for (const [sh, [, end]] of Object.entries(SHIFT)) {
+      const at = end - 30, late = N.mins - at;
+      if (late < 0 || late > 5) continue;
+      const emps = Object.keys(duty).filter((e) => duty[e] === sh);
+      await sendT(N, "RPT", sh, emps, "📝 مراجعة التقرير اليومي", `باقي نصف ساعة على نهاية الوردية ${sh} (${fmt(end)}) — راجع التقرير اليومي قبل التسليم`, { tag: "ajf-rpt-" + N.iso + sh, url: "./" }, 1800);
     }
     // ⚠️ تداخل: رحلتين على الأرض بنفس الوقت بسبب تأخير مؤكد (مو موجود في الجدول المعتاد)، مرة وحدة لكل زوج
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
