@@ -2377,7 +2377,7 @@ function csResume(){try{const s=JSON.parse(localStorage.getItem("ajf_cs_open")||
    مشترك عبر Supabase: يظهر عند كل الموظفين مع اسم اللي سجّل كل خانة، والكتابة للمشرف ومن يعطيه صلاحية فقط. */
 
 /* الأنشطة المطلوبة فقط (من المشرف) — كلها أوقات نقطية */
-const CS_ACTS=[["open","Open Door"],["dpF","Deplaning · First Pax"],["dpL","Deplaning · Last Pax"],["clIn","Cleaning In"],["clOut","Cleaning Out"],["paxReq","Pax Request"],["bdF","Boarding · First Pax"],["bdL","Boarding · Last Pax"],["close","Close Door"]];
+const CS_ACTS=[["open","Open Door"],["dpF","Deplaning · First Pax"],["dpL","Deplaning · Last Pax"],["clIn","Cleaning In"],["clOut","Cleaning Out"],["bdF","Boarding · First Pax"],["bdL","Boarding · Last Pax"],["close","Close Door"]];
 /* صفوف النموذج الرسمي (GS-OL-029) بنفس الترتيب: [id, الاسم, خانة البداية, خانة النهاية, مفتاح المخطط للبداية, للنهاية] */
 const CS_ROWS=[["open","Open Door","act.open.s",null,"open",null],["dp","Passengers Deplane","act.dpF.s","act.dpL.s","dpF","dpL"],["cl","Cabin Cleaning","act.clIn.s","act.clOut.s","clIn","clOut"],
   ["sec","Security at TRMNL","act.sec.s","act.sec.e"],["bd","Boarding Pax","act.bdF.s","act.bdL.s","bdF","bdL"],["enp","Pax Enplaning","act.enp.s","act.enp.e"],["bus1","1st Bus","act.bus1.s","act.bus1.e"],["busL","Last Bus","act.busL.s","act.busL.e"],
@@ -2470,7 +2470,6 @@ function renderCS(){
     const st=hm(csGet(d,ks)||"")?"done":"",pl="";/* البلان يبقى فاضي بطلب المشرف */
     return`<div class="cs-act ${st}"><div class="h"><b>${n}</b>${pl?`<small>Plan ${pl}</small>`:""}</div>
       <div class="cs-tm ${ke?"":"one"}">${tIn(ke?"Start":id==="push"?"Off-block":"Time",ks)}${ke?tIn("Finish",ke):""}</div>
-      ${id==="bd"?`<div class="cs-tm one">${tIn("Pax Request","act.paxReq.s")}</div>`:""}
       <input class="cs-rm" data-k="rm.${id}" value="${escT((d.rm||{})[id]||"")}" placeholder="Remarks" dir="ltr"></div>`}).join("");
   const can=csCan();
   $("csBody").innerHTML=(can?"":`<div class="cs-ro">${csOld(date)?"🗂 أرشيف — عرض فقط (تعديل الأيام القديمة للمشرفين)":"👁️ عرض فقط — التسجيل والتعديل للمشرف ومن يعطيه صلاحية"}</div>`)+`
@@ -2534,10 +2533,10 @@ function csSet(path,v){
 $("csBody").addEventListener("click",e=>{if(!e.target.closest("[data-dcpick]"))return;const inp=$("csBody").querySelector("[data-dly]");
   openDC(v=>{inp.value=inp.value.trim()?inp.value.trim()+" / "+v:v;inp.dispatchEvent(new Event("change",{bubbles:true}))},dcAirOf(csCur.f))});
 /* ---------- تدقيق الأوقات: يرفض أي وقت يخالف تسلسل الدوران أو غير منطقي ---------- */
-const CS_SEQ=[["dm.td","Touchdown"],["ata","On-block (ATA)"],["act.open.s","Open Door"],["act.dpF.s","Deplaning · First Pax"],["act.dpL.s","Deplaning · Last Pax"],["act.clIn.s","Cleaning In"],["act.clOut.s","Cleaning Out"],["act.paxReq.s","Pax Request"],["act.bdF.s","Boarding · First Pax"],["act.bdL.s","Boarding · Last Pax"],["act.close.s","Close Door"],["atd","Off-block"],["dm.abn","Airborne"],
+const CS_SEQ=[["dm.td","Touchdown"],["ata","On-block (ATA)"],["act.open.s","Open Door"],["act.dpF.s","Deplaning · First Pax"],["act.dpL.s","Deplaning · Last Pax"],["act.clIn.s","Cleaning In"],["act.clOut.s","Cleaning Out"],["act.bdF.s","Boarding · First Pax"],["act.bdL.s","Boarding · Last Pax"],["act.close.s","Close Door"],["atd","Off-block"],["dm.abn","Airborne"],
   ...CS_ROWS.filter(r=>r[3]&&!/^act\.(dpF|clIn|bdF)\.s$/.test(r[2])).flatMap(r=>[[r[2],r[1]+" · Start"],[r[3],r[1]+" · Finish"]])];
 const CS_LBL=Object.fromEntries(CS_SEQ);
-const CS_PAIRS=[["dm.td","ata"],["ata","act.open.s"],["act.open.s","act.dpF.s"],["act.dpF.s","act.dpL.s"],["act.dpL.s","act.clIn.s"],["act.clIn.s","act.clOut.s"],["act.clOut.s","act.bdF.s"],["act.dpL.s","act.paxReq.s"],["act.paxReq.s","act.bdF.s"],["act.bdF.s","act.bdL.s"],["act.bdL.s","act.close.s"],["act.close.s","atd"],["atd","dm.abn"],["ata","atd"],["dm.td","dm.abn"],...CS_ROWS.filter(r=>r[3]&&!/^act\.(dpF|clIn|bdF)\.s$/.test(r[2])).map(r=>[r[2],r[3]])];
+const CS_PAIRS=[["dm.td","ata"],["ata","act.open.s"],["act.open.s","act.dpF.s"],["act.dpF.s","act.dpL.s"],["act.dpL.s","act.clIn.s"],["act.clIn.s","act.clOut.s"],["act.clOut.s","act.bdF.s"],["act.bdF.s","act.bdL.s"],["act.bdL.s","act.close.s"],["act.close.s","atd"],["atd","dm.abn"],["ata","atd"],["dm.td","dm.abn"],...CS_ROWS.filter(r=>r[3]&&!/^act\.(dpF|clIn|bdF)\.s$/.test(r[2])).map(r=>[r[2],r[3]])];
 /* أقصى فرق منطقي (دقائق) بين كل خطوة واللي قبلها */
 const CS_GAP=[["dm.td","ata",30],["ata","act.open.s",30],["act.open.s","act.dpF.s",20],["act.dpF.s","act.dpL.s",45],["act.dpL.s","act.clIn.s",30],["act.clIn.s","act.clOut.s",60],["act.bdF.s","act.bdL.s",90],["act.bdL.s","act.close.s",60],["act.close.s","atd",60],["atd","dm.abn",60]];
 const csGet=(d,k)=>k.split(".").reduce((o,x)=>o&&o[x],d);
@@ -2618,7 +2617,7 @@ function csFormHTML(){
   const prep=top||(AUTH.me&&AUTH.me.name)||"",prn=top?Object.keys(N).map(x=>N[x]===top&&E[x]).find(Boolean)||"":(AUTH.me&&AUTH.me.emp)||"";
   const box=on=>`<i class="bx">${on?"✓":""}</i>`,tm4=v=>csHM(v)||(String(v||"").startsWith("≈")?"≈"+csHM(v.slice(1)):"");
   const code=n0(d.dlyc,csAutoCode(f,date,d)||(dly===0?"NIL":"")),ata=csHM(d.ata);
-  const rows=CS_ROWS.map(([id,nm,ks,ke,ps,pe])=>{let r=rm[id]||"";if(id==="bd"&&hm(csGet(d,"act.paxReq.s")||""))r="Pax Req "+csHM(csGet(d,"act.paxReq.s"))+(r?" · "+r:"");
+  const rows=CS_ROWS.map(([id,nm,ks,ke,ps,pe])=>{let r=rm[id]||"";
     return`<tr class="ac"><td class="l">${nm}</td><td></td><td></td><td>${csHM(csGet(d,ks))}</td><td>${ke?csHM(csGet(d,ke)):""}</td><td colspan="3" class="l rm">${e(r)}</td></tr>`}).join("");
   return`<div class="csf"><img class="lg" src="media/f-lg.png" alt=""><div class="tt">COORDINATION SHEET</div>
   <table class="t1"><colgroup><col style="width:17.6%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12.8%"><col style="width:12.8%"><col style="width:12.8%"></colgroup>
