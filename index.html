@@ -2317,7 +2317,7 @@ async function watchInbound(){
     const a=await adsb(callsign(f.ino));if(!a)continue;
     const d=distKm([a.lat,a.lon],AP.AJF),alt=a.alt_baro==="ground"?0:(+a.alt_baro||0),gs=a.gs||0;
     if(d<10&&(alt<700||gs<90)){if(SEEN_AIR[f.ino]){ATA[ataKey(f,TODAY)]=fmt(NOW.mins);try{localStorage.setItem("ajf_ata",JSON.stringify(ATA))}catch(e){}hit=true}}
-    else{SEEN_AIR[f.ino]=true;if(gs>80)LIVE_ETA[f.ino]=Math.round(NOW.mins+d/(gs*1.852)*60+3)}
+    else{SEEN_AIR[f.ino]=true;if(gs>80){const v=Math.max(gs*1.852,300);/* نفس نموذج الوسيط: آخر 60 كم ≈13 دقيقة، والنزول بسرعة ≤650 كم/س */LIVE_ETA[f.ino]=Math.round(NOW.mins+Math.min(d,60)/60*13+Math.max(0,Math.min(d,200)-60)/Math.min(v,650)*60+Math.max(0,d-200)/v*60)}}
   }
   if(hit&&!open)render();
 }

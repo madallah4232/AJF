@@ -1,5 +1,6 @@
 // تنبيهات وصول الرحلات على الجوال (Web Push) — يستدعيها وسيط ADS-B كل 30 ثانية.
-// المراحل لكل رحلة وصول: قبل 10 دقائق ← قبل 5 دقائق ← هبطت. كل تنبيه يحل محل اللي قبله (نفس tag).
+// المراحل لكل رحلة وصول: أقلعت من محطتها ← قبل 10 دقائق ← قبل 5 دقائق ← هبطت. كل تنبيه يحل محل اللي قبله (نفس tag).
+// الوقت المتوقع من موقع الطائرة الحي (adsb-relay: etaLeft)، ولو تغيّر 5 دقائق أو أكثر بعد التنبيه ينرسل تنبيه «تعديل».
 // يحتاج أسرار GitHub: SB_SERVICE_KEY و VAPID_PRIVATE. بدونها ما يسوي شيء.
 
 const SB_URL = "https://izhrblrbjdaujshzqqrp.supabase.co";
@@ -40,29 +41,57 @@ function arrivals(F, iso, dow) {
     .map((f) => { const x = (f.dt && f.dt[iso]) || {}; return { ino: (f.inAltNo && f.inAltNo[dow]) || f.inNo, ia: x.ia || (f.inAlt && f.inAlt[dow]) || f.inArr,
       n: (f.altNo && f.altNo[dow]) || f.no, t: x.t || (f.alt && f.alt[dow]) || f.time, from: f.dest, airline: f.airline }; });
 }
+const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720; // فرق دقائق مع عبور منتصف الليل (-720..720)
+// الوقت المتوقع لرحلة في الجو: الرصد الحي أولاً (خلال 25 دقيقة)، وإلا تقدير FR24. بدون أي منهما = null (ما نخمّن من الجدول)
+export function etaOf(f, state) {
+  const E = (state.eta || {})[f.ino];
+  if (E && Date.now() / 1000 - E.at <= 25 * 60 && toMin(E.t) != null) return { m: toMin(E.t), live: true };
+  const fr = (state.fr || {})[f.ino];
+  const m = toMin((fr && fr.s === "departed" && fr.t) || "");
+  return m == null ? null : { m, live: false };
+}
+const landed = (f, state) => (state.ata || {})[f.ino] || ((state.fr || {})[f.ino] && state.fr[f.ino].s === "landed");
 // المرحلة الحالية لرحلة وصول، أو null
 export function stageOf(f, state, nowMin) {
   const fr = (state.fr || {})[f.ino], ata = (state.ata || {})[f.ino];
   if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
   if (ata || (fr && fr.s === "landed" && fr.t)) {
     const t = String(ata || fr.t).replace(/[~@]/g, ""), m = toMin(t);
-    if (m == null || nowMin - m > 20 || nowMin - m < -5) return null; // هبوط قديم (مثلاً بعد إعادة تشغيل الوسيط)
+    if (m == null || wrap(nowMin - m) > 20 || wrap(nowMin - m) < -5) return null; // هبوط قديم (مثلاً بعد إعادة تشغيل الوسيط)
     return { stage: "land", t };
   }
   const airborne = (fr && fr.s === "departed") || (state.air || {})[f.ino];
   if (!airborne) return null; // ما أقلعت من مطارها، فما تقدر توصل خلال 10 دقائق
-  const eta = toMin((fr && fr.s === "departed" && fr.t) || "") ?? toMin(f.ia);
-  if (eta == null) return null;
-  const left = eta - nowMin;
-  if (left < -10 || left > 10) return null;
-  return { stage: left <= 5 ? "5" : "10", t: fmt(eta), left: Math.max(1, left) };
+  const E = etaOf(f, state);
+  if (!E) return null;
+  const left = wrap(E.m - nowMin);
+  if (left < -10 || left > 10) return { stage: "", eta: E.m, live: E.live }; // بعيدة: نتابع الوقت المتوقع بس بدون تنبيه
+  return { stage: left <= 5 ? "5" : "10", t: fmt(E.m), eta: E.m, live: E.live, left: Math.max(1, left) };
+}
+// 🛫 أقلعت من محطة القدوم (من جدول FR24 أو أول رصد لها في الجو)، مرة وحدة، وما تنرسل لو باقي أقل من 13 دقيقة على الوصول
+export function depOf(f, state, nowMin) {
+  if (landed(f, state)) return null;
+  const fr = (state.fr || {})[f.ino];
+  if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
+  const dep = fr && fr.s === "departed" && toMin(fr.dep || "");
+  const air = (state.air || {})[f.ino];
+  if (dep == null && !air) return null;
+  if (dep != null && (wrap(nowMin - dep) < 0 || wrap(nowMin - dep) > 40)) return null; // إقلاع قديم (بعد إعادة تشغيل)
+  const E = etaOf(f, state);
+  if (E && wrap(E.m - nowMin) < 13) return null; // قريبة: تنبيه الـ10 دقائق يكفي
+  if (dep == null && !E) return null;
+  return { stage: "dep", dep: dep != null ? fmt(dep) : "", eta: E ? fmt(E.m) : "", live: E && E.live };
 }
 function payload(f, s, iso) {
   const head = `${f.ino} من ${f.from}`;
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
-  const body = s.stage === "land" ? `هبطت الساعة ${s.t}${next}`
-    : `تصل خلال ${s.left === 1 ? "دقيقة" : s.left === 2 ? "دقيقتين" : s.left + " دقائق"} · المتوقع ${s.t}${next}`;
-  return JSON.stringify({ title: (s.stage === "land" ? "🛬 " : "✈️ ") + head, body, tag: "ajf-" + iso + "-" + f.ino, url: "./" });
+  const ap = s.live === false ? "≈" : ""; // تقدير FR24 بدون رصد حي
+  let title = (s.stage === "land" ? "🛬 " : "✈️ ") + head, body;
+  if (s.stage === "land") body = `هبطت الساعة ${s.t}${next}`;
+  else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "رُصدت في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }
+  else if (s.stage === "upd") { title = "⚠️ تعديل وصول " + head; body = `الوصول المتوقع الآن ${ap}${s.t} بدل ${s.was}${next}`; }
+  else body = `تصل خلال ${s.left === 1 ? "دقيقة" : s.left === 2 ? "دقيقتين" : s.left + " دقائق"} · المتوقع ${ap}${s.t}${next}`;
+  return JSON.stringify({ title, body, tag: "ajf-" + iso + "-" + f.ino, url: "./" });
 }
 // تنبيه المشرف: طلب دخول جديد بانتظار الموافقة (كل دقيقة تقريباً، مرة لكل عدد جديد في اليوم)
 let admAt = 0;
@@ -187,7 +216,7 @@ export async function pushTick(state, N, fallbackFlights) {
     if (man && man.PUSHTEST) {
       const tm = toMin(man.PUSHTEST), age = tm == null ? 99 : N.mins - tm;
       if (age >= 0 && age <= 5 && (await rpc("ajf_push_claim", { p_day: N.iso, p_flight: "PUSHTEST", p_stage: man.PUSHTEST }).catch(() => false))) {
-        const subs = await rpc("ajf_push_targets"), msg = JSON.stringify({ title: "🔔 تنبيه تجريبي · رحلات الجوف", body: "هذا شكل تنبيه وصول الرحلة: يوصلك قبل الوصول بـ10 دقائق، ثم 5، ثم عند الهبوط.", tag: "ajf-test", url: "./" });
+        const subs = await rpc("ajf_push_targets"), msg = JSON.stringify({ title: "🔔 تنبيه تجريبي · رحلات الجوف", body: "هذا شكل تنبيه وصول الرحلة: يوصلك عند إقلاعها من محطتها، ثم قبل الوصول بـ10 دقائق، ثم 5، ثم عند الهبوط.", tag: "ajf-test", url: "./" });
         let ok = 0;
         await Promise.all(subs.map(async (x) => { try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: 600, urgency: "high", topic: "pushtest" }); ok++; } catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await rpc("ajf_push_drop", { p_endpoint: x.endpoint }).catch(() => {}); else console.log("push: test send", e.statusCode || e.message); } }));
         console.log(`push: TEST → ${ok}/${subs.length}`);
@@ -200,18 +229,35 @@ export async function pushTick(state, N, fallbackFlights) {
     // فقط من جدول Google Sheet الحي — النسخة القديمة داخل index.html ما تُستخدم لتنبيهات الإقفال والتداخل
     if (sched && F === sched) await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
     else console.log("duty: جدول Sheet غير متاح، ما فيه تنبيهات إقفال/تداخل هالمرة");
-    for (const f of arrivals(F, N.iso, N.dow)) {
-      const s = stageOf(f, st, N.mins);
-      if (!s) continue;
-      if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: f.ino, p_stage: s.stage }))) continue;
-      if (s.stage === "5") await rpc("ajf_push_claim", { p_day: N.iso, p_flight: f.ino, p_stage: "10" }); // لو تأخر الرصد ما نرجع لمرحلة 10
+    const send = async (f, s, ttl) => {
       const subs = await rpc("ajf_push_targets"), msg = payload(f, s, N.iso);
       let ok = 0, gone = 0;
       await Promise.all(subs.map(async (x) => {
-        try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: s.stage === "land" ? 1800 : 300, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
+        try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
         catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { gone++; await rpc("ajf_push_drop", { p_endpoint: x.endpoint }).catch(() => {}); } else console.log("push: send", e.statusCode || e.message); }
       }));
-      console.log(`push: ${f.ino} ${s.stage} → ${ok}/${subs.length}${gone ? " (dropped " + gone + ")" : ""}`);
+      console.log(`push: ${f.ino} ${s.stage}${s.t ? " " + s.t : ""}${s.live === false ? " (FR24)" : ""} → ${ok}/${subs.length}${gone ? " (dropped " + gone + ")" : ""}`);
+    };
+    const claim = (f, stage) => rpc("ajf_push_claim", { p_day: N.iso, p_flight: f.ino, p_stage: stage });
+    const A = (state.anc = state.anc || {}); // الوقت المتوقع اللي انبنت عليه تنبيهات كل رحلة
+    for (const f of arrivals(F, N.iso, N.dow)) {
+      const d = depOf(f, st, N.mins);
+      if (d && (await claim(f, "dep"))) await send(f, d, 1800);
+      const s = stageOf(f, st, N.mins);
+      if (!s) continue;
+      if (s.stage === "land") { if (await claim(f, "land")) await send(f, s, 1800); continue; }
+      // تغيّر الوقت المتوقع 5 دقائق أو أكثر: نعتمد الوقت الجديد، ولو سبق تنبيه نرسل «تعديل» وترجع تنبيهات 10 و5 على الوقت الجديد
+      let a = A[f.ino];
+      if (!a || Math.abs(wrap(s.eta - a.m)) >= 5) {
+        if (a && a.sent && (await claim(f, "upd@" + fmt(s.eta)))) await send(f, { stage: "upd", t: fmt(s.eta), was: fmt(a.m), live: s.live }, 600);
+        a = A[f.ino] = { m: s.eta, sent: false };
+      }
+      if (!s.stage) continue;
+      const k = "@" + fmt(a.m);
+      if (!(await claim(f, s.stage + k))) continue;
+      if (s.stage === "5") await claim(f, "10" + k); // لو تأخر الرصد ما نرجع لمرحلة 10
+      a.sent = true;
+      await send(f, s, 300);
     }
   } catch (e) { console.log("push:", e.message); }
   finally { busy = false; }
