@@ -2380,7 +2380,7 @@ function csResume(){try{const s=JSON.parse(localStorage.getItem("ajf_cs_open")||
 const CS_ACTS=[["open","Open Door"],["dpF","Deplaning · First Pax"],["dpL","Deplaning · Last Pax"],["clIn","Cleaning In"],["clOut","Cleaning Out"],["paxReq","Pax Request"],["bdF","Boarding · First Pax"],["bdL","Boarding · Last Pax"],["close","Close Door"]];
 /* صفوف النموذج الرسمي (GS-OL-029) بنفس الترتيب: [id, الاسم, خانة البداية, خانة النهاية, مفتاح المخطط للبداية, للنهاية] */
 const CS_ROWS=[["open","Open Door","act.open.s",null,"open",null],["dp","Passengers Deplane","act.dpF.s","act.dpL.s","dpF","dpL"],["cl","Cabin Cleaning","act.clIn.s","act.clOut.s","clIn","clOut"],
-  ["sec","Security at TRMNL","act.sec.s","act.sec.e"],["bd","Boarding Pax","act.bdF.s","act.bdL.s","bdF","bdL"],["bus1","1st Bus","act.bus1.s","act.bus1.e"],["busL","Last Bus","act.busL.s","act.busL.e"],
+  ["sec","Security at TRMNL","act.sec.s","act.sec.e"],["bd","Boarding Pax","act.bdF.s","act.bdL.s","bdF","bdL"],["enp","Pax Enplaning","act.enp.s","act.enp.e"],["bus1","1st Bus","act.bus1.s","act.bus1.e"],["busL","Last Bus","act.busL.s","act.busL.e"],
   ["bulkU","Bulk Unloading","act.bulkU.s","act.bulkU.e"],["bulkL","Bulk Loading","act.bulkL.s","act.bulkL.e"],["fuel","Refuelling","act.fuel.s","act.fuel.e"],["close","Close Door","act.close.s",null,"close",null],
   ["med","Medical Lift","act.med.s","act.med.e"],["push","Pushback/Block-out","atd",null,"close",null]];
 const CS_CHK=[["gse","GSE Dispatched"],["gate","Gate Free"],["insp","Inspection CGO/Mail"],["bag","Baggage Assembly"],["info","Info On/Bound CGO/Mail/Bags"],["spx","Special Pax Srvc (WCH/OP/…)"]];
