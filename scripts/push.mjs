@@ -14,7 +14,8 @@ const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pa
 
 import { makeDuty } from "./duty.mjs";
 import { makeRotation } from "./rotation.mjs";
-let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null, rotTick = null;
+import { makeWd } from "./wdnotify.mjs";
+let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null, rotTick = null, wdTick = null;
 async function init() {
   if (!KEY || !PRIV) { console.log("push: secrets missing, disabled"); return false; }
   try { wp = (await import("web-push")).default; } catch { console.log("push: web-push not installed"); return false; }
@@ -233,6 +234,9 @@ export async function pushTick(state, N, fallbackFlights) {
     // 🔮 توقع التأخير المبكر من دوران الطائرة (للمالك فقط — تجريبي)
     rotTick = rotTick || makeRotation({ rpc, wp });
     await rotTick(st, N, arrivals(F, N.iso, N.dow)).catch((e) => console.log("rot:", e.message));
+    // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
+    wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals });
+    if (sched && F === sched) await wdTick(st, N, F).catch((e) => console.log("wd:", e.message));
     const send = async (f, s, ttl) => {
       const subs = await rpc("ajf_push_targets"), msg = payload(f, s, N.iso);
       let ok = 0, gone = 0;
