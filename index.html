@@ -3874,7 +3874,7 @@ async function loadLive(){
 
 /* ---------- welcome + voice announcement ---------- */
 /* 🔔 نغمة تنبيهات التطبيق (audio/alert.mp3) — تشتغل فقط والتطبيق مفتوح. الآيفون يسمح بالصوت بعد أول لمسة، فنجهّز الملف عند أول لمسة */
-const ALT=(()=>{try{const a=new Audio("audio/alert.mp3");a.preload="auto";return a}catch(e){return null}})();
+/* 🔕 النغمة ملغاة بطلب المشرف (14 ديسمبر) — لا تُحمَّل ولا تشتغل */const ALT=null;
 addEventListener("pointerdown",function prime(){removeEventListener("pointerdown",prime,true);if(!ALT)return;ALT.muted=true;ALT.play().then(()=>{ALT.pause();ALT.currentTime=0;ALT.muted=false}).catch(()=>{ALT.muted=false})},true);
 function alertTone(){if(!ALT||document.visibilityState!=="visible")return;try{ALT.pause();ALT.currentTime=0;ALT.muted=false;ALT.play().catch(()=>{})}catch(e){}}
 /* كل أصوات التطبيق موقوفة بطلب المشرف (الافتتاحية، المذيع، الجرس). تنبيهات الجوال يتحكم فيها إعداد الجوال. */
