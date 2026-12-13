@@ -1,6 +1,33 @@
 {
-  "fetched": "2026-12-13T05:04:26Z",
+  "fetched": "2026-12-13T06:04:47Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-13T06:00:29.017Z",
+      "obsTime": 1797141600,
+      "reportTime": "2026-12-13T06:00:00.000Z",
+      "temp": 11,
+      "dewp": 1,
+      "wdir": 20,
+      "wspd": 7,
+      "visib": "6+",
+      "altim": 1020,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 130600Z 02007KT 9999 BKN040 11/01 Q1020 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "BKN",
+      "clouds": [
+        {
+          "cover": "BKN",
+          "base": 4000
+        }
+      ],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-13T05:00:23.207Z",
@@ -42,33 +69,6 @@
       "qcField": 16,
       "metarType": "METAR",
       "rawOb": "METAR OESK 130400Z 02006KT 9999 BKN040 10/03 Q1019 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "BKN",
-      "clouds": [
-        {
-          "cover": "BKN",
-          "base": 4000
-        }
-      ],
-      "fltCat": "VFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-13T03:00:22.517Z",
-      "obsTime": 1797130800,
-      "reportTime": "2026-12-13T03:00:00.000Z",
-      "temp": 11,
-      "dewp": 3,
-      "wdir": 10,
-      "wspd": 9,
-      "visib": "6+",
-      "altim": 1018,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 130300Z 01009KT 9999 BKN040 11/03 Q1018 NOSIG",
       "lat": 29.785,
       "lon": 40.1,
       "elev": 671,
