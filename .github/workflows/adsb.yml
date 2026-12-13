@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/adsb.yml", "scripts/adsb-relay.mjs", "scripts/push.mjs", "scripts/duty.mjs"]
+    paths: [".github/workflows/adsb.yml", "scripts/adsb-relay.mjs", "scripts/push.mjs", "scripts/duty.mjs", "scripts/rotation.mjs"]
 permissions:
   contents: write
   actions: write

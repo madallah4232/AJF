@@ -13,7 +13,8 @@ const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); ret
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
 
 import { makeDuty } from "./duty.mjs";
-let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null;
+import { makeRotation } from "./rotation.mjs";
+let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null, rotTick = null;
 async function init() {
   if (!KEY || !PRIV) { console.log("push: secrets missing, disabled"); return false; }
   try { wp = (await import("web-push")).default; } catch { console.log("push: web-push not installed"); return false; }
@@ -229,6 +230,9 @@ export async function pushTick(state, N, fallbackFlights) {
     // فقط من جدول Google Sheet الحي — النسخة القديمة داخل index.html ما تُستخدم لتنبيهات الإقفال والتداخل
     if (sched && F === sched) await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
     else console.log("duty: جدول Sheet غير متاح، ما فيه تنبيهات إقفال/تداخل هالمرة");
+    // 🔮 توقع التأخير المبكر من دوران الطائرة (للمالك فقط — تجريبي)
+    rotTick = rotTick || makeRotation({ rpc, wp });
+    await rotTick(st, N, arrivals(F, N.iso, N.dow)).catch((e) => console.log("rot:", e.message));
     const send = async (f, s, ttl) => {
       const subs = await rpc("ajf_push_targets"), msg = payload(f, s, N.iso);
       let ok = 0, gone = 0;
