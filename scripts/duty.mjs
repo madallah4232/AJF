@@ -122,10 +122,11 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
 
     // 🔒 إقفال الكاونتر: قبل الإقلاع بـ60 دقيقة (أديل 45). لو الرحلة متأخرة بوصول مؤكد، من وقت الإقلاع الجديد
     for (const { f, w } of L) {
-      const dep = w.act[1], c = dep - closeBefore(f), late = N.mins - c;
+      // التأخير أقل من ساعة ما يغيّر وقت الإقفال — يبقى على المجدول (طلب المشرف 14 ديسمبر)
+      const dep = w.act[1] - w.std >= 60 ? w.act[1] : w.std, c = dep - closeBefore(f), late = N.mins - c;
       if (late < 0 || late > 5 || dep >= 1440) continue;
       const msg = JSON.stringify({ title: `🔒 إقفال ${f.n} الساعة ${fmt(c)}`,
-        body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${w.late ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });
+        body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${dep !== w.std ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });
       await send(N, f.n, "CLS", sup(c, Math.min(dep, 1439)), msg, 30 * 60);
     }
     // 📤 ترحيل رحلات ناس وأديل: بعد الإقلاع بـ5 دقائق، ويتكرر كل 5 دقائق لين يضغط المشرف «تم الترحيل» (يُحفظ في ajf_cfg: trh_YYYY_MM_DD)
