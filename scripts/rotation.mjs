@@ -117,7 +117,20 @@ export function predict(f, iso, reg, legs, live) {
 const tried = {};
 export function makeRotation({ rpc, wp, etaOf }) {
   let probed = false;
+  // (14 ديسمبر) منع تكرار 🔮: التوقع يتذبذب (90 → 45 → 30 → 15 خلال دقائق) وكل مستوى كان ينرسل.
+  // الحين: زيادة التأخير تنرسل إذا مضت 15 دقيقة على آخر تنبيه أو زاد 30 د فأكثر؛ التحسّن ينرسل فقط إذا نقص 30 د فأكثر ومضت 20 دقيقة.
+  // آخر تنبيه محفوظ في state.rsent (ينحفظ في adsb.json) فما يتكرر بعد إعادة تشغيل الوسيط.
+  let S0 = null;
+  const quiet = (key, lvl) => {
+    const R = S0.rsent || {}, last = R[key], now = Date.now();
+    if (!last) return false;
+    const gap = now - last.at;
+    if (lvl === last.lvl) return true;
+    if (lvl > last.lvl) return !(gap >= 15 * 60e3 || lvl - last.lvl >= 30);
+    return !(last.lvl - lvl >= 30 && gap >= 20 * 60e3);
+  };
   const send = async (key, lvl, title, body, N, f) => {
+    if (/^ROT/.test(key) && S0) { if (quiet(key, lvl)) return; }
     if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: key, p_stage: String(lvl) }).catch(() => false))) return;
     const subs = (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === OWNER);
     const msg = JSON.stringify({ title, body, tag: "ajf-rot-" + N.iso + "-" + f.ino, url: "./" });
@@ -126,9 +139,11 @@ export function makeRotation({ rpc, wp, etaOf }) {
       try { await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: 3 * 3600, urgency: "high", topic: ("rot" + f.ino).slice(0, 32) }); ok++; }
       catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await rpc("ajf_push_drop", { p_endpoint: s.endpoint }).catch(() => {}); else console.log("rot: send", e.statusCode || e.message); }
     }));
+    if (/^ROT/.test(key) && S0 && S0.rsent) S0.rsent[key] = { lvl, at: Date.now() };
     console.log(`push: ${key} +${lvl} → ${ok}/${subs.length}`);
   };
   return async function rotTick(state, N, arrivals) {
+    S0 = state; // state.rsent يُجهَّز في push.mjs على الكائن الأصلي (نفس المرجع حتى لو st نسخة)
     const nowS = Date.now() / 1000;
     if (!probed) { const r = Object.values(state.reg || {})[0]; if (r) { probed = true; const l = legsOf(r); console.log(`rot: فحص ${r} →`, l ? `${l.length} رحلات` : "فشل"); } }
     for (const f of arrivals) {

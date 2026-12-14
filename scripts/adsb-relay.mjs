@@ -152,7 +152,7 @@ while (Date.now() - t0 < RUN_MS) {
   for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
   // الوقت المتوقع للرحلة اللي في الجو: من موقعها الحي (أدق من تقدير FR24) إذا الرصد خلال آخر 25 دقيقة
   for (const [no, E] of Object.entries(state.eta || {})) { const e = (state.fr || {})[no]; if (e && e.s === "departed" && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
-  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
+  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {
     writeFileSync("adsb.json", JSON.stringify({ updated: Math.round(Date.now() / 1000), ...body }));

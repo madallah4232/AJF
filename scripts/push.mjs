@@ -239,6 +239,7 @@ export async function pushTick(state, N, fallbackFlights) {
       const m = toMin(String(v).replace(/[~@]/g, ""));
       if (m == null || wrap(m - N.mins) > 2 || impossibleLand(f, state, v)) { console.log(`push: تجاهل هبوط يدوي غير منطقي ${f.ino} ${v}`); delete man[f.ino]; }
     }
+    if (!state.rsent || state.rsentDay !== N.iso) { state.rsent = {}; state.rsentDay = N.iso; } // سجل آخر تنبيه 🔮 (منع التكرار)
     const st = man && Object.keys(man).length ? { ...state, ata: { ...(state.ata || {}), ...man } } : state;
     // 🔒 إقفال الرحلات + ⚠️ التداخل ← المشرفين على رأس العمل فقط (scripts/duty.mjs)
     dutyTick = dutyTick || makeDuty({ SB_URL, KEY, rpc, wp });
