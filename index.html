@@ -2147,8 +2147,8 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);
       return;
     }
     const st=leg.live;
-    /* 🗺️ رحلة الوصول قبل ما تقلع للجوف: نتبع الطائرة نفسها (بتسجيلها) في رحلات اليوم — وين هي الآن */
-    if(isToday&&!yLive&&useIn&&!(st&&["departed","landed"].includes(st.s))&&await rotView())return;
+    /* 🗺️ (تجريبي للمالك فقط) رحلة الوصول قبل ما تقلع للجوف: نتبع الطائرة نفسها (بتسجيلها) في رحلات اليوم — وين هي الآن */
+    if(hOK()&&isToday&&!yLive&&useIn&&!(st&&["departed","landed"].includes(st.s))&&await rotView())return;
     headBack();
     if(isToday&&st&&st.s==="departed"&&st.t&&!isNaN(tm(st.t))){
       /* في رحلة الوصول للجوف الوقت المكتوب = الوصول المتوقع؛ في رحلة المغادرة = وقت الإقلاع الفعلي */
