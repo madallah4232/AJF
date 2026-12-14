@@ -2082,11 +2082,62 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);
       map.invalidateSize();map.fitBounds(L.latLngBounds([A,B]).pad(.35),{animate:false});
     }
     const p=info.pct||0;$("trkBar").style.width=(p*100).toFixed(1)+"%";$("trkPlane").style.right=(p*100).toFixed(1)+"%";
-    const lv=$("trkLive");lv.className="trk-live"+(mode==="live"?" on":mode==="est"?" est":"");lv.textContent=mode==="live"?"● مباشر":mode==="est"?"موقع تقديري":"على الأرض";
+    const lv=$("trkLive");lv.className="trk-live"+(mode==="live"?" on":mode==="est"?" est":"");lv.textContent=mode==="live"?"● مباشر":mode==="est"?"موقع تقديري":"على الأرض"+(pos?" في "+(ORIGIN[pos===B?to:from]||(pos===B?to:from)):"");
     $("trkKV").innerHTML=info.kv.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
     $("trkNote").innerHTML=(info.note||"")+(isToday?` <a href="https://www.flightradar24.com/data/flights/${leg.no.toLowerCase()}" target="_blank" rel="noopener" style="color:var(--amber);white-space:nowrap">تحقق في Flightradar24 ↗</a>`:"");
   };
   const total=distKm(A,B);
+  const headBack=()=>{$("trkA").textContent=from;$("trkB").textContent=to;$("trkAt").textContent=leg.std;$("trkBt").textContent=leg.sta};
+  /* سلسلة رحلات الطائرة اليوم من الوسيط (rot): حتى توصل الجوف — يرجع true لو عرضها */
+  const rotView=async()=>{
+    const R=RELAY&&RELAY.date===iso(TODAY)&&RELAY.rot&&RELAY.rot[f.ino];
+    if(!R||!Array.isArray(R.legs)||!R.legs.length||Date.now()/1000-R.at>1500)return false;
+    const Ls=R.legs.filter(l=>l&&/^[A-Z]{3}$/.test(l.from||"")&&/^[A-Z]{3}$/.test(l.to||"")),Lj=Ls[Ls.length-1];
+    if(!Lj||Lj.to!=="AJF"||Lj.rd)return false;/* أقلعت للجوف: يكمل التتبع العادي */
+    const now=Date.now()/1000,hU=u=>u?fmt(Math.floor(((u+10800)%86400)/60)):"—",nm=(c,cy)=>ORIGIN[c]||escT(cy||c);
+    const pt=(c,p)=>AP[c]||(Array.isArray(p)&&p.length===2&&!isNaN(p[0])&&!isNaN(p[1])?p:null);
+    const reg=escT(String(R.reg||"")),dl=m=>m>0?` (+${m} د)`:"",dAj=Math.round(((R.eta||Lj.pa)-Lj.sa)/60);
+    /* وين الطائرة: آخر رحلة أقلعت فعلياً اليوم — لو ما وصلت = في الجو عليها، لو وصلت = على الأرض في محطة وصولها */
+    let k=-1;Ls.forEach((l,i)=>{if(l.rd)k=i});
+    const cur=k>=0?Ls[k]:null,air=cur&&!cur.ra&&now<(cur.pa||cur.sa)+1800?cur:null;
+    const stn=air?null:cur?cur.to:Ls[0].from,stnP=air?null:cur?pt(cur.to,cur.tp):pt(Ls[0].from,Ls[0].fp);
+    const rest=Ls.slice(air?k:Math.max(0,k+1));/* الرحلات الباقية حتى الجوف */
+    const stops=[];rest.forEach((l,i)=>{if(!i)stops.push([l.from,pt(l.from,l.fp)]);stops.push([l.to,pt(l.to,l.tp)])});
+    if(!air&&stn&&(!stops.length||stops[0][0]!==stn))stops.unshift([stn,stnP]);
+    if(stops.some(x=>!x[1]))return false;
+    let pos=stnP,hdg=0,mode="ground",pct=0,curA=null,curB=null;
+    if(air){
+      curA=pt(air.from,air.fp);curB=pt(air.to,air.tp);
+      const lv=await adsb(callsign(air.no)).catch(()=>null);
+      if(lv&&lv.lat!=null&&lv.alt_baro!=="ground"){pos=[lv.lat,lv.lon];hdg=lv.track||bearing(pos,curB);mode="live";pct=Math.max(0,Math.min(1,1-distKm(pos,curB)/Math.max(1,distKm(curA,curB))))}
+      else{pct=Math.max(0,Math.min(1,(now-air.rd)/Math.max(600,(air.pa||air.sa)-air.rd)));pos=gc(curA,curB,pct);hdg=bearing(pos,curB);mode="est"}
+    }
+    if(window.L&&map){
+      if(lyr)lyr.remove();lyr=L.layerGroup().addTo(map);const all=[];
+      for(let i=0;i<stops.length-1;i++){const a=stops[i][1],b=stops[i+1][1],pts=[...Array(31)].map((_,j)=>gc(a,b,j/30));all.push(...pts);
+        L.polyline(pts,{color:"#b09a80",weight:2,dashArray:"4 6",opacity:.7}).addTo(lyr);
+        if(i===0&&air){const kk=pts.reduce((bi,p,j)=>Math.hypot(p[0]-pos[0],p[1]-pos[1])<Math.hypot(pts[bi][0]-pos[0],pts[bi][1]-pos[1])?j:bi,0);L.polyline([...pts.slice(0,kk),pos],{color:"#e89a55",weight:3}).addTo(lyr)}}
+      stops.forEach(([c,p])=>{L.marker(p,{icon:L.divIcon({className:"ap-ic",iconSize:[14,14]})}).addTo(lyr);L.marker(p,{icon:L.divIcon({className:"ap-lbl",html:c,iconSize:[40,16],iconAnchor:[-10,8]})}).addTo(lyr)});
+      if(!air&&stops.length>1)hdg=bearing(stops[0][1],stops[1][1]);
+      if(pos)L.marker(pos,{icon:L.divIcon({className:"plane-ic",html:planeSvg(hdg),iconSize:[34,34],iconAnchor:[17,17]})}).addTo(lyr);
+      map.invalidateSize();map.fitBounds(L.latLngBounds(all.length?all:[stops[0][1]]).pad(.3),{animate:false});
+    }
+    const lvE=$("trkLive");lvE.className="trk-live"+(mode==="live"?" on":mode==="est"?" est":"");
+    lvE.textContent=air?(mode==="live"?"● في الجو":"في الجو · تقديري"):"على الأرض في "+nm(stn);
+    const C0=air||rest[0]||Lj;/* شريط المسار العلوي: الرحلة الحالية/التالية */
+    $("trkA").textContent=C0.from;$("trkB").textContent=C0.to;$("trkAt").textContent=hU(C0.rd||C0.pd);$("trkBt").textContent=hU(C0.ra||C0.pa);
+    $("trkBar").style.width=(pct*100).toFixed(1)+"%";$("trkPlane").style.right=(pct*100).toFixed(1)+"%";
+    const nxt=air?null:rest.find(l=>!l.rd)||Lj,kv=[];
+    if(air)kv.push(["في الجو على",escT(air.no)+" "+nm(air.from,air.fc)+" ← "+nm(air.to,air.tc)],["تصل "+nm(air.to,air.tc)+" ≈",hU(air.pa)+dl(Math.round((air.pa-air.sa)/60))]);
+    else kv.push(["الحالة","على الأرض في "+nm(stn,cur&&cur.tc)],[nxt===Lj?"إقلاعها للجوف ≈":"رحلتها التالية",nxt===Lj?hU(Lj.pd)+dl(Math.round((Lj.pd-Lj.sd)/60)):escT(nxt.no)+" إلى "+nm(nxt.to,nxt.tc)+" "+hU(nxt.pd)]);
+    if(air||nxt!==Lj)kv.push(["إقلاع "+escT(Lj.no)+" ≈",hU(Lj.pd)+dl(Math.round((Lj.pd-Lj.sd)/60))]);
+    kv.push(["الوصول للجوف ≈",hU(R.eta||Lj.pa)+dl(dAj)],["الطائرة",reg||"—"]);
+    if(kv.length<6)kv.push(["الوصول المجدول",hU(Lj.sa)]);
+    $("trkKV").innerHTML=kv.slice(0,6).map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
+    const path=Ls.slice(Math.max(0,k)).map(l=>escT(l.no)).join(" ← ");
+    $("trkNote").innerHTML=`مسار الطائرة ${reg} اليوم حتى الجوف: ${path} · يتحدث كل دقيقتين ويتبع أي تبديل للطائرة`+(reg?` <a href="https://www.flightradar24.com/data/aircraft/${reg.toLowerCase()}" target="_blank" rel="noopener" style="color:var(--amber);white-space:nowrap">تحقق في Flightradar24 ↗</a>`:"");
+    return true;
+  };
   const update=async()=>{
     const live=isToday?await adsb(callsign(leg.no)):null;
     if(live){
@@ -2096,6 +2147,9 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);
       return;
     }
     const st=leg.live;
+    /* 🗺️ رحلة الوصول قبل ما تقلع للجوف: نتبع الطائرة نفسها (بتسجيلها) في رحلات اليوم — وين هي الآن */
+    if(isToday&&!yLive&&useIn&&!(st&&["departed","landed"].includes(st.s))&&await rotView())return;
+    headBack();
     if(isToday&&st&&st.s==="departed"&&st.t&&!isNaN(tm(st.t))){
       /* في رحلة الوصول للجوف الوقت المكتوب = الوصول المتوقع؛ في رحلة المغادرة = وقت الإقلاع الفعلي */
       const etaM=useIn?wrap(tm(st.t)):wrap(tkoMin(f,yLive?date:TODAY,st))+f.dur,depM=etaM-f.dur;

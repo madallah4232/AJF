@@ -86,7 +86,7 @@ export function etaLeft(d, gsKt) {
 }
 const sh = (c) => execSync(c, { stdio: ["ignore", "pipe", "inherit"] }).toString();
 // استرجاع بيانات اليوم السابقة (ATA/ATD) إن وجدت
-let state = { date: "", ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {} };
+let state = { date: "", ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {}, rot: {}, regx: {} };
 let boardAt = 0;
 const Y0 = () => riyadh(Date.now() - 864e5);
 const prevOf = (o) => ({ date: o.date, fr: o.fr || {}, ata: o.ata || {}, atd: o.atd || {}, air: o.air || {}, low: o.low || {} });
@@ -99,10 +99,11 @@ let lastOut = "", nearPrev = false;
 while (Date.now() - t0 < RUN_MS) {
   const loop = Date.now(), N = riyadh();
   // منتصف الليل: بيانات أمس تنتقل لـ prev عشان الرحلات المتأخرة تكمل مراقبتها بعد 12
-  if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
+  if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {}, rot: {}, regx: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
+  state.rot = state.rot || {}; state.regx = state.regx || {};
   if (!state.prev || state.prev.date !== Y0().iso) state.prev = prevOf({ date: Y0().iso }); // ما فيه بيانات أمس: جدول FR24 يعبّيها
   const Y = Y0(), P = state.prev && state.prev.date === Y.iso && N.mins < 720 ? state.prev : null; // نكمل رحلات أمس لين 12 الظهر بحد أقصى
-  if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2, P ? Y.iso : ""); if (b) { if (P) P.fr = { ...P.fr, ...b.prev }; state.reg = { ...(state.reg || {}), ...b.regs }; state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
+  if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2, P ? Y.iso : ""); if (b) { if (P) P.fr = { ...P.fr, ...b.prev }; state.reg = { ...(state.reg || {}), ...b.regs, ...(state.regx || {}) }; /* regx = تبديل طائرة مؤكد من رحلة القدوم نفسها (rotation.mjs) */ state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
   const want = [];
   // الرحلة المتأخرة: نافذة المراقبة تمشي مع الوقت المتوقع الجديد (من جدول FR24) مو المجدول
   const late = (fr, no) => { const e = (fr || {})[no]; return e && (e.s === "delayed" || e.s === "departed") ? e : null; };
@@ -143,7 +144,7 @@ while (Date.now() - t0 < RUN_MS) {
   for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
   // الوقت المتوقع للرحلة اللي في الجو: من موقعها الحي (أدق من تقدير FR24) إذا الرصد خلال آخر 25 دقيقة
   for (const [no, E] of Object.entries(state.eta || {})) { const e = (state.fr || {})[no]; if (e && e.s === "departed" && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
-  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
+  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {
     writeFileSync("adsb.json", JSON.stringify({ updated: Math.round(Date.now() / 1000), ...body }));

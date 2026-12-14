@@ -19,25 +19,39 @@ const near = (t, ref) => { const m = toMin(t); if (m == null) return null; const
 const minTurn = (no) => (/^(SV|XY|F3)/.test(no || "") ? 40 : 60) * 60;
 const sgn = (m) => (m > 0 ? "+" : "") + m;
 
-const cache = {}; // reg → { at, legs }
-function legsOf(reg) {
-  const c = cache[reg];
-  if (c && Date.now() - c.at < 4 * 60e3) return c.legs;
-  try {
-    const txt = execFileSync("curl", ["-gsf", "-m", "15", "-A", UA, `https://api.flightradar24.com/common/v1/flight/list.json?query=${encodeURIComponent(reg)}&fetchBy=reg&page=1&limit=25`], { stdio: ["ignore", "pipe", "ignore"] }).toString();
-    const data = JSON.parse(txt).result.response.data || [];
-    const legs = data.map((x) => ({
+// قراءة رحلات FR24 (بالتسجيل أو برقم الرحلة) — نفس شكل البيانات
+const pos = (a) => a && a.position && a.position.latitude != null ? [+(+a.position.latitude).toFixed(3), +(+a.position.longitude).toFixed(3)] : null;
+const city = (a) => (a && a.position && a.position.region && a.position.region.city) || "";
+function fr24List(q, by) {
+  const txt = execFileSync("curl", ["-gsf", "-m", "15", "-A", UA, `https://api.flightradar24.com/common/v1/flight/list.json?query=${encodeURIComponent(q)}&fetchBy=${by}&page=1&limit=25`], { stdio: ["ignore", "pipe", "ignore"] }).toString();
+  return (JSON.parse(txt).result.response.data || []).map((x) => {
+    const o = (x.airport && x.airport.origin) || {}, d = (x.airport && x.airport.destination) || {};
+    return {
       no: (x.identification && x.identification.number && x.identification.number.default) || "",
-      from: x.airport && x.airport.origin && x.airport.origin.code && x.airport.origin.code.iata,
-      to: x.airport && x.airport.destination && x.airport.destination.code && x.airport.destination.code.iata,
+      reg: (x.aircraft && x.aircraft.registration) || "",
+      from: o.code && o.code.iata, to: d.code && d.code.iata, fp: pos(o), tp: pos(d), fc: city(o), tc: city(d),
       sd: x.time.scheduled.departure, sa: x.time.scheduled.arrival,
       rd: x.time.real.departure, ra: x.time.real.arrival,
       ed: x.time.estimated && x.time.estimated.departure, ea: x.time.estimated && x.time.estimated.arrival,
       st: ((x.status && x.status.generic && x.status.generic.status && x.status.generic.status.text) || "").toLowerCase(),
-    })).filter((l) => l.sd && l.sa && l.from && l.to);
-    cache[reg] = { at: Date.now(), legs };
-    return legs;
-  } catch (e) { console.log("rot: fr24", reg, e.status || e.message); cache[reg] = { at: Date.now(), legs: null }; return null; }
+    };
+  }).filter((l) => l.sd && l.sa && l.from && l.to);
+}
+const cache = {}; // reg → { at, legs }
+function legsOf(reg, ttl = 4 * 60e3) {
+  const c = cache[reg];
+  if (c && Date.now() - c.at < ttl) return c.legs;
+  try { const legs = fr24List(reg, "reg"); cache[reg] = { at: Date.now(), legs }; return legs; }
+  catch (e) { console.log("rot: fr24", reg, e.status || e.message); cache[reg] = { at: Date.now(), legs: null }; return null; }
+}
+// 🔄 التسجيل الحقيقي لرحلة القدوم اليوم من FR24 برقم الرحلة نفسها — يكشف تبديل الطائرة (صيانة/تأخير طويل) بسرعة
+const fcache = {};
+function regOfFlight(no, sta, ttl) {
+  const c = fcache[no];
+  let legs = c && Date.now() - c.at < ttl ? c.legs : null;
+  if (!legs) { try { legs = fr24List(no, "flight"); fcache[no] = { at: Date.now(), legs }; } catch (e) { console.log("rot: fr24 flight", no, e.status || e.message); fcache[no] = { at: Date.now(), legs: [] }; return ""; } }
+  const L = legs.filter((l) => l.to === "AJF" && Math.abs(l.sa - sta) < 3 * 3600).sort((a, b) => Math.abs(a.sa - sta) - Math.abs(b.sa - sta))[0];
+  return (L && L.reg && /^[A-Z0-9-]{4,10}$/.test(L.reg) && L.reg) || "";
 }
 
 // سلسلة اليوم: [رحلات اليوم قبلها..., رحلة القدوم للجوف L] + رحلة المغادرة من الجوف O (لو موجودة)
@@ -125,18 +139,34 @@ export function makeRotation({ rpc, wp, etaOf }) {
       if (f.n && ((state.atd || {})[f.n] || (fo && ["departed", "landed"].includes(fo.s)))) continue;
       const sta = unixOf(N.iso, f.ia);
       if (sta - nowS > 12 * 3600) continue; // تاريخ اليوم: نبدأ قبلها بـ12 ساعة
-      const reg = (state.reg || {})[f.ino];
+      // التحديث أسرع كل ما قرب الوصول: كل دقيقتين خلال 4 ساعات من الوصول، وإلا كل 5 دقائق
+      const ttl = sta - nowS < 4 * 3600 ? 2 * 60e3 : 5 * 60e3;
+      if (tried[f.ino] && Date.now() - tried[f.ino] < ttl) continue;
+      tried[f.ino] = Date.now();
+      // 🔄 تبديل الطائرة: التسجيل من رحلة القدوم نفسها (FR24 برقم الرحلة) يتقدّم على جدول مطار الجوف
+      const REG = (state.reg = state.reg || {}), X = (state.regx = state.regx || {});
+      const was = REG[f.ino] || "", now = regOfFlight(f.ino, sta, ttl - 5e3);
+      if (now && now !== was) {
+        X[f.ino] = REG[f.ino] = now;
+        if (f.n) X[f.n] = REG[f.n] = now; // نفس الطائرة تقلع من الجوف
+        console.log(`rot: 🔄 ${f.ino} تغيّرت الطائرة ${was || "—"} → ${now}`);
+        if (was) await send("REG" + f.ino, now, `🔄 تغيّرت طائرة ${f.ino} من ${f.from}`, `الطائرة الجديدة ${now} بدل ${was}${f.n ? `\nوتقلع بها ${f.n} من الجوف` : ""}`, N, f);
+      }
+      const reg = REG[f.ino];
       if (!reg) continue;
-      const k = f.ino + reg;
-      if (tried[k] && Date.now() - tried[k] < 4 * 60e3) continue;
-      tried[k] = Date.now();
-      const legs = legsOf(reg);
+      let legs = legsOf(reg, ttl - 5e3);
       if (!legs) continue;
+      // رحلة الجوف مو موجودة في رحلات هالطائرة = انسحبت منها (تبديل لم يظهر بعد): نعيد القراءة فوراً
+      if (!chainOf(f, N.iso, legs)) { delete fcache[f.ino]; const n2 = regOfFlight(f.ino, sta, 0); if (n2 && n2 !== reg) { X[f.ino] = REG[f.ino] = n2; if (f.n) X[f.n] = REG[f.n] = n2; console.log(`rot: 🔄 ${f.ino} ${reg} → ${n2} (انسحبت من الأولى)`); tried[f.ino] = 0; continue; } }
       // الرصد الحي للجوف من الوسيط
       const ataT = (state.ata || {})[f.ino] || (fi && fi.s === "landed" && fi.t);
       const E = etaOf ? etaOf(f, state) : null;
       const live = { ata: ataT ? near(String(ataT).replace(/[~@]/g, ""), sta) : null, eta: E ? near(pad(Math.floor(E.m / 60)) + ":" + pad(E.m % 60), sta) : null, air: !!((state.air || {})[f.ino] || (fi && fi.s === "departed")) };
       const p = predict(f, N.iso, reg, legs, live);
+      // 🗺️ سلسلة اليوم للتطبيق (خريطة التتبع: وين الطائرة الآن قبل ما تتجه للجوف)
+      const RT = (state.rot = state.rot || {});
+      if (p) RT[f.ino] = { reg, at: Math.round(Date.now() / 1000), eta: p.eta, etd: p.etd, legs: p.legs.map((l) => ({ no: l.no, from: l.from, to: l.to, fp: l.fp, tp: l.tp, fc: l.fc, tc: l.tc, sd: l.sd, sa: l.sa, rd: l.rd || 0, ra: l.ra || 0, pd: l.pdep, pa: l.parr, st: l.st })) };
+      else delete RT[f.ino];
       if (!p) { console.log(`rot: ${f.ino} ${reg} — ما لقينا رحلتها للجوف اليوم في FR24`); continue; }
       const path = p.legs.map((l) => `${l.no} ${l.from}→${l.to} ${hm(l.pdep)}(${sgn(l.dd)})`).join(" ← ");
       console.log(`rot: ${f.ino} ${reg} [${path}] الجوف ≈${hm(p.eta)} (${sgn(p.delay)}، ${p.etaSrc}) · إقلاع ${p.O ? p.O.no : f.n}→${p.dest} ≈${p.etd ? hm(p.etd) : "?"} (${sgn(p.ddelay)})`);
