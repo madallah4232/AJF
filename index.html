@@ -1670,7 +1670,7 @@ try{const s=validSched(JSON.parse(localStorage.getItem("ajf_sched")||"null"));if
 
 const $=id=>document.getElementById(id);
 /* arrival in the destination's local time (Egypt observes summer time) */
-const ORIGIN={AJF:"الجوف",CAI:"القاهرة",JED:"جدة",SHJ:"الشارقة",RUH:"الرياض",ELQ:"القصيم",HMB:"سوهاج"};
+const ORIGIN={AJF:"الجوف",CAI:"القاهرة",JED:"جدة",SHJ:"الشارقة",RUH:"الرياض",ELQ:"القصيم",HMB:"سوهاج",DMM:"الدمام",MED:"المدينة",TUU:"تبوك",AHB:"أبها",TIF:"الطائف",GIZ:"جازان"};
 const TZ_NAME={CAI:"مصر",HMB:"مصر",SHJ:"الإمارات"};
 function lastDow(y,m,dow){const d=new Date(Date.UTC(y,m+1,0));while(d.getUTCDay()!==dow)d.setUTCDate(d.getUTCDate()-1);return d}
 function destOffset(iata,date){
