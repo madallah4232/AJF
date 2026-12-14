@@ -232,7 +232,7 @@ export async function pushTick(state, N, fallbackFlights) {
     if (sched && F === sched) await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
     else console.log("duty: جدول Sheet غير متاح، ما فيه تنبيهات إقفال/تداخل هالمرة");
     // 🔮 توقع التأخير المبكر من دوران الطائرة (للمالك فقط — تجريبي)
-    rotTick = rotTick || makeRotation({ rpc, wp });
+    rotTick = rotTick || makeRotation({ rpc, wp, etaOf });
     await rotTick(st, N, arrivals(F, N.iso, N.dow)).catch((e) => console.log("rot:", e.message));
     // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
     wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals });
