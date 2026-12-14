@@ -2326,15 +2326,23 @@ function editTurn(){
   <div class="tu-n" id="tuMsg">${AUTH.tok&&iso(date)===iso(TODAY)?"يُعتمد عند كل الموظفين خلال ثواني، ويُحفظ اسمك معه.":"يُعتمد على جوالك فقط."}</div>`;
   $("tuIn").focus();
 }
+/* حماية وقت الهبوط (14 ديسمبر): يُرفض إذا بعد Off-block رحلة المغادرة أو في المستقبل */
+const wrapM=d=>((d%1440)+2160)%1440-720;
+function ataBad(f,date,v){const m=tm(v);if(isNaN(m))return"وقت غير صحيح";
+  if(wrapM(m-nowMin())>2)return"الوقت في المستقبل — اكتب وقت الهبوط الفعلي";
+  const X=depInfo(f,date);if(X&&wrapM(m-X.m)>=0)return`مرفوض: ${f.n} دفعت ≈${fmt(X.m)} — الهبوط لازم يكون قبلها`;
+  return""}
 $("turn").addEventListener("click",e=>{
   if(!curTurn)return;const{f,date}=curTurn,k=ataKey(f,date),id=e.target.closest("button")?.id;
   if(id==="tuEd")return editTurn();
   const shared=AUTH.tok&&!DEMO&&iso(date)===iso(TODAY),saveMan=()=>{try{localStorage.setItem(DEMO?"ajf_man_demo":"ajf_man",JSON.stringify(MAN))}catch(e){}};
   const done=()=>{turnEdit=false;renderTurn(f,date);if(!open)render();renderNext()};
   const fail=()=>{const m=$("tuMsg");if(m)m.textContent="تعذّر الاعتماد عند الكل (تأكد من الإنترنت). انحفظ على جوالك فقط."};
-  if(id==="tuNow"){const b=e.target.closest("button");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="اضغط للتأكيد · "+fmt(Math.floor(nowMin()));setTimeout(()=>{if(b.isConnected){b.dataset.c="";b.textContent="✈️ هبطت الآن"}},5000);return}
+  if(id==="tuNow"){const b=e.target.closest("button");const bad=ataBad(f,date,fmt(Math.floor(nowMin())));if(bad){b.textContent=bad;b.disabled=true;setTimeout(()=>{if(b.isConnected){b.disabled=false;b.textContent="✈️ هبطت الآن"}},4000);return}
+    if(b.dataset.c!=="1"){b.dataset.c="1";const ex=LIVE_ETA[f.ino]!=null?LIVE_ETA[f.ino]:toMin(f.ia),lt=wrapM(nowMin()-ex);b.textContent=(lt>45?`⚠️ المتوقع كان ${fmt(ex)} (قبل ${Math.round(lt)} د) — متأكد؟ `:"اضغط للتأكيد · ")+fmt(Math.floor(nowMin()));setTimeout(()=>{if(b.isConnected){b.dataset.c="";b.textContent="✈️ هبطت الآن"}},5000);return}
     b.disabled=true;b.textContent="…";const v=fmt(Math.floor(nowMin()));shSet(f,v).then(()=>{delete MAN[k];saveMan();done()}).catch(()=>{MAN[k]=v;saveMan();done()});return}
   if(id==="tuOk"){const v=$("tuIn").value;if(!/^\d{2}:\d{2}$/.test(v))return;
+    {const bad=iso(date)===iso(TODAY)?ataBad(f,date,v):"";if(bad){const m=$("tuMsg");if(m){m.textContent="⚠️ "+bad;m.style.color="var(--warn)"}return}}
     if(shared){e.target.disabled=true;shSet(f,v).then(()=>{delete MAN[k];saveMan();done()}).catch(()=>{MAN[k]=v;saveMan();fail();setTimeout(done,2500)});return}
     MAN[k]=v;saveMan();return done()}
   if(id==="tuRm"){delete MAN[k];saveMan();if(shared&&SH[k]){shSet(f,"").catch(()=>{}).finally(done);return}return done()}
@@ -2343,7 +2351,7 @@ $("turn").addEventListener("click",e=>{
 function renderTurn(f,date){
   curTurn={f,date};if(turnEdit)return;
   if(iso(date)<iso(TODAY)){$("turn").hidden=true;return}
-  const el=$("turn"),I=inboundInfo(f,date),nowBtn=AUTH.tok&&!DEMO&&iso(date)===iso(TODAY)&&f.ino&&(!I||!isActual(I))?`<button class="tu-ed" id="tuNow" style="border-color:var(--go);color:var(--go)">✈️ هبطت الآن</button>`:"",edBtn=`${nowBtn}<button class="tu-ed" id="tuEd">✎ تعديل الوصول</button>`;
+  const el=$("turn"),I=inboundInfo(f,date),nowBtn=AUTH.tok&&!DEMO&&iso(date)===iso(TODAY)&&f.ino&&(!I||!isActual(I))&&!depInfo(f,date)?`<button class="tu-ed" id="tuNow" style="border-color:var(--go);color:var(--go)">✈️ هبطت الآن</button>`:"",edBtn=`${nowBtn}<button class="tu-ed" id="tuEd">✎ تعديل الوصول</button>`;
   if(!canCount(I)){
     /* قبل الوصول: لا عدّ */
     const D0=LV(date).flights[f.n],gone0=D0&&["departed","landed","canceled"].includes(D0.s);

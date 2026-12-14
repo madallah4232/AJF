@@ -52,15 +52,23 @@ export function etaOf(f, state) {
   const m = toMin((fr && fr.s === "departed" && fr.t) || "");
   return m == null ? null : { m, live: false };
 }
+// وقت إقلاع رحلة المغادرة المرتبطة (FR24 أو ADS-B) بالدقائق، أو null — أي هبوط مسجّل بعد Off-block (الإقلاع − 10) مستحيل
+export function depMin(f, state) {
+  const d = (state.fr || {})[f.n], a = (state.atd || {})[f.n];
+  const m = toMin(String((d && d.s === "departed" && d.t) || a || "").replace(/[~@]/g, ""));
+  return m == null ? null : m;
+}
+export const impossibleLand = (f, state, t) => { const dm = depMin(f, state), m = toMin(String(t || "").replace(/[~@]/g, "")); return dm != null && m != null && wrap(m - (dm - 10)) >= 0; };
 const landed = (f, state) => (state.ata || {})[f.ino] || ((state.fr || {})[f.ino] && state.fr[f.ino].s === "landed");
 // المرحلة الحالية لرحلة وصول، أو null
 export function stageOf(f, state, nowMin) {
   const fr = (state.fr || {})[f.ino], ata = (state.ata || {})[f.ino];
   if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
   if (ata || (fr && fr.s === "landed" && fr.t)) {
-    const t = String(ata || fr.t).replace(/[~@]/g, ""), m = toMin(t);
+    const raw = String(ata || fr.t), t = raw.replace(/[~@]/g, ""), m = toMin(t);
     if (m == null || wrap(nowMin - m) > 20 || wrap(nowMin - m) < -5) return null; // هبوط قديم (مثلاً بعد إعادة تشغيل الوسيط)
-    return { stage: "land", t };
+    if (impossibleLand(f, state, t)) return null; // هبوط بعد إقلاع رحلة المغادرة = غلط (مثل SV1382 «19:12» والمغادرة أقلعت 19:14)
+    return { stage: "land", t, approx: raw.startsWith("~") };
   }
   const airborne = (fr && fr.s === "departed") || (state.air || {})[f.ino];
   if (!airborne) return null; // ما أقلعت من مطارها، فما تقدر توصل خلال 10 دقائق
@@ -89,7 +97,7 @@ function payload(f, s, iso) {
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
   const ap = s.live === false ? "≈" : ""; // تقدير FR24 بدون رصد حي
   let title = (s.stage === "land" ? "🛬 " : "✈️ ") + head, body;
-  if (s.stage === "land") body = `هبطت الساعة ${s.t}${next}`;
+  if (s.stage === "land") body = s.approx ? `هبطت تقريباً ≈${s.t} (انقطع الرصد قبل الهبوط)${next}` : `هبطت الساعة ${s.t}${next}`;
   else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "رُصدت في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }
   else if (s.stage === "upd") { title = "⚠️ تعديل وصول " + head; body = `الوصول المتوقع الآن ${ap}${s.t} بدل ${s.was}${next}`; }
   else body = `تصل خلال ${s.left === 1 ? "دقيقة" : s.left === 2 ? "دقيقتين" : s.left + " دقائق"} · المتوقع ${ap}${s.t}${next}`;
@@ -224,6 +232,12 @@ export async function pushTick(state, N, fallbackFlights) {
         console.log(`push: TEST → ${ok}/${subs.length}`);
       }
       delete man.PUSHTEST;
+    }
+    // حماية (14 ديسمبر): وقت هبوط يدوي بعد إقلاع رحلة المغادرة أو في المستقبل يُتجاهل (ما ينرسل عليه تنبيه)
+    if (man) for (const f of arrivals(F, N.iso, N.dow)) {
+      const v = man[f.ino]; if (!v) continue;
+      const m = toMin(String(v).replace(/[~@]/g, ""));
+      if (m == null || wrap(m - N.mins) > 2 || impossibleLand(f, state, v)) { console.log(`push: تجاهل هبوط يدوي غير منطقي ${f.ino} ${v}`); delete man[f.ino]; }
     }
     const st = man && Object.keys(man).length ? { ...state, ata: { ...(state.ata || {}), ...man } } : state;
     // 🔒 إقفال الرحلات + ⚠️ التداخل ← المشرفين على رأس العمل فقط (scripts/duty.mjs)

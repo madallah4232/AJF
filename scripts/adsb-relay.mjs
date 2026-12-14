@@ -140,6 +140,14 @@ while (Date.now() - t0 < RUN_MS) {
       else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
     } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
   }
+  // (14 ديسمبر) انقطعت الإشارة قبل الاقتراب (مثل SV1382: آخر رصد 131 كم) ولا رجعت: بعد 10 دقائق من الوصول المتوقع بدون أي رصد جديد = هبطت تقريباً على الوقت المتوقع
+  for (const w of want) {
+    if (w.kind !== "in") continue;
+    const S = w.P || state, E = (S.eta || {})[w.no], frs = ((w.P ? w.P.fr : state.fr) || {})[w.no];
+    if (S.ata[w.no] || !S.air[w.no] || !E || E.d > 350 || (frs && (frs.s === "canceled" || frs.s === "diverted"))) continue;
+    const em = toMin(E.t), late = ((riyadh().mins - em) % 1440 + 2160) % 1440 - 720;
+    if (late >= 10 && late <= 120 && Date.now() / 1000 - E.at >= 12 * 60) { S.ata[w.no] = "~" + E.t; console.log(`ata-approx ${w.no} ~${E.t} (آخر رصد قبل ${Math.round((Date.now() / 1000 - E.at) / 60)} د على بعد ${E.d} كم)`); }
+  }
   // اختفت الإشارة في الاقتراب النهائي أكثر من 4 دقائق = هبطت (تقريبي مبني على آخر رصد)
   for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
   // الوقت المتوقع للرحلة اللي في الجو: من موقعها الحي (أدق من تقدير FR24) إذا الرصد خلال آخر 25 دقيقة
