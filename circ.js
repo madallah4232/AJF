@@ -71,7 +71,6 @@ const DICT=`عفش شنط شنطه حقيبه حقائب امتعه baggage bag 
 مصر للطيران egyptair ms
 اير كايرو air cairo sm
 النيل nile air np
-العربيه للطيران air arabia g9
 ابوظبي abu dhabi auh
 دبي dubai dxb
 امريكا امريكي الولايات المتحده usa united states america american us

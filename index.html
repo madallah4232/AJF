@@ -1619,14 +1619,13 @@ addEventListener("DOMContentLoaded",()=>{$("acctBtn").onclick=openAcct;$("admBac
 const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 const SHORT=["أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت"];
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const C={sv:"#2fbf8f",f3:"#ff5c8a",xy:"#2bc4d8",np:"#5b8cff",sm:"#c9a227",g9:"#ff6b4a"};
+const C={sv:"#2fbf8f",f3:"#ff5c8a",xy:"#2bc4d8",np:"#5b8cff",sm:"#c9a227"};
 /* رحلة تجريبية مؤقتة لاختبار MVT ناس (ملغاة) — تظهر في يومها فقط. احذف هذا السطر بعد الاختبار */
 const TEST_DAY="2026-11-12",TEST_FL={airline:"طيران ناس",no:"XY150",inNo:"XY149",inArr:"20:05",dest:"الرياض",iata:"RUH",time:"20:45",dur:95,days:[4],c:C.xy,note:"رحلة تجريبية لاختبار MVT"};
 /* days: 0=Sun..6=Sat · start/until: ISO dates · est: time not confirmed */
 const FLIGHTS=[
  {airline:"إير كايرو",no:"SM322",inNo:"SM321",inArr:"08:00",inAlt:{2:"09:15"},dest:"القاهرة",iata:"CAI",time:"09:00",dur:105,days:[2,4,6],c:C.sm,alt:{2:"10:15"},note:"الثلاثاء الإقلاع 10:15، الخميس والسبت 09:00. رحلات 27 و29 أكتوبر طارت فعلياً."},
  {airline:"السعودية",no:"SV8383",inNo:"SV8382",inArr:"09:00",dest:"جدة",iata:"JED",time:"09:45",dur:110,days:[4,6],c:C.sv,note:"رحلة صباحية، طارت فعلياً 24 و29 أكتوبر."},
- {airline:"العربية للطيران",no:"G9222",inNo:"G9221",inArr:"16:05",dest:"الشارقة",iata:"SHJ",time:"16:55",dur:135,days:[1,3,5],c:C.g9,note:"طارت 26 و28 و30 أكتوبر."},
  {airline:"فلاي أديل",no:"F3254",inNo:"F3253",inArr:"17:20",dest:"الرياض",iata:"RUH",time:"18:00",dur:100,days:[1,2,4,6],start:"2026-12-01",est:true,c:C.f3,note:"متوقفة حتى نهاية نوفمبر (بلاغ المشرف 15 نوفمبر: لا رحلات لأديل من الجوف حتى آخر نوفمبر). العودة من 1 ديسمبر غير مؤكدة، تُراجَع قبلها."},
  {airline:"السعودية",no:"SV8035",inNo:"SV8034",inArr:"17:40",dest:"القصيم",iata:"ELQ",time:"18:40",dur:75,days:[0,1,2,3,4,5,6],until:"2026-11-30",c:C.sv,note:"يومية، طارت كل أيام الأسبوع الماضي. الخط ينتهي حسب الجدول في 30 نوفمبر."},
  {airline:"السعودية",no:"SV1383",inNo:"SV1382",inArr:"18:25",dest:"جدة",iata:"JED",time:"19:15",dur:110,days:[0,1,2,3,4,5,6],c:C.sv,note:"يومية ومؤكدة، الوصول 21:05."},
@@ -1877,7 +1876,7 @@ function status(f,date){
 /* التجربة: تظهر تلقائياً لحساب مدالله فقط، أو لأي جوال يفتح ?fids=1 · ?fids=0 يرجّع اللوحة الحالية */
 const FIDS_F=(()=>{try{const q=location.search;if(/[?&]fids=1/.test(q))localStorage.setItem("ajf_fids","1");else if(/[?&]fids=0/.test(q))localStorage.setItem("ajf_fids","0");return localStorage.getItem("ajf_fids")||""}catch(e){return""}})();
 const fidsOn=()=>FIDS_F!=="0";/* معتمدة للجميع (3 ديسمبر) */
-const AL_LOGO=new Set(["SV","XY","F3","G9","NP","SM"]);
+const AL_LOGO=new Set(["SV","XY","F3","NP","SM"]);
 const SA_AP=new Set("AJF RUH JED DMM MED AHB TIF TUU GIZ ELQ HOF TAB URY HAS YNB ABT EAM BHH RAE WAE DWD TUI RAH SHW AQI EJH ULH KMX AKH NUM RSI BSH".split(" "));
 /* البوابة: الداخلي للسعودية 4B · ناس وأديل الداخلي 4A · الدولي 5B */
 function fidsGate(f){const a=f.n.slice(0,2);if(!SA_AP.has(f.iata))return"5B";return a==="SV"?"4B":a==="XY"||a==="F3"?"4A":"4B"}
@@ -1959,7 +1958,7 @@ addEventListener("scroll",()=>$("top").classList.toggle("scrolled",scrollY>4),{p
 
 /* ---------- in-app tracker: live ADS-B when available, estimated position otherwise ---------- */
 const AP={AJF:[29.7851,40.1000],DMM:[26.4712,49.7979],MED:[24.5534,39.7051],AHB:[18.2404,42.6566],TIF:[21.4834,40.5443],TUU:[28.3654,36.6189],GIZ:[16.9011,42.5858],CAI:[30.1219,31.4056],JED:[21.6796,39.1565],SHJ:[25.3286,55.5172],RUH:[24.9576,46.6988],ELQ:[26.3028,43.7744],HMB:[26.3428,31.7428]};
-const ICAO={SV:"SVA",F3:"FAD",XY:"KNE",G9:"ABY",NP:"NIA",SM:"MSC"};
+const ICAO={SV:"SVA",F3:"FAD",XY:"KNE",NP:"NIA",SM:"MSC"};
 const callsign=n=>n?(ICAO[n.slice(0,2)]||n.slice(0,2))+n.slice(2):"";
 const R=Math.PI/180;
 function gc(a,b,t){const[la1,lo1]=[a[0]*R,a[1]*R],[la2,lo2]=[b[0]*R,b[1]*R];
@@ -2205,8 +2204,8 @@ const INTL=new Set(["CAI","SHJ","HMB"]);
 /* مدة الدوران = وقت بقاء الطائرة على الأرض حسب جدول كل رحلة (الإقلاع المجدول − الوصول المجدول) */
 const gtRule=f=>{const a=f.ia||f.inArr,d=f.t||f.time;if(!a||!d)return 60;return(toMin(d)-toMin(a)+1440)%1440||60};
 /* أقل بقاء على الأرض من الوصول الفعلي: الدولي 60 د · السعودية وناس وأديل 40 د. موعد الإقلاع = الأبعد بين STD و (الوصول + أقل بقاء) */
-/* استثناءات حسب الناقل (من المشرف): العربية للطيران 50 د رغم إنها دولية */
-const GT_CARRIER={G9:50};
+/* استثناءات حسب الناقل (من المشرف) — لا يوجد حالياً */
+const GT_CARRIER={};
 const minGT=f=>{const c=String(f.n||f.no||"").slice(0,2);return GT_CARRIER[c]!=null?GT_CARRIER[c]:INTL.has(f.iata)?60:/^(SV|XY|F3)/.test(c)?40:gtRule(f)};
 const doorAt=(f,ata)=>{const std=tm(f.t);let d=ata+minGT(f);if(d-std>720)d-=1440;if(std-d>720)d+=1440;return Math.max(std,d)};
 const isActual=I=>!!I&&I.kind!=="eta"&&I.kind!=="approx"&&I.kind!=="sched";
@@ -3953,7 +3952,7 @@ function announcement(){
   return{key:clipKey(f),text:`أهلاً بكم في مطار الجوف. الرحلة القادمة: الجوف، ${f.dest}، عند الساعة ${spokenTime(f.t)}.`};
 }
 /* recorded announcer clips available in audio/ (e.g. "CAI-0900"); others use the device voice */
-const CLIPS=["welcome","next","CAI-SM","JED-SV","SHJ-G9","RUH-F3","ELQ-SV","RUH-XY","CAI-NP","HMB-SM","t0900","t0945","t1015","t1655","t1800","t1840","t1915","t2045","t2200","t2230"]; /* filled when announcer MP3s are uploaded, e.g. "SM322-0900" */
+const CLIPS=["welcome","next","CAI-SM","JED-SV","RUH-F3","ELQ-SV","RUH-XY","CAI-NP","HMB-SM","t0900","t0945","t1015","t1800","t1840","t1915","t2045","t2200","t2230"]; /* filled when announcer MP3s are uploaded, e.g. "SM322-0900" */
 /* a flight's announcement = route clip (destination + airline) + time clip, so any day's time reuses the same voice */
 const routeKey=f=>f.iata+"-"+f.no.slice(0,2);
 const timeKey=f=>"t"+(f.t||f.time).replace(":","");
@@ -4231,7 +4230,7 @@ let hiddenAt=0;document.addEventListener("visibilitychange",()=>{if(document.hid
   if(!DEMO&&AUTH.tok&&hiddenAt&&Date.now()-hiddenAt>10*60e3){try{if(window.bootShow)bootShow()}catch(e){console.error(e)}}});
 requestAnimationFrame(()=>setY(innerHeight));
 addEventListener("resize",()=>{if(!open)setY(innerHeight)});
-if(DEMO){const k=iso(TODAY);applyLive({date:k,updated:fmt(NOW.mins),flights:{SM321:{s:"landed",t:"~08:28"},SM322:{s:"departed",t:"09:27"},SV8382:{s:"landed",t:"08:55"},SV8383:{s:"departed",t:"09:38"},G9221:{s:"landed",t:"16:02"},G9222:{s:"departed",t:"17:01"},SV8034:{s:"landed",t:"17:44"},SV1382:{s:"departed",t:"~18:27"},NP109:{s:"delayed",t:"~21:25"},XY149:{s:"departed",t:"~18:20"}}});
+if(DEMO){const k=iso(TODAY);applyLive({date:k,updated:fmt(NOW.mins),flights:{SM321:{s:"landed",t:"~08:28"},SM322:{s:"departed",t:"09:27"},SV8382:{s:"landed",t:"08:55"},SV8383:{s:"departed",t:"09:38"},SV8034:{s:"landed",t:"17:44"},SV1382:{s:"departed",t:"~18:27"},NP109:{s:"delayed",t:"~21:25"},XY149:{s:"departed",t:"~18:20"}}});
   const b=document.createElement("div");b.textContent="وضع تجريبي · أوقات وهمية للعرض فقط";b.style.cssText="position:fixed;top:0;inset-inline:0;z-index:50;background:#e89a55;color:#1a1205;font:600 12px/26px system-ui;text-align:center";document.body.appendChild(b);
 }else{loadSched().then(loadLive);setTimeout(loadArchive,3000);setInterval(()=>{if(!document.hidden&&(AUTH.tok||DEMO))loadSched()},30*60e3);ajfPulse(()=>{if((AUTH.tok||DEMO)&&!csEco())loadLive()},()=>relayNear()?30:120);/* الورقة تتحدث من المهام المجدولة؛ كل دقيقتين وتسرع لـ30 ثانية قرب الرحلات */document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(AUTH.tok||DEMO)&&!csEco())loadLive()});/* ما يسحب بيانات وهو على شاشة الدخول */}
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
@@ -4352,8 +4351,8 @@ function boardBack(){const b=$("bd");ajfAct("home");
   const go=()=>{b.hidden=true;b.classList.remove("out");hubShow(true)};
   if(b.hidden||reduce){go();return}b.classList.add("out");setTimeout(go,260)}
 let bdDay=0;
-/* شركات تظهر في لوحة الرحلات فقط، ومستبعدة من كل النماذج (TRC وLC والتقرير اليومي): العربية للطيران G9 */
-const NOFORM=["G9"];const formOk=f=>!NOFORM.includes(String(f.n).slice(0,2));
+/* شركات تظهر في لوحة الرحلات فقط، ومستبعدة من كل النماذج (TRC وLC والتقرير اليومي) — لا يوجد حالياً */
+const NOFORM=[];const formOk=f=>!NOFORM.includes(String(f.n).slice(0,2));
 function bdFlights(){const d=hubDays()[bdDay];return{d,list:flightsOn(d).filter(f=>!f.off&&formOk(f))}}
 /* أمس يمين واليوم يسار (ترتيب زمني من اليمين) — data-day: 0 اليوم، 1 أمس */
 const bdDaysH=()=>{const H=hubDays();if(H.length<=2)return`<div class="bd-days">${[1,0].map(i=>`<button data-day="${i}" class="${i===bdDay?"on":""}">${["اليوم","أمس"][i]} · ${dLabel(H[i])}</button>`).join("")}</div>`;
@@ -4406,7 +4405,7 @@ const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab=
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=48")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=17").catch(e=>{drP=null;throw e}));
-/* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط مثل G9) */
+/* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */
 window.wdFlights=k=>{try{const d=new Date(k+"T00:00:00Z");return flightsOn(d).filter(f=>!f.off&&formOk(f)&&((LV(d).flights||{})[f.n]||{}).s!=="canceled").map(f=>({n:f.n,t:f.t,d:f.dest||""}))}catch(e){return[]}};
 let wdP=null;const wdLoad=()=>window.WD?Promise.resolve():wdP||(wdP=ldJs("wd.js?v=14").catch(e=>{wdP=null;throw e}));
 let qzP=null;const qzLoad=()=>window.QZ?Promise.resolve():qzP||(qzP=ldJs("quiz.js?v=18").catch(e=>{qzP=null;throw e}));

@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       // 1) طلب واحد سريع: السؤال كامل (لو متابعة) + صيغته بالإنجليزي بمصطلحات الأدلة + كلمات بحث
       let full = q, en = "", kw: string[] = [], qAir = "";
       try {
-        const j = JSON.parse(await gem(`${H.length ? "المحادثة السابقة:\n" + H.map((t, i) => `(${i + 1}) الموظف: ${t.q}\nالمساعد: ${t.a.slice(0, 600)}`).join("\n\n") + "\n\n" : ""}رسالة موظف الخدمات الأرضية الآن: ${q}\n\nأرجع JSON بالشكل {"full":"...","en":"...","kw":[...],"air":""}:\n- full: السؤال كامل ومستقل بالعربي (إذا الرسالة تكملة أو توضيح لما قبلها اجمع فيه كل التفاصيل المهمة: الراكب، العمر، الجنسية، المسار، شركة الطيران...؛ وإذا موضوع جديد اكتبه كما هو).\n- en: نفس السؤال بالإنجليزي بالمصطلحات المستخدمة في أدلة الخدمات الأرضية وشركات الطيران (مثل unaccompanied minor, young passenger, UMNR, NOTOC, dangerous goods, INAD, deportee, WCHR, load sheet, check-in closure).\n- air: رمز شركة الطيران اللي السؤال عن رحلاتها إذا مذكورة صراحة أو مفهومة من المحادثة: SV (السعودية/Saudia)، XY (طيران ناس)، F3 (طيران أديل)، SM (إير كايرو)، NP (النيل)، FZ (فلاي دبي)، G9 (العربية للطيران)؛ وإذا ما فيه شركة محددة "".\n- kw: 8 إلى 16 كلمة أو عبارة بحث قصيرة عربي وإنجليزي، مع اسم ورمز شركة الطيران إذا مذكورة.`, "تجهز سؤال للبحث في أدلة تشغيل طيران. JSON فقط.", true));
+        const j = JSON.parse(await gem(`${H.length ? "المحادثة السابقة:\n" + H.map((t, i) => `(${i + 1}) الموظف: ${t.q}\nالمساعد: ${t.a.slice(0, 600)}`).join("\n\n") + "\n\n" : ""}رسالة موظف الخدمات الأرضية الآن: ${q}\n\nأرجع JSON بالشكل {"full":"...","en":"...","kw":[...],"air":""}:\n- full: السؤال كامل ومستقل بالعربي (إذا الرسالة تكملة أو توضيح لما قبلها اجمع فيه كل التفاصيل المهمة: الراكب، العمر، الجنسية، المسار، شركة الطيران...؛ وإذا موضوع جديد اكتبه كما هو).\n- en: نفس السؤال بالإنجليزي بالمصطلحات المستخدمة في أدلة الخدمات الأرضية وشركات الطيران (مثل unaccompanied minor, young passenger, UMNR, NOTOC, dangerous goods, INAD, deportee, WCHR, load sheet, check-in closure).\n- air: رمز شركة الطيران اللي السؤال عن رحلاتها إذا مذكورة صراحة أو مفهومة من المحادثة: SV (السعودية/Saudia)، XY (طيران ناس)، F3 (طيران أديل)، SM (إير كايرو)، NP (النيل)، FZ (فلاي دبي)؛ وإذا ما فيه شركة محددة "".\n- kw: 8 إلى 16 كلمة أو عبارة بحث قصيرة عربي وإنجليزي، مع اسم ورمز شركة الطيران إذا مذكورة.`, "تجهز سؤال للبحث في أدلة تشغيل طيران. JSON فقط.", true));
         full = String(j.full || q).slice(0, 800) || q; en = String(j.en || "").slice(0, 800); kw = Array.isArray(j.kw) ? j.kw.map(String) : []; qAir = String(j.air || "").toUpperCase().trim();
       } catch { /* نكمل بالسؤال كما هو */ }
       tm.prep = Date.now() - t0;
@@ -314,11 +314,11 @@ Deno.serve(async (req) => {
       const byId = new Map(M.map((r) => [r.id, r]));
       // كل شركة طيران لها دليلها: إذا السؤال عن شركة، ما نستخدم أدلة شركة ثانية أبداً (الأدلة العامة مثل SGS وGACA تبقى)
       const AIRS: [string, RegExp][] = [["XY", /flynas|طيران ناس|ناس للطيران/i], ["F3", /flyadeal|طيران أديل|طيران اديل|أديل|اديل/i], ["NP", /nile ?air|النيل للطيران|طيران النيل/i],
-        ["SM", /air ?cairo|اير ?كايرو|إير ?كايرو/i], ["FZ", /fly ?dubai|فلاي دبي/i], ["G9", /air ?arabia|العربية للطيران/i],
+        ["SM", /air ?cairo|اير ?كايرو|إير ?كايرو/i], ["FZ", /fly ?dubai|فلاي دبي/i],
         ["SV", /saudia|الخطوط السعودية|الخطوط الجوية العربية السعودية|الخطوط الجوية السعودية|\bGOPM\b|\bSV\s?-?\d|\bSV\b/i]];
       const airOf = (t: string) => { for (const [c, re] of AIRS) if (re.test(t)) return c; return ""; };
       const docAir = new Map<string, string>(M.map((r) => { let t = ""; try { t = JSON.parse(r.ai || "{}").t || ""; } catch (_) { /* */ } return [r.id, airOf(String(r.title || "") + " " + t)]; }));
-      if (!/^(SV|XY|F3|NP|SM|FZ|G9)$/.test(qAir)) qAir = "";
+      if (!/^(SV|XY|F3|NP|SM|FZ)$/.test(qAir)) qAir = "";
       if (!qAir) { const qa = airOf(q + " " + full); if (qa && !(qa === "SV" && !/saudia|الخطوط|رحل[اةت]+\s*(ال)?سعودي|طيران\s*(ال)?سعودي|\bSV\b/i.test(q + " " + full))) qAir = qa; }
       const airOk = (id: string) => { const d = docAir.get(id) || ""; return !qAir || !d || d === qAir; };
       // 2) البحث بالمعنى في كل التعاميم والأدلة + البحث بالكلمات (للأرقام والرموز مثل XY أو SV)
