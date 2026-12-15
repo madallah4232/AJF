@@ -50,6 +50,7 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
   const hdr = { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) };
   const rest = async (path) => { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: hdr, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(path.split("?")[0] + " " + r.status); return r.json(); };
   let cache = null, cacheAt = 0, last = 0;
+  const trhAt = new Map(); // وقت إقلاع كل رحلة أول ما يُعرف
 
   async function load(iso) {
     if (cache && cache.iso === iso && Date.now() - cacheAt < 5 * 60e3) return cache;
@@ -105,7 +106,8 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
   async function sendT(N, key, stage, emps, title, body, extra, ttl) {
     if (TEST_NEW) {
       const names = emps.map((e) => ((cache && cache.sups) || []).find((x) => String(x.emp) === e)).map((x, i) => (x && x.name) || emps[i]);
-      title = "🧪 " + (names.length ? names.join("، ") : "ما فيه مشرف على رأس العمل") + " · " + title; emps = [OWNER];
+      // العنوان يبقى للمطلوب (كان الاسم يغطي العنوان)، والأسماء في سطر صغير آخر النص
+      body += "\n🧪 تجربة — المقصود: " + (names.length ? names.join("، ") : "ما فيه مشرف على رأس العمل"); emps = [OWNER];
     }
     await send(N, key, stage, emps, JSON.stringify({ title, body, ...extra }), ttl);
   }
@@ -129,21 +131,29 @@ export function makeDuty({ SB_URL, KEY, rpc, wp }) {
         body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${dep !== w.std ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });
       await send(N, f.n, "CLS", sup(c, Math.min(dep, 1439)), msg, 30 * 60);
     }
-    // 📤 ترحيل رحلات ناس وأديل: بعد الإقلاع بـ5 دقائق، ويتكرر كل 5 دقائق لين يضغط المشرف «تم الترحيل» (يُحفظ في ajf_cfg: trh_YYYY_MM_DD)
+    // 📤 ترحيل رحلات ناس وأديل: بعد الإقلاع بـ5 دقائق، كل 5 دقائق، بحد أقصى 6 تنبيهات (نصف ساعة) لين يضغط المشرف «تم الترحيل» (ajf_cfg: trh_YYYY_MM_DD)
+    // لو وصل وقت الإقلاع للنظام متأخر (أكثر من 30 دقيقة) يروح تنبيه واحد فقط. وقت الإقلاع يُثبَّت أول مرة عشان ما يتكرر التنبيه لو تغيّر المصدر
     const TR = departures(F, N.iso, N.dow).filter((f) => ["XY", "F3"].includes(pre(f.n)));
     if (TR.length) {
       let done = null;
       for (const f of TR) {
-        const d = (st.fr || {})[f.n], t = (st.atd || {})[f.n] || (d && d.s === "departed" && d.t);
-        const m = t ? toMin(String(t).replace(/[~@]/g, "")) : null;
-        if (m == null) continue;
+        const pk = N.iso + f.n;
+        let m = trhAt.get(pk);
+        if (m == null) {
+          const d = (st.fr || {})[f.n], t = (st.atd || {})[f.n] || (d && d.s === "departed" && d.t);
+          m = t ? toMin(String(t).replace(/[~@]/g, "")) : null;
+          if (m == null) continue;
+          trhAt.set(pk, m);
+        }
         const since = wrap(N.mins - m);
         if (since < 5 || since > 180) continue;
         done = done || await trhDone(N.iso);
         if (done[f.n]) continue;
-        const k = Math.floor((since - 5) / 5);
-        await sendT(N, "TRH" + f.n, String(k), sup(Math.min(N.mins, 1439)), `📤 ترحيل ${f.n}`,
-          `${f.airline} إلى ${f.dest} · أقلعت ${fmt(m)} — اضغط هنا بعد ما ترحّل الرحلة (التنبيه يتكرر كل 5 دقائق)`,
+        const k = Math.min(Math.floor((since - 5) / 5), 5);              // 0..5 = ست مرات؛ المتأخر يأخذ رقم الأخير فيروح مرة وحدة
+        const red = since >= 20, last = k === 5;
+        await sendT(N, "TRH" + f.n, String(k), sup(Math.min(N.mins, 1439)),
+          red ? `🔴 لم تُرحَّل! رحلة ${f.n}` : `🟡 مطلوب ترحيل رحلة ${f.n}`,
+          `${f.airline} ← ${f.dest} · ${red ? `مضى ${since} دقيقة على الإقلاع (${fmt(m)})` : `أقلعت ${fmt(m)}`}\nاضغط وأكّد «تم الترحيل»${last ? " · آخر تنبيه" : ""}`,
           { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso, ri: true }, 300);
       }
     }
