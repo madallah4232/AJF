@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-16T07:04:30Z",
+  "fetched": "2026-12-16T07:24:36Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -62,29 +62,6 @@
       "wxString": "FG",
       "metarType": "METAR",
       "rawOb": "METAR OESK 160500Z 00000KT 0100 FG VV/// 03/03 Q1016 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "OVX",
-      "clouds": [],
-      "fltCat": "LIFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-16T04:24:00.205Z",
-      "obsTime": 1797394980,
-      "reportTime": "2026-12-16T04:23:00.000Z",
-      "temp": 3,
-      "dewp": 3,
-      "wdir": 70,
-      "wspd": 2,
-      "visib": 0.31,
-      "altim": 1016,
-      "qcField": 0,
-      "wxString": "FG",
-      "metarType": "SPECI",
-      "rawOb": "SPECI OESK 160423Z 07002KT 0500 FG VV/// 03/03 Q1016",
       "lat": 29.785,
       "lon": 40.1,
       "elev": 671,
