@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-16T11:01:25Z",
+  "fetched": "2026-12-16T11:16:30Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-15T23:22:44.164Z",
-      "bulletinTime": "2026-12-15T23:00:00.000Z",
-      "issueTime": "2026-12-15T23:00:00.000Z",
-      "validTimeFrom": 1797379200,
-      "validTimeTo": 1797487200,
-      "rawTAF": "TAF OESK 152300Z 1600/1706 VRB03KT 7000 NSC TEMPO 1600/1608 1500 BR PROB30 TEMPO 1601/1605 0500 FG BECMG 1608/1610 25016KT BECMG 1618/1620 VRB03KT 6000 SCT040",
+      "dbPopTime": "2026-12-16T11:12:41.333Z",
+      "bulletinTime": "2026-12-16T11:00:00.000Z",
+      "issueTime": "2026-12-16T11:00:00.000Z",
+      "validTimeFrom": 1797422400,
+      "validTimeTo": 1797530400,
+      "rawTAF": "TAF OESK 161100Z 1612/1718 28015KT 7000 SCT040 PROB40 TEMPO 1618/1700 1500 BR",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,13 +86,13 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1797379200,
-          "timeTo": 1797408000,
+          "timeFrom": 1797422400,
+          "timeTo": 1797530400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
+          "wdir": 280,
+          "wspd": 15,
           "wgst": null,
           "wshearHgt": null,
           "wshearDir": null,
@@ -104,8 +104,8 @@
           "notDecoded": null,
           "clouds": [
             {
-              "cover": "NSC",
-              "base": null,
+              "cover": "SCT",
+              "base": 4000,
               "type": null
             }
           ],
@@ -113,11 +113,11 @@
           "temp": []
         },
         {
-          "timeFrom": 1797379200,
-          "timeTo": 1797408000,
+          "timeFrom": 1797444000,
+          "timeTo": 1797465600,
           "timeBec": null,
           "fcstChange": "TEMPO",
-          "probability": null,
+          "probability": 40,
           "wdir": null,
           "wspd": null,
           "wgst": null,
@@ -130,81 +130,6 @@
           "wxString": "BR",
           "notDecoded": null,
           "clouds": [],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797382800,
-          "timeTo": 1797397200,
-          "timeBec": null,
-          "fcstChange": "TEMPO",
-          "probability": 30,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": 0.31,
-          "altim": null,
-          "vertVis": null,
-          "wxString": "FG",
-          "notDecoded": null,
-          "clouds": [],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797408000,
-          "timeTo": 1797444000,
-          "timeBec": 1797415200,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": 250,
-          "wspd": 16,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": 4.35,
-          "altim": null,
-          "vertVis": null,
-          "wxString": null,
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "NSC",
-              "base": null,
-              "type": null
-            }
-          ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797444000,
-          "timeTo": 1797487200,
-          "timeBec": 1797451200,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": "VRB",
-          "wspd": 3,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": 3.73,
-          "altim": null,
-          "vertVis": null,
-          "wxString": null,
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "SCT",
-              "base": 4000,
-              "type": null
-            }
-          ],
           "icgTurb": [],
           "temp": []
         }
