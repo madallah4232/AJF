@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-16T09:00:41Z",
+  "fetched": "2026-12-16T10:00:59Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -44,29 +44,6 @@
       "cover": "CLR",
       "clouds": [],
       "fltCat": "MVFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-16T07:00:28.365Z",
-      "obsTime": 1797404400,
-      "reportTime": "2026-12-16T07:00:00.000Z",
-      "temp": 5,
-      "dewp": 5,
-      "wdir": 280,
-      "wspd": 4,
-      "visib": 2.49,
-      "altim": 1017,
-      "qcField": 16,
-      "wxString": "BR",
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 160700Z 28004KT 4000 BR NSC 05/05 Q1017 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "IFR"
     }
   ],
   "taf": [
