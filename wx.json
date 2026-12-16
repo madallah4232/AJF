@@ -1,6 +1,29 @@
 {
-  "fetched": "2026-12-16T01:01:36Z",
+  "fetched": "2026-12-16T01:26:46Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-16T01:22:58.692Z",
+      "obsTime": 1797384060,
+      "reportTime": "2026-12-16T01:21:00.000Z",
+      "temp": 5,
+      "dewp": 5,
+      "wdir": 60,
+      "wspd": 6,
+      "visib": 2.49,
+      "altim": 1015,
+      "qcField": 0,
+      "wxString": "BR",
+      "metarType": "SPECI",
+      "rawOb": "SPECI OESK 160121Z 06006KT 4000 BR NSC 05/05 Q1015",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CLR",
+      "clouds": [],
+      "fltCat": "IFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-16T01:00:25.332Z",
