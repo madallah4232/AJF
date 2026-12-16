@@ -1,6 +1,29 @@
 {
-  "fetched": "2026-12-16T03:02:34Z",
+  "fetched": "2026-12-16T04:02:57Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-16T04:00:27.234Z",
+      "obsTime": 1797393600,
+      "reportTime": "2026-12-16T04:00:00.000Z",
+      "temp": 4,
+      "dewp": 4,
+      "wdir": 40,
+      "wspd": 4,
+      "visib": 0.93,
+      "altim": 1015,
+      "qcField": 16,
+      "wxString": "BR",
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 160400Z 04004KT 1500 BR NSC 04/04 Q1015 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CLR",
+      "clouds": [],
+      "fltCat": "LIFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-16T03:00:24.291Z",
@@ -69,28 +92,6 @@
       "cover": "CLR",
       "clouds": [],
       "fltCat": "IFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-16T01:00:25.332Z",
-      "obsTime": 1797382800,
-      "reportTime": "2026-12-16T01:00:00.000Z",
-      "temp": 6,
-      "dewp": 6,
-      "wdir": 50,
-      "wspd": 4,
-      "visib": 3.73,
-      "altim": 1015,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 160100Z 05004KT 6000 NSC 06/06 Q1015 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "CLR",
-      "clouds": [],
-      "fltCat": "MVFR"
     }
   ],
   "taf": [
