@@ -97,8 +97,8 @@ function payload(f, s, iso) {
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
   const ap = s.live === false ? "≈" : ""; // تقدير FR24 بدون رصد حي
   let title = (s.stage === "land" ? "🛬 " : "✈️ ") + head, body;
-  if (s.stage === "land") body = s.approx ? `هبطت تقريباً ≈${s.t} (انقطع الرصد قبل الهبوط)${next}` : `هبطت الساعة ${s.t}${next}`;
-  else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "رُصدت في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }
+  if (s.stage === "land") body = s.approx ? `هبطت تقريباً الساعة ${s.t}${next}` : `هبطت الساعة ${s.t}${next}`; // بدون عبارات داخلية (انقطاع الرصد) — ما تفيد الموظف (17 ديسمبر)
+  else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }
   else if (s.stage === "upd") { title = "⚠️ تعديل وصول " + head; body = `الوصول المتوقع الآن ${ap}${s.t} بدل ${s.was}${next}`; }
   else body = `تصل خلال ${s.left === 1 ? "دقيقة" : s.left === 2 ? "دقيقتين" : s.left + " دقائق"} · المتوقع ${ap}${s.t}${next}`;
   return JSON.stringify({ title, body, tag: "ajf-" + iso + "-" + f.ino, url: "./" });
