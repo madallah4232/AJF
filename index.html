@@ -3190,11 +3190,13 @@ function lcCtx(cv){const x=cv.getContext("2d");x.fillStyle=LCINK;x.strokeStyle=L
 /* نسخة يدوي: نفس الأرقام والأماكن، بس الكتابة بخط يد وكل حرف فيه ميلان واهتزاز خفيف (ثابت — المعاينة والـ PDF نفس الشكل) */
 function lcHandify(x){const fill=x.fillText.bind(x);
   x.fillText=function(s,X,Y){s=String(s);if(!s)return;const f0=x.font,al=x.textAlign,m=/(\d+(?:\.\d+)?)px/.exec(f0),px=m?+m[1]:16;
-    const MY=LCHW[LCSTY]&&LCMYS[LCSTY];if(MY&&[...s.toUpperCase()].every(c=>c===" "||MY.m.g[c])){const G=MY.m.g,sc=px*.74/MY.m.cap;let h=(Math.round(X*7+Y*13)^s.length*2654435761)>>>0;const rnd=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
-      const L=[...s.toUpperCase()].map(c=>{if(c===" ")return{w:px*.34};const v=G[c],q=v[Math.floor(rnd()*v.length)%v.length];return{q,w:q[2]*sc*.93+px*.04}}),tw=L.reduce((a,b)=>a+b.w,0);
+    const MY=LCHW[LCSTY]&&LCMYS[LCSTY];if(MY&&[...s.toUpperCase()].some(c=>MY.m.g[c])){/* الحروف الموجودة في عيّنة الخط تُرسم منها، والناقصة (مثل الأقواس والفاصلة) بخط اليد العادي بنفس المقاس */
+      const HF=`${(px*1.14).toFixed(1)}px "Patrick Hand",Helvetica,Arial,sans-serif`;const G=MY.m.g,sc=px*.74/MY.m.cap;let h=(Math.round(X*7+Y*13)^s.length*2654435761)>>>0;const rnd=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
+      const L=[...s.toUpperCase()].map(c=>{if(c===" ")return{w:px*.34};const v=G[c];if(!v){x.font=HF;const cw=x.measureText(c).width;x.font=f0;return{t:c,w:cw*.9+px*.04}}const q=v[Math.floor(rnd()*v.length)%v.length];return{q,w:q[2]*sc*.93+px*.04}}),tw=L.reduce((a,b)=>a+b.w,0);
       let sx=al==="center"?X-tw/2:(al==="right"||al==="end")?X-tw:X;const base=(rnd()-.5)*px*.05,drift=(rnd()-.5)*px*.003;
       for(const g of L){if(g.q){const[ax,ay,w,hh,dy]=g.q,k=sc*(.95+rnd()*.1);x.save();x.translate(sx,Y+base+drift*(sx-X)+(rnd()-.5)*px*.06);x.rotate((rnd()-.5)*.06);x.globalAlpha=.88+rnd()*.12;
-          x.drawImage(MY.c,ax,ay,w,hh,0,dy*k-hh*k,w*k,hh*k);x.restore()}sx+=g.w}return}
+          x.drawImage(MY.c,ax,ay,w,hh,0,dy*k-hh*k,w*k,hh*k);x.restore()}
+        else if(g.t){x.save();x.font=HF;x.textAlign="left";x.translate(sx,Y+base+drift*(sx-X));x.rotate((rnd()-.5)*.05);x.globalAlpha=.88;fill(g.t,0,0);x.restore()}sx+=g.w}return}
     x.font=`${(px*1.14).toFixed(1)}px "Patrick Hand",Helvetica,Arial,sans-serif`;const w=x.measureText(s).width;
     let sx=al==="center"?X-w/2:(al==="right"||al==="end")?X-w:X,h=(Math.round(X*7+Y*13)^s.length*2654435761)>>>0;const rnd=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
     x.textAlign="left";const lw0=x.lineWidth,base=(rnd()-.5)*px*.06,drift=(rnd()-.5)*px*.0035,sk=-.12-rnd()*.08;let i=0;
