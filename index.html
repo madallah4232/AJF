@@ -3287,7 +3287,7 @@ function lcDrawBC(x,R){const B=R.bal,{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,
    else lcPoly(x,P)}
   B.steps.forEach(([n,q],j)=>{const[y0,y1]=rows[j];t(262,(y0+y1)/2+6,String(Math.round(q)),10)});
   if(B.litow!=null){const x0=ix(B.lizfw),x1=ix(B.litow),m=1322;t(372,1312,(B.ftf>0?"+":"")+B.ftf,9);
-    [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=ix(I_),Y=gy(w);x.beginPath();x.arc(X,Y,8,0,7);x.fill();t(X+14,Y-6,lab,8)})}
+    [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=ix(I_),Y=gy(w);lcDot(x,X,Y,lab);t(X+14,Y-6,lab,8)})}
   if(B.mt!=null)t(190,1540,`TOW ${B.mt.toFixed(1)} %`,12);if(B.mz!=null)t(190,1565,`ZFW ${B.mz.toFixed(1)} %`,10);
   if(B.st!=null)t(190,1730,`${Math.abs(B.st).toFixed(1)} ${B.st<0?"DN":"UP"}`,12);t(110,1610,`LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`,8)}
 function lcDrawLIR(x,R){const{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=10,w=700)=>{x.font=`${w} ${pt*k}px Helvetica,Arial,sans-serif`;x.textAlign="left";x.fillText(s,X*2,Y*2)};
@@ -3315,7 +3315,7 @@ function lcDrawBC321(x,R){const B=R.bal,{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y
    else lcPoly(x,P)}
   B.steps.forEach(([n,q],j)=>t(330,(S[j]+S[j+1])/2+9,String(Math.round(q)),9));
   if(B.litow!=null){
-    [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=gx(I_),Y=gy(w);x.beginPath();x.arc(X,Y,8,0,7);x.fill();t(X+14,Y-6,lab,8)})}
+    [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=gx(I_),Y=gy(w);lcDot(x,X,Y,lab);t(X+14,Y-6,lab,8)})}
   if(B.mt!=null)t(150,1600,`TOW ${B.mt.toFixed(1)} %`,12);if(B.mz!=null)t(150,1630,`ZFW ${B.mz.toFixed(1)} %`,10);
   t(150,1658,`LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`,6);
   if(B.st!=null)t(150,1770,`${Math.abs(B.st).toFixed(1)} ${B.st<0?"DN":"UP"}`,12)}
@@ -3328,6 +3328,14 @@ function lcDrawLIR321(x,R){const{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=10
   const cd=Object.entries(R.codes).filter(([,n])=>n).map(([k,n])=>`${k} ${n}`).join("  "),T=c=>(R.cp[c]||{tot:0}).tot,BL=R.A.C&&R.A.C.bal;
   t(64,732,`TOTAL ${R.s("dest")} ${R.pcs} PCS / ${R.bag} KG${cd?` (${cd})`:""}.  C ${R.cgo}  M ${R.mail}.`,8,400);
   t(64,748,(BL?`CMPT 1+2: ${T("1")+T("2")} KG (MAX ${BL.c12})   CMPT 3+4: ${T("3")+T("4")} KG (MAX ${BL.c34})   CMPT 5: ${T("5")} KG (MAX ${BL.cpt["5"][1]})   `:"")+`NOTOC: ${R.s("notoc")}`,8,400)}
+/* نقطة ZFW/TOW: في المطبوع دائرة مضبوطة، وفي اليدوي والخطوط الشخصية نقطة مرسومة بالقلم (شكل غير منتظم + خربشة لولبية + ذيل خفيف عند رفع القلم) */
+function lcDot(x,X,Y,lab){if(!LCHAND){x.beginPath();x.arc(X,Y,8,0,7);x.fill();return}
+  let h=(Math.round(X*31+Y*17)^String(lab).length*2654435761^(+LCSTY||1)*97)>>>0;const r=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
+  x.save();x.strokeStyle=x.fillStyle;x.lineCap="round";x.lineJoin="round";const rot=r()*3.14,ex=.82+r()*.22,R0=6.8+r()*1.2,ox=(r()-.5)*1.4,oy=(r()-.5)*1.4;
+  const pt=(a,rr)=>{const u=Math.cos(a)*rr,v=Math.sin(a)*rr*ex;return[X+ox+u*Math.cos(rot)-v*Math.sin(rot),Y+oy+u*Math.sin(rot)+v*Math.cos(rot)]};
+  x.globalAlpha=.9;x.beginPath();for(let i=0;i<=16;i++){const[px,py]=pt(i/16*6.283,R0*(.86+r()*.2));i?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.fill();
+  x.globalAlpha=.85;x.lineWidth=1.6+r()*.6;x.beginPath();const a0=r()*6.283;for(let i=0;i<=40;i++){const a=a0+i/40*6.283*2.6,[px,py]=pt(a,1+i/40*(R0+.8)*(.92+r()*.16));i?x.lineTo(px,py):x.moveTo(px,py)}
+  const ta=a0+6.283*2.6+.35,[tx,ty]=pt(ta,R0+2.5+r()*2.5);x.lineTo(tx,ty);x.stroke();x.restore()}
 /* PDF: الثلاثة في ملف واحد */
 let lcReady=null;
 async function lcPDF(){const b=$("lcPdf"),t0="PDF · إرسال الثلاثة",{f,date}=csCur,name=`LoadControl ${f.n} ${iso(date)}${LCHW[LCSTY]?" "+LCHW[LCSTY].tag:LCHAND?" HAND":""}.pdf`;
