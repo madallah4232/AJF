@@ -43,7 +43,7 @@ function windowOf(f, st) {
 }
 const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720;
 // 🧪 تجريبي (14 ديسمبر): تنبيه الترحيل وتذكير التقرير اليومي يروحون للمالك فقط وعليها اسم المشرف المقصود، لين يعتمدها
-const TEST_NEW = true, OWNER = "15024232";
+const TEST_NEW = false /* معمّم للمشرفين على رأس العمل (17 ديسمبر) */, OWNER = "15024232";
 const ov = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
 
 export function makeDuty({ SB_URL, KEY, rpc, wp }) {

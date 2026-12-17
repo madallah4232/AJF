@@ -1,4 +1,4 @@
-// 🔮 توقع تأخير مبكر من دوران الطائرة (تجريبي للمالك فقط 15024232)
+// 🔮 توقع تأخير مبكر من دوران الطائرة — معمّم لجميع الموظفين (17 ديسمبر)
 // 14 ديسمبر (تحديث): ربط تتبع الطائرة بسلسلة رحلاتها في تاريخ اليوم فقط، من أول رحلة لها اليوم
 // ← حتى توصل الجوف ← وتقلع منها للوجهة التالية. بعد إقلاعها من الجوف يتوقف تتبعها نهائياً.
 // - رحلات أمس أو بكرة ما تدخل الحساب أبداً (تاريخ اليوم بتوقيت السعودية).
@@ -132,7 +132,7 @@ export function makeRotation({ rpc, wp, etaOf }) {
   const send = async (key, lvl, title, body, N, f) => {
     if (/^ROT/.test(key) && S0) { if (quiet(key, lvl)) return; }
     if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: key, p_stage: String(lvl) }).catch(() => false))) return;
-    const subs = (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === OWNER);
+    const subs = await rpc("ajf_push_targets_emp"); // معمّم للجميع (17 ديسمبر)
     const msg = JSON.stringify({ title, body, tag: "ajf-rot-" + N.iso + "-" + f.ino, url: "./" });
     let ok = 0;
     await Promise.all(subs.map(async (s) => {
