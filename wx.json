@@ -1,6 +1,33 @@
 {
-  "fetched": "2026-12-17T16:13:15Z",
+  "fetched": "2026-12-17T17:03:59Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-17T17:00:26.683Z",
+      "obsTime": 1797526800,
+      "reportTime": "2026-12-17T17:00:00.000Z",
+      "temp": 12,
+      "dewp": 4,
+      "wdir": 250,
+      "wspd": 11,
+      "visib": "6+",
+      "altim": 1019,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 171700Z 25011KT 9999 FEW040 12/04 Q1019 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "FEW",
+      "clouds": [
+        {
+          "cover": "FEW",
+          "base": 4000
+        }
+      ],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-17T16:00:21.867Z",
@@ -46,33 +73,6 @@
         {
           "cover": "FEW",
           "base": 4000
-        }
-      ],
-      "fltCat": "VFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-17T14:00:26.846Z",
-      "obsTime": 1797516000,
-      "reportTime": "2026-12-17T14:00:00.000Z",
-      "temp": 14,
-      "dewp": 1,
-      "wdir": 250,
-      "wspd": 13,
-      "visib": "6+",
-      "altim": 1018,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 171400Z 25013KT 9999 SCT030 14/01 Q1018 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "SCT",
-      "clouds": [
-        {
-          "cover": "SCT",
-          "base": 3000
         }
       ],
       "fltCat": "VFR"
