@@ -357,7 +357,6 @@ async function run(file){const k=dayK(),D=dS(k),L=list().filter(r=>!D.skip[r.id]
     const rows=L.map(r=>{const o={day:k};for(const kk of["stn","al","cat","fin","fout","dest","reg","typ","sta","ata","std","atd","st","rsn"])o[kk]=val(r,kk);
       for(const kk of NUMK)o[kk]=+val(r,kk)||0;o.stn=o.stn||"AJF";o.fin=numF(o.fin);o.fout=numF(o.fout);o.typ=numF(o.typ);o.reg=regN(o.reg);return o});
     const buf=new Uint8Array(await file.arrayBuffer()),res=XL.append(buf,rows);
-    const sk=new Set(res.skipped.map(x=>x.al+"|"+x.fin));
     L.forEach((r,i)=>{D.done[r.id]=Date.now();ltSet(regN(val(r,"reg")),val(r,"typ"))});sv();
     RES={n:res.added.length,sk:res.skipped,name:file.name,blob:res.buf?new Blob([res.buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}):null};
     if(!res.buf)RES={err:"كل هذي الرحلات موجودة في الملف من قبل، ما انضاف شي."};
@@ -369,7 +368,6 @@ async function save(){if(!RES||!RES.blob)return;const f=new File([RES.blob],RES.
   const u=URL.createObjectURL(RES.blob),a=document.createElement("a");a.href=u;a.download=RES.name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000)}
 
 /* أسطر جاهزة للصق: نفس ترتيب أعمدة الجدول (A..AL). الأعمدة المحسوبة تنلصق كمعادلات الجدول نفسها، والتاريخ كمعادلة DATE (ما يتأثر بإعدادات الجوال) */
-const T="FlightSKD";
 /* إكسل الآيفون يلصق المعادلات كنص، فكل الخانات تنلصق قيم جاهزة محسوبة (نفس نتيجة معادلات الجدول) */
 const mn=v=>HM.test(v||"")?toMin(v):null,hh=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const gd=(a,b)=>{const x=mn(a),y=mn(b);return x==null||y==null?null:((y-x)%1440+1440)%1440};

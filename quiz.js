@@ -142,7 +142,6 @@ function glH(gl,...txt){const out=new Map();(Array.isArray(gl)?gl:[]).forEach(x=
   return`<div class="qz-gl"><b>📖 معاني الكلمات الإنجليزية</b>${[...out.values()].map(([k,v])=>`<div><span dir="ltr">${E(k)}</span>${E(v)}</div>`).join("")}</div>`}
 window.QZ_GL=glH;
 const fdate=t=>{try{return new Date(t).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{weekday:"long",day:"numeric",month:"long",timeZone:"Asia/Riyadh"})}catch(e){return""}};
-const secs=ms=>(Math.round((ms||0)/100)/10).toFixed(1)+"ث";
 function hubSave(){try{const r=ST&&ST.round;let t="",b="";
   if(r&&r.ph==="on"){const d=(ST.today||[]).length;t=d>=r.per?"✓ خلصت أسئلة اليوم":d?"اليوم "+d+"/"+r.per:r.per+" أسئلة بانتظارك";b=d?"":"جديد"}
   localStorage.setItem("ajf_qz_hub",JSON.stringify({t,b,k:r&&r.day_end?+new Date(r.day_end):0}))}catch(e){}try{hubPaint()}catch(e){}}
@@ -219,11 +218,11 @@ function empPaint(){if(!root||VIEW!=="emp")return;const D=EMP||{},R=D.rows||[];l
   root.innerHTML=`<div class="qz">${h}</div>`;root.querySelector("#qeBack").onclick=()=>{VIEW="home";EMP=null;paint()}}
 
 /* ---------- شاشة السؤال ---------- */
-let ov=null,cur=null,tmr=null;
+let ov=null,cur=null;
 function ovOpen(){if(ov)return ov;ov=document.createElement("div");ov.className="qzo";ov.setAttribute("role","dialog");document.body.appendChild(ov);document.documentElement.style.overflow="hidden";return ov}
-function ovClose(){clearInterval(tmr);cur=null;if(ov){ov.remove();ov=null}document.documentElement.style.overflow="";
+function ovClose(){cur=null;if(ov){ov.remove();ov=null}document.documentElement.style.overflow="";
   load().then(()=>loadBoard()).then(()=>{VIEW="home";paint()}).catch(()=>{})}
-function openQuiz(){const r=ST.round;ovOpen().innerHTML=`<div class="qzo-in"><div class="qzo-intro"><i>📘</i><h2>جاهز؟</h2>
+function openQuiz(){ovOpen().innerHTML=`<div class="qzo-in"><div class="qzo-intro"><i>📘</i><h2>جاهز؟</h2>
   <ul><li>ما فيه وقت محدد، خذ وقتك</li><li>إذا طلعت من التطبيق يرجع لك نفس السؤال</li><li>تقدر توقف بين الأسئلة وتكمل بعدين خلال اليوم</li></ul></div>
   <div class="qzo-act"><button id="qzNo">رجوع</button><button class="p" id="qzYes">ابدأ</button></div></div>`;
   ov.querySelector("#qzNo").onclick=ovClose;ov.querySelector("#qzYes").onclick=next}
@@ -236,10 +235,8 @@ async function next(){const o=ovOpen();o.innerHTML=`<div class="qzo-in"><div cla
   o.innerHTML=`<div class="qzo-in"><div class="qzo-top"><span>سؤال ${j.n} من ${j.of}</span><span class="lv">${LV[j.d]||""}</span></div>
     <div class="qzo-q">${E(j.q)}</div><div class="qzo-o">${j.o.map((t,i)=>`<button data-o="${i}"><i>${LT[i]}</i><span>${E(t)}</span></button>`).join("")}</div>
     <div id="qzRes"></div><div class="qzo-act" id="qzAct"></div></div>`;
-  o.scrollTop=0;o.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>answer(+b.dataset.o));
-  clearInterval(tmr)/* بدون عدّاد وقت (2026-11-24) */}
-async function answer(i){if(!cur||cur.busy)return;cur.busy=true;clearInterval(tmr);const c=cur;
-  const rg=document.getElementById("qzRing");if(rg)rg.classList.add("stop");
+  o.scrollTop=0;o.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>answer(+b.dataset.o));}
+async function answer(i){if(!cur||cur.busy)return;cur.busy=true;const c=cur;
   ov.querySelectorAll("[data-o]").forEach(b=>{b.disabled=true;if(+b.dataset.o===i)b.classList.add("pk")});
   let res=null;for(let k=0;k<3&&!res;k++){try{res=await call("ajf_qz_answer",{p_id:c.id,p_pick:i})}catch(e){if(e.message==="out")return;await new Promise(z=>setTimeout(z,800))}}
   if(!res||res.s!=="ok"){showRes(c,{s:"ok",ok:false,why:"net"});return}showRes(c,res)}
@@ -252,16 +249,6 @@ function showRes(c,r){if(!ov)return;c.done=true;
   if(A){A.innerHTML=last?`<button class="p" id="qzX">عرض النتيجة</button>`:`<button id="qzX">أكمل لاحقاً</button><button class="p" id="qzN">السؤال التالي ←</button>`;
     A.querySelector("#qzX").onclick=ovClose;const n=A.querySelector("#qzN");if(n)n.onclick=next}
   cur=null}
-/* الخروج من التطبيق والسؤال مفتوح = خطأ (الخادم يحسبه خطأ كذلك لو طلب السؤال مرة ثانية) */
-function leaveNow(){return;/* الخروج ما عاد ينحسب خطأ (2026-11-24) */if(!cur||cur.busy||cur.left)return;cur.left=true;clearInterval(tmr);const id=cur.id;
-  try{cur.lp=fetch(SB_URL+"/rest/v1/rpc/ajf_qz_leave",{method:"POST",keepalive:true,headers:{apikey:SB_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({p_token:AUTH.tok||"",p_device:AUTH.dev,p_id:id})}).then(r=>r.json()).catch(()=>null)}catch(e){cur.lp=Promise.resolve(null)}}
-document.addEventListener("visibilitychange",async()=>{if(document.hidden){leaveNow();return}
-  if(cur&&cur.left&&!cur.busy){const c=cur;c.busy=true;let r=await (c.lp||Promise.resolve(null));
-    if(!r||r.s!=="ok")try{r=await call("ajf_qz_leave",{p_id:c.id})}catch(e){r=null}
-    showRes(c,r&&r.s==="ok"?r:{s:"ok",ok:false,why:"left"})}});
-addEventListener("pagehide",leaveNow);
-
 /* ---------- إدارة الأسئلة (المشرف) ---------- */
 let AGL="",AGLB=false;
 let ATOP="mix",AT="pending",AL=undefined,AOFF=0,AED=null,ASRC=null,AGEN=false,AMSG="";

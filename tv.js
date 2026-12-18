@@ -255,7 +255,6 @@ const CITY={"الجوف":"AJF","سكاكا":"AJF","الرياض":"RUH","جده":
   "مصر":"CAI","الامارات":"DXB","السعوديه":"RUH","السودان":"PZU","اليمن":"ADE","سوريا":"DAM","العراق":"BGW","باكستان":"KHI","الهند":"DEL","بنغلاديش":"DAC","الفلبين":"MNL","اندونيسيا":"CGK","سريلانكا":"CMB","نيبال":"KTM","اثيوبيا":"ADD","كينيا":"NBO","المغرب":"CMN","امريكا":"JFK","بريطانيا":"LHR","فرنسا":"CDG","المانيا":"FRA"};
 const CARN={"السعوديه":"SV","الخطوط السعوديه":"SV","ناس":"XY","طيران ناس":"XY","اديل":"F3","فلاي دبي":"FZ","فلاي دباي":"FZ","الاماراتيه":"EK","طيران الامارات":"EK","الاتحاد":"EY","العربيه":"G9","القطريه":"QR","مصر للطيران":"MS","اير كايرو":"SM","ايركايرو":"SM","النيل":"NP","الملكيه الاردنيه":"RJ","الكويتيه":"KU","الجزيره":"J9","طيران الخليج":"GF","العماني":"WY","التركيه":"TK","بيغاسوس":"PC","الباكستانيه":"PK","انديغو":"6E","اندغو":"6E","انديقو":"6E","انديجو":"6E","اندقو":"6E","فلاي ناس":"XY","فلاي اديل":"F3","الطيران العماني":"WY","الجزيره للطيران":"J9","طيران الهند":"AI","الفلبينيه":"PR","الاثيوبيه":"ET","اليمنيه":"IY","طيران الرياض":"RX"};
 function parse(txt){const t=" "+AN(txt).replace(/[،,.؛]/g," ")+" ",o={};
-  const near=(re)=>{const m=t.match(re);return m?m.index:-1};
   /* الجنسية: أول صفة جنسية في الكلام (مو بعد «ب» أو داخل عبارة تأشيرة/إقامة) */
   let best=null;for(const[k,v]of Object.entries(DEM)){const kk=AN(k);const re=new RegExp("(^|\\s|ال)"+kk+"(ه|يه|ين)?(?=\\s|$)","g");let m;
     while((m=re.exec(t))){const i=m.index,pre=t.slice(Math.max(0,i-14),i+1);if(/بال$|ب$/.test(t.slice(Math.max(0,i-2),i+1).replace(/\s/g,"")))continue;
@@ -572,13 +571,8 @@ function qLines(o){const seen=new Map(),out=[];o.cards.forEach(c=>{c.L.concat(c.
 const yesA=l=>l.ans===(l.inv?0:1),noA=l=>l.ans===(l.inv?1:0);
 function qH(o){const qs=qLines(o);if(!qs.length)return"";const left=qs.filter(l=>l.ans==null).length;
   return`<div class="tv-sec qs ${qs.some(l=>l.lv==="x")?"x":left?"w":"ok"}"><h4>✅ أسئلة التأكيد ${left?`<small>(باقي ${left})</small>`:""}</h4><div class="tv-note">مثل ADC: جاوب كل سؤال، والحكم فوق يتحدّث فوراً مع السبب.</div>${qs.map(l=>lineH(l,S.rv?0:1)).join("")}</div>`}
-function arrH(o){const seen=new Set(),ls=[];o.cards.forEach(c=>c.L.concat(c.ent&&(c.mustExit||c.k==="dst")?c.ent.L:[]).forEach(l=>{if(l.arr&&!l.qk&&!seen.has(l.t)){seen.add(l.t);ls.push(l)}}));if(!ls.length)return"";
-  return`<div class="tv-sec"><h4>🪪 بطاقات الوصول الرقمية <small>(مو تأشيرة)</small></h4>${ls.map(l=>lineH(l)).join("")}</div>`}
 function ovrH(lv){if(lv==="ok"||!isSup())return"";if(S.ovr)return`<div class="tv-sec"><h4>🔓 تجاوز المشرف</h4><div class="tv-note">تم التجاوز: ${E(S.ovr.r)} — ${E(S.ovr.by)} (${E(S.ovr.at.slice(0,16).replace("T"," "))})</div><button class="tv-sm" id="tvOvrX">إلغاء التجاوز</button></div>`;
   return`<details class="tv-sec tv-more"><summary>🔓 تجاوز المشرف (للمشرف فقط)</summary><div class="tv-note">مثل Override ADC: اكتب السبب، وينحفظ التجاوز في سجل التطبيق باسمك.</div><textarea id="tvOvrR" rows="2" placeholder="سبب التجاوز (إجباري)">${E(S.ovrR||"")}</textarea><button class="tv-sm" id="tvOvr">تجاوز الحكم</button></details>`}
-function bagH(o){const rows=[];o.cards.forEach((c,ci)=>{if(c.k!=="tr")return;c.L.filter(l=>l.bag).forEach(l=>rows.push([o.pts[ci],l]))});if(!rows.length)return"";
-  const lv=rows.reduce((a,[,l])=>worse(a,l.lv==="i"?"ok":l.lv),"ok");
-  return`<div class="tv-sec bag ${lv}"><h4>🧳 شحن العفش</h4>${rows.map(([ap,l])=>`<div class="tv-cl">${mk(l.lv)}<span><b>${E(apN(ap))}:</b> ${E(l.t.replace(/^🧳\s*/,""))}${l.src?`<small class="tv-src"> — ${E(l.src)}</small>`:""}</span></div>`).join("")}</div>`}
 function circLines(cv){return String(cv.a||"").split("\n").map(x=>x.replace(/\*+/g,"").trim()).filter(x=>/^📢/.test(x)).map(x=>x.replace(/^📢\s*(التعاميم|التعميم)?\s*:?\s*/,"")).filter(x=>!/لا يوجد تعميم|ما فيه تعميم|لا توجد تعاميم|لا ينطبق/.test(x))}
 function circH(cv){if(cv.st!=="ok")return`<div class="tv-sec"><h4>📢 تعاميم المحطة</h4><div class="tv-note">${E(cv.err||"تعذّرت المراجعة")}</div><button class="tv-sm" id="tvCv">↻ أعد مراجعة التعاميم</button></div>`;
   const ls=circLines(cv),none=!ls.length;

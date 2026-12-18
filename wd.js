@@ -88,9 +88,8 @@ async function pull(){
     if(!(sheet&&sheet.classList.contains("show"))&&!(lvs&&lvs.classList.contains("show")))render()}
   catch(e){}
 }
-let pollT=null;
 /* توفير البطارية: ينضم لنبضة التحديث الموحدة (كل دقيقة) بدل مؤقت مستقل كل 25 ثانية */
-let pollOn=false;function poll(){if(pollOn)return;pollOn=true;const f=()=>{if(root&&root.isConnected&&!document.hidden&&root.offsetParent)pull()};if(window.ajfPulse)ajfPulse(f,60);else pollT=setInterval(f,60000)}
+let pollOn=false;function poll(){if(pollOn)return;pollOn=true;const f=()=>{if(root&&root.isConnected&&!document.hidden&&root.offsetParent)pull()};if(window.ajfPulse)ajfPulse(f,60);else setInterval(f,60000)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&root&&root.isConnected)pull()});
 
 function leaveFor(id,d){return LEAVES.find(l=>l.id===id&&l.from<=d&&(!l.to||d<=l.to))}
@@ -107,7 +106,6 @@ function save(){lsSet("ajf_wd_"+cur,S)}
 const LB=Object.fromEntries(GR),xOf=id=>(S.x&&S.x[id]||[]).filter(k=>LB[k]);
 const flOf=id=>(S.f&&S.f[id]||[]).join(" / ");
 function inTable(id){return GR.some(([k])=>S.g[k].includes(id))}
-function removeEverywhere(id){GR.forEach(([k])=>S.g[k]=S.g[k].filter(x=>x!==id));S.rem=S.rem.filter(x=>x!==id)}
 function moveTo(id,key,beforeId){
   if(S.ok||!PM[id])return;
   commit(S=>{if(S.ok)return;GR.forEach(([k])=>S.g[k]=S.g[k].filter(x=>x!==id));S.rem=S.rem.filter(x=>x!==id);

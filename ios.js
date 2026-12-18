@@ -4,7 +4,7 @@
   if(!document.documentElement.classList.contains("ios"))return;
   const $=id=>document.getElementById(id);
   const EASE="cubic-bezier(.32,.72,0,1)",DUR=340;
-  const FULL=".bd,.cs,.fm,.trk,.ask,.dlyc,#adm";/* الشاشات الكاملة اللي تنفتح فوق الرئيسية */
+  const FULL=".bd,.cs,.fm,.trk,.dlyc,#adm";/* الشاشات الكاملة اللي تنفتح فوق الرئيسية */
 
   /* ---------- الرئيسية: شبكة أيقونات + شريط سفلي، وترتيبها بالضغط المطول مثل الآيفون ---------- */
   const SHORT={flt:"الرحلات",trc:"TRC",lc:"Load Control",tim:"الاشتراطات",qz:"اختبر معلوماتك",wd:"توزيع العمل",dr:"التقرير اليومي"};
@@ -67,7 +67,7 @@
   function dragMove(t){const d=drag;if(Math.abs(t.clientX-d.x0)+Math.abs(t.clientY-d.y0)>6)d.moved=true;
     d.b.style.left=(t.clientX-d.dx)+"px";d.b.style.top=(t.clientY-d.dy)+"px";
     const el=document.elementFromPoint(t.clientX,t.clientY);if(!el)return;
-    const D=$("iosDock"),G=$("iosGrid"),tgt=el.closest("#hub .ios-i:not(.ios-ph)"),box=el.closest("#iosDock,#iosGrid");
+    const D=$("iosDock"),tgt=el.closest("#hub .ios-i:not(.ios-ph)"),box=el.closest("#iosDock,#iosGrid");
     if(tgt){const from=d.ph.parentNode,to=tgt.parentNode;
       if(to===D&&from!==D&&D.querySelectorAll(".ios-i").length>=DOCK_MAX){/* الشريط ممتلئ: تبديل */
         const m=document.createElement("i");tgt.before(m);d.ph.before(tgt);m.replaceWith(d.ph);return}

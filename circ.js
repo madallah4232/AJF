@@ -109,8 +109,6 @@ function groupsBase(){if(GRP)return GRP;GRP=[];
   DICT.split("\n").forEach(add);
   CTRYN.forEach(add);
   (ADMSYN||[]).forEach(add);return GRP}
-/* شريط الرئيسية: المشرف يختار التعاميم الخاصة بمطار الجوف فقط (مفتاح tick) */
-let TKI=null;async function loadTk(){if(TKI)return;try{const j=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:"tick"});TKI=j&&j.v&&Array.isArray(j.v.ids)?j.v.ids:[]}catch(e){TKI=[]}paintRes()}
 async function loadSyn(){if(ADMSYN)return;try{const j=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:"syn"});ADMSYN=j&&j.v&&Array.isArray(j.v.l)?j.v.l:[];GRP=null}catch(e){ADMSYN=[]}}
 /* الكلمات + بدائلها → مجموعات للبحث */
 function qGroups(q){const words=NORM(q).split(" ").filter(w=>w.length>1&&!STOP.has(w));const G=groupsBase(),out=[],terms=[];
@@ -453,11 +451,6 @@ async function viewText(id,o){o=o||{};vwCss();vwClose();const tok=++VW.tok;
     const n=ov.querySelector(".cxv-n");n.hidden=false;n.className="cxv-n"+(sel.size&&!o.ap?"":(o.q||o.bad?" warn":""));n.innerHTML=vwNote(o,!!sel.size,sel.size,0);vwTr(n,o)}
   catch(e){if(tok!==VW.tok)return;ov.querySelector(".cxv-b").innerHTML=`<p class="cxv-l">${E(errTxt(e))}</p>`}}
 /* ---------- فتح الملف ---------- */
-async function openFile(id,btn){
-  /* iOS يمنع فتح نافذة بعد انتظار، فنفتحها أول ثم نحط الرابط */
-  const w=window.open("","_blank");if(w)w.document.write('<p style="font:16px system-ui;text-align:center;margin-top:40vh">… جاري فتح الملف</p>');btn&&(btn.textContent="…");
-  try{const j=await F({action:"get",path:id+".pdf"});if(w)w.location.href=j.url;else location.href=j.url}
-  catch(e){if(w)w.close();alert(errTxt(e))}finally{btn&&(btn.textContent="📄 فتح الملف")}}
 async function showFull(id,btn){const el=document.getElementById("full_"+id);if(!el)return;if(!el.hidden){el.hidden=true;btn.textContent="النص كامل";return}
   el.hidden=false;el.innerHTML="…";try{const g=await R("ajf_circ_get",{p_id:id});const r=g.row||{};const re=rx(S.q.trim()?qGroups(S.q).terms:[]);
     el.innerHTML=`<pre>${hl([r.body,r.ftext].filter(Boolean).join("\n\n"),re)}</pre>`;btn.textContent="إخفاء النص";const c=(S.rows||[]).concat(S.list||[]).find(x=>x.id===id);if(c)c.body=r.body}
@@ -471,10 +464,6 @@ function bind(el){if(el.__cx)return;el.__cx=1;
   el.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;e.stopPropagation();
     if(b.dataset.open){const r=(S.rows||[]).concat(S.list||[]).find(x=>x.id===b.dataset.open),ai=r&&AI(r);viewFile(b.dataset.open,{title:r&&(ai&&ai.t||r.title)});return}
     if(b.dataset.full){showFull(b.dataset.full,b);return}
-    if(b.dataset.tk){const id=b.dataset.tk,r=(S.rows||[]).concat(S.list||[]).find(x=>x.id===id),on=TKI.includes(id);
-      if(!on&&!(AI(r||{})||{}).s){alert("هذا التعميم ما له ملخص عربي بعد — سوّ له ملخص أول عشان يطلع واضح في الشريط");return}
-      const nx=on?TKI.filter(x=>x!==id):[id,...TKI].slice(0,12);b.disabled=true;
-      try{await cfgSet("tick",{ids:nx});TKI=nx;try{localStorage.removeItem("ajf_tick2")}catch(x){}if(window.tickReset)tickReset()}catch(x){alert("تعذّر الحفظ، تأكد من الاتصال")}paintRes();return}
     if(b.id==="cxMore"){recent(true);return}
     if(b.id==="cxReidx"){reindex(b);return}
     if(b.id==="cxSumAll"){sumAll(b);return}

@@ -48,7 +48,7 @@ html.ios #bdBack::after{content:"الرئيسية"}
 /* ---------- البطاقات والقوائم ---------- */
 html.ios :is(.bf,.cs-card,.next,.tl,.stat,.day,.row,.wx,.cx-qi,.cx-more,.dc-c,.bd-empty,.amsg,.adm-s,.wait){border-color:transparent!important;background-image:none!important;box-shadow:none!important}
 html.ios :is(.bf,.cs .cs-card,.next,.row,.wx){background:var(--ios-card)!important;border-radius:var(--ios-r)!important}
-html.ios :is(.next,.hub-hi)::before,html.ios .next::after{display:none!important}
+html.ios :is(.next,.hub-hi)::before{display:none!important}
 html.ios .row::before{border-radius:3px}
 html.ios .bf .t,html.ios .row .t{color:var(--ios-orange)}
 html.ios .bd-sec{font:400 13px var(--ios-font);color:var(--ios-label2);margin:10px 16px 0}
@@ -79,12 +79,12 @@ html.ios .bd-days button.on{background:#636366!important;color:#fff}
 html.ios :is(.cs-f input,.cs-f select,.cs-pax input,.cs-tm label,.search,.gate input){border:0!important;background:var(--ios-fill)!important;border-radius:10px}
 html.ios .cs-f input[readonly]{background:transparent!important;border:.5px dashed var(--ios-sep)!important}
 html.ios :is(.cs-f input,.cs-pax input,.gate input):focus{outline:2px solid var(--ios-tint)!important;outline-offset:-2px}
-html.ios .cs-f span,html.ios .cs-sum span{font-size:11px;color:var(--ios-label2)}
+html.ios .cs-f span{font-size:11px;color:var(--ios-label2)}
 html.ios .cs-card h5{font:600 13px var(--ios-font);color:var(--ios-label2);text-transform:none}
 html.ios .cs-chk button{border:0!important;background:var(--ios-fill)!important;color:var(--ios-label)}
 html.ios .cs-chk button.on{background:color-mix(in srgb,var(--ios-green) 22%,var(--ios-fill))!important;color:var(--ios-green)}
 html.ios .cs-now{background:var(--ios-tint)!important;color:#fff;border-radius:8px;font:600 13px var(--ios-font)}
-html.ios .cs-sum div{background:var(--ios-fill)}
+
 html.ios .cs-act{border-top:.5px solid var(--ios-sep)}
 /* شريط أزرار الكوردنيتر شيت السفلي (Toolbar) — صلب بدون زجاج */
 html.ios .cs-bar{background:#000!important;border-top:.5px solid var(--ios-sep)!important}
@@ -108,7 +108,7 @@ html.ios .acct-b{background:var(--ios-fill)!important;border:0!important;color:v
 html.ios .search{height:38px}
 html.ios .day[aria-pressed="true"]{outline:2px solid var(--ios-tint)!important;outline-offset:-2px;background:var(--ios-fill)!important}
 html.ios .day[aria-pressed="true"] .meter i{background:var(--ios-tint)}
-html.ios .board span{background:var(--ios-fill)!important;box-shadow:none!important;color:var(--ios-orange)}
+
 html.ios .weeknav button{width:32px;height:32px;border-radius:50%!important;background:var(--ios-fill)!important;color:var(--ios-tint)}
 
 /* زر الرجوع في لوحة الرحلات = «‹ الرئيسية» مثل باقي اللوحات */
