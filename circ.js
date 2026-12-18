@@ -3,7 +3,7 @@
    الملفات في مخزن خاص، ولا تُفتح إلا برابط مؤقت من دالة ajf-files بعد التحقق من الدخول. */
 (function(){
 const FN=SB_URL+"/functions/v1/ajf-files";
-const PDFJS="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const PDFJS=new URL("lib/pdfjs/",document.baseURI).href,TESS=new URL("lib/tess/",document.baseURI).href;/* المكتبات محفوظة داخل التطبيق */
 const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const isAdm=()=>!!(AUTH.me&&AUTH.me.admin);
 
@@ -140,15 +140,15 @@ const errTxt=e=>/PGRST202|404|nofn/.test(e.message)?"تحتاج تشغيل إع�
 let pdfP=null;
 function pdfLib(){if(window.pdfjsLib)return Promise.resolve(pdfjsLib);return pdfP||(pdfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src=PDFJS+"pdf.min.js";
   s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";ok(pdfjsLib)};s.onerror=()=>{pdfP=null;no(new Error("lib"))};document.head.appendChild(s)}))}
-async function pdfText(file,onp){const lib=await pdfLib();const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const n=doc.numPages,parts=[];let thin=0;
+async function pdfText(file,onp){const lib=await pdfLib();const doc=await lib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;const n=doc.numPages,parts=[];let thin=0;
   for(let i=1;i<=n;i++){onp&&onp(`قراءة الصفحة ${i}/${n}`);const pg=await doc.getPage(i),tc=await pg.getTextContent();let s="",lastY=null;
     for(const it of tc.items){const y=it.transform[5];if(lastY!=null&&Math.abs(y-lastY)>4)s+="\n";else if(s&&!s.endsWith(" "))s+=" ";s+=it.str;lastY=y}
     if(s.replace(/\s/g,"").length<40)thin++;parts.push(`[صفحة ${i}]\n`+s)}
   let text=parts.join("\n\n"),ocr=false;
   /* ملف مصوّر (سكانر): نقرأ الصور عربي + إنجليزي — أول 12 صفحة */
   if(thin>=Math.ceil(n*.6)){ocr=true;text="";const max=Math.min(n,12);
-    if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement("script");s.src=(window.TESS_BASE||"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/")+"tesseract.min.js";s.onload=ok;s.onerror=()=>no(new Error("lib"));document.head.appendChild(s)});
-    const w=await Tesseract.createWorker(["ara","eng"],1,window.TESS_LOCAL||{});
+    if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement("script");s.src=TESS+"tesseract.min.js";s.onload=ok;s.onerror=()=>no(new Error("lib"));document.head.appendChild(s)});
+    const w=await Tesseract.createWorker(["ara","eng"],1,{workerPath:TESS+"worker.min.js",corePath:TESS});
     try{for(let i=1;i<=max;i++){onp&&onp(`قراءة صورة الصفحة ${i}/${max} (ملف مصوّر)`);const pg=await doc.getPage(i),vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;
       await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;text+=`[صفحة ${i}]\n`+(await w.recognize(cv)).data.text+"\n\n"}}finally{await w.terminate()}}
   return{text:fixAr(text.normalize("NFKC")).replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim(),pages:n,ocr}}
@@ -355,7 +355,7 @@ async function viewFile(id,o){o=o||{};vwCss();vwClose();const tok=++VW.tok;
     else if(v==="zi"&&VW.z<3){VW.z=Math.min(3,VW.z+.5);vwRender(0)}else if(v==="zo"&&VW.z>1){VW.z=Math.max(1,VW.z-.5);vwRender(0)}});
   try{const[g,u,lib]=await Promise.all([R("ajf_circ_get",{p_id:id}).catch(()=>null),F({action:"get",path:id+".pdf"}),pdfLib()]);if(tok!==VW.tok)return;
     VW.url=u.url;const ft=g&&g.row?String(g.row.body||"")+"\n\n"+String(g.row.ftext||""):"";const lp=o.q?vwLocate(vwPages(ft),o.q):0;VW.found=!!lp;const pg=lp||+o.pg||1;
-    const doc=await lib.getDocument({url:u.url,cMapUrl:PDFJS+"cmaps/",cMapPacked:true}).promise;if(tok!==VW.tok){doc.destroy();return}
+    const doc=await lib.getDocument({url:u.url,cMapUrl:PDFJS+"cmaps/",cMapPacked:true,isEvalSupported:false}).promise;if(tok!==VW.tok){doc.destroy();return}
     VW.doc=doc;VW.n=doc.numPages;VW.pg=Math.min(Math.max(1,pg),VW.n);
     /* الملف ما فيه أرقام صفحات محفوظة: ندور على النص داخل الـ PDF نفسه صفحة صفحة (ونحفظ النتيجة) */
     if(!lp&&!+o.pg&&o.q&&!o.bad){const ck="ajf_pgc_"+id+"_"+NORM(o.q).slice(0,60);let hp=0;try{hp=+localStorage.getItem(ck)||0}catch(e){}

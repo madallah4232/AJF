@@ -384,10 +384,10 @@ async function copyTxt(t){try{await navigator.clipboard.writeText(t);return true
   const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.cssText="position:fixed;top:0;opacity:0";document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();return ok}
 /* 📷 قراءة صورة بيانات الرحلة على الجوال نفسه (Tesseract) — الصورة ما تطلع من الجوال أبداً، وما تنحفظ.
    يعبّي كل شي ماعدا ATA وATD. يفهم إيميل SPA (Service Request) ورسائل ROYAL OPS */
-const TESS=window.TESS_BASE||"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/";
+const TESS=new URL("lib/tess/",document.baseURI).href;
 let TW=null,TWP=null;
 const ldS=u=>new Promise((ok,no)=>{if(window.Tesseract)return ok();const x=document.createElement("script");x.src=u;x.onload=ok;x.onerror=()=>no(new Error("lib"));document.head.appendChild(x)});
-async function tw(){if(TW)return TW;if(TWP)return TWP;TWP=(async()=>{await ldS(TESS+"tesseract.min.js");const o={};if(window.TESS_LOCAL)Object.assign(o,window.TESS_LOCAL);
+async function tw(){if(TW)return TW;if(TWP)return TWP;TWP=(async()=>{await ldS(TESS+"tesseract.min.js");const o={workerPath:TESS+"worker.min.js",corePath:TESS};
   TW=await Tesseract.createWorker("eng",1,o);await TW.setParameters({preserve_interword_spaces:"1"});return TW})();try{return await TWP}catch(e){TWP=null;throw e}}
 /* تجهيز الصورة: تكبير الصغيرة، رمادي، وقلب الألوان إذا الإيميل بالوضع الداكن */
 function prep(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const w0=im.naturalWidth,h0=im.naturalHeight,
@@ -397,10 +397,10 @@ function prep(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(fil
   if(sum/(px.length/4)<110)for(let i=0;i<px.length;i+=4)px[i]=px[i+1]=px[i+2]=255-px[i];g.putImageData(D,0,0);ok(c)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("img"))};im.src=u})}
 const PERR={img:"ما قدرت أفتح الصورة، جرّب صورة ثانية.",lib:"أول مرة يحتاج إنترنت عشان يحمّل برنامج القراءة، تأكد من الاتصال وجرّب.",none:"ما لقيت بيانات رحلة في الصورة. صوّر الإيميل كامل وواضح (من REF لين Outbound).",amdnone:"ما قدرت أقرأ بيانات من الصور. صوّر الشاشة مستقيمة وقريبة وبدون انعكاس: Flight Information وAcceptance Figures أو Weight & Balance.",aierr:"ما قدرت أقرأ الصورة، جرّب صورة أوضح."};
 /* ملف PDF (مثل Flight Request حق ALPHA STAR): النص ينقرى مباشرة على الجوال بدون OCR، ويترتب أسطر حسب مكانه في الصفحة */
-const PDFJS=window.PDFJS_BASE||"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";let PJ=null;
+const PDFJS=new URL("lib/pdfjs/",document.baseURI).href;let PJ=null;
 const pdfLib=()=>window.pdfjsLib?Promise.resolve(pdfjsLib):PJ||(PJ=new Promise((ok,no)=>{const x=document.createElement("script");x.src=PDFJS+"pdf.min.js";
   x.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";ok(pdfjsLib)};x.onerror=()=>{PJ=null;no(new Error("lib"))};document.head.appendChild(x)}));
-async function pdfLines(file){const lib=await pdfLib(),doc=await lib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
+async function pdfLines(file){const lib=await pdfLib(),doc=await lib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,out=[];
   for(let p=1;p<=Math.min(doc.numPages,3);p++){const c=await (await doc.getPage(p)).getTextContent(),rows=new Map();
     for(const it of c.items){if(!it.str)continue;const y=Math.round(it.transform[5]/3);(rows.get(y)||rows.set(y,[]).get(y)).push(it)}
     [...rows.keys()].sort((a,b)=>b-a).forEach(y=>out.push(rows.get(y).sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ")))}

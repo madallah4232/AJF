@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob: https://izhrblrbjdaujshzqqrp.supabase.co https://docs.google.com https://*.googleusercontent.com https://api.open-meteo.com https://api.adsb.lol https://api.airplanes.live https://raw.githubusercontent.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.arcgisonline.com https://cdnjs.cloudflare.com; form-action 'none'; base-uri 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob: https://izhrblrbjdaujshzqqrp.supabase.co https://docs.google.com https://*.googleusercontent.com https://api.open-meteo.com https://api.adsb.lol https://api.airplanes.live https://raw.githubusercontent.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://server.arcgisonline.com https://*.arcgisonline.com; form-action 'none'; base-uri 'self'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1691,8 +1691,8 @@ function loadLeaflet(){
   if(window.L)return Promise.resolve();
   if(leafletP)return leafletP;
   leafletP=new Promise((res,rej)=>{
-    const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
-    const j=document.createElement("script");j.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";j.onload=res;j.onerror=rej;document.head.appendChild(j);
+    const c=document.createElement("link");c.rel="stylesheet";c.href="lib/leaflet/leaflet.css";document.head.appendChild(c);
+    const j=document.createElement("script");j.src="lib/leaflet/leaflet.js";j.onload=res;j.onerror=rej;document.head.appendChild(j);
   });return leafletP;
 }
 /* وسيط ADS-B: GitHub يجلب المواقع كل 30 ثانية (adsb.lol يمنع المتصفح مباشرة) */
@@ -2452,7 +2452,7 @@ async function csPDF(){
   const{f,date}=csCur,b=$("csPdf"),t0=b.textContent,name=`Coordination Sheet ${f.n} ${iso(date)}.pdf`;b.disabled=true;b.textContent="… جاري تجهيز PDF";
   const host=$("csPrint");host.innerHTML=csFormHTML();host.classList.add("render");
   try{
-    await Promise.all([csLib("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"),csLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")]);
+    await Promise.all([csLib("lib/html2canvas.min.js"),csLib("lib/jspdf.umd.min.js")]);
     await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
     const cv=await html2canvas(host.firstElementChild,{scale:2.5,backgroundColor:"#ffffff",useCORS:true,logging:false});
     const pdf=new jspdf.jsPDF({orientation:"p",unit:"mm",format:"a4"});pdf.addImage(cv.toDataURL("image/jpeg",.95),"JPEG",0,0,210,297);
@@ -2590,7 +2590,7 @@ async function fmCanvas(F,pi,V){const pts=fmPts(F,V),P=F.p[pi],img=new Image();i
       return cv}
 async function fmPDF(){const F=fmCur,b=$("fmPdf"),t0=b.textContent,{f,date}=csCur,V=fmVals(),pts=fmPts(F,V),name=`${F.t} ${f.n} ${iso(date)}.pdf`.replace(/[\\/:*?"<>|]/g,"-");
   b.disabled=true;b.textContent="… جاري تجهيز PDF";
-  try{await csLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  try{await csLib("lib/jspdf.umd.min.js");
     const lt=F.size==="letter",ld=!!F.land,pw=lt?215.9:ld?297:210,ph=lt?279.4:ld?210:297,pf=lt?"letter":"a4",po=ld?"l":"p",pdf=new jspdf.jsPDF({orientation:po,unit:"mm",format:pf});
     for(let pi=0;pi<F.p.length;pi++){const cv=await fmCanvas(F,pi,V);
       if(pi)pdf.addPage(pf,po);pdf.addImage(cv.toDataURL("image/jpeg",.93),"JPEG",0,0,pw,ph)}
@@ -2680,7 +2680,7 @@ async function fmSendAll(btn){const{f,date}=csCur,V=CSV[iso(date)+"_"+f.n]||{},n
   if(fmReady&&fmReady.name===name){const fl=fmReady;try{await share(fl);fmReady=null;btn.textContent="📧 إرسال جميع النماذج (PDF) لإيميلي"}catch(e){}return}
   let list=FMS().filter(F=>Object.keys(V).some(k=>k.startsWith("f."+F.id+".")));if(!list.length)list=FMS();
   btn.disabled=true;btn.textContent="… جاري تجهيز النماذج";
-  try{await csLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");await Promise.all(list.flatMap(F=>F.p.map(P=>fmImg(P.f))));
+  try{await csLib("lib/jspdf.umd.min.js");await Promise.all(list.flatMap(F=>F.p.map(P=>fmImg(P.f))));
     let pdf=null;for(const F of list){const lt=F.size==="letter",ld=!!F.land,pw=lt?215.9:ld?297:210,ph=lt?279.4:ld?210:297,pf=lt?"letter":"a4",po=ld?"l":"p";
       for(let pi=0;pi<F.p.length;pi++){const cv=await fmCanvas(F,pi,V);if(!pdf)pdf=new jspdf.jsPDF({orientation:po,unit:"mm",format:pf});else pdf.addPage(pf,po);
         pdf.addImage(cv.toDataURL("image/jpeg",.9),"JPEG",0,0,pw,ph)}}
@@ -3105,7 +3105,7 @@ async function lcPDF(){const b=$("lcPdf"),t0="PDF · إرسال الثلاثة",
     const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
   if(lcReady&&lcReady.name===name){const fl=lcReady;try{await share(fl);lcReady=null;b.textContent=t0}catch(e){}return}
   b.disabled=true;b.textContent="… جاري التجهيز";
-  try{await csLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");const R=lcCalc();let pdf=null;
+  try{await csLib("lib/jspdf.umd.min.js");const R=lcCalc();let pdf=null;
     for(const t of["ls","bc","lir"]){if(t==="lir"&&!(R.A.C&&R.A.C.lir))continue;const P=LCPG[lcPK(t,R)],cv=await lcPage(t,R),o=P.mm[0]>P.mm[1]?"l":"p";
       if(!pdf)pdf=new jspdf.jsPDF({orientation:o,unit:"mm",format:P.mm});else pdf.addPage(P.mm,o);pdf.addImage(cv.toDataURL("image/jpeg",.9),"JPEG",0,0,P.mm[0],P.mm[1])}
     const file=new File([pdf.output("blob")],name,{type:"application/pdf"});b.disabled=false;
@@ -3908,12 +3908,12 @@ let TIMTAB="tv";
 const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab="rv" class="${TIMTAB==="rv"?"on":""}">📥 مراجعات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`:!tvOK()?`<div class="bd-days tabs"><button class="on" disabled>📢 التعاميم${CIRCN?" · "+CIRCN:""}</button><button disabled style="opacity:.45">🔒 اشتراطات السفر (تحت المراجعة)</button></div>`:`<div class="bd-days tabs"><button data-ttab="tv" class="${TIMTAB==="tv"?"on":""}">🛂 اشتراطات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`;
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=18").catch(e=>{drP=null;throw e}));
+let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=19").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */
 window.wdFlights=k=>{try{const d=new Date(k+"T00:00:00Z");return flightsOn(d).filter(f=>!f.off&&formOk(f)&&((LV(d).flights||{})[f.n]||{}).s!=="canceled").map(f=>({n:f.n,t:f.t,d:f.dest||""}))}catch(e){return[]}};
 let wdP=null;const wdLoad=()=>window.WD?Promise.resolve():wdP||(wdP=ldJs("wd.js?v=15").catch(e=>{wdP=null;throw e}));
 let qzP=null;const qzLoad=()=>window.QZ?Promise.resolve():qzP||(qzP=ldJs("quiz.js?v=19").catch(e=>{qzP=null;throw e}));
-let timP=null;const timLoad=()=>window.CIRCM?Promise.resolve():timP||(timP=ldJs("circ.js?v=33").catch(e=>{timP=null;throw e}));
+let timP=null;const timLoad=()=>window.CIRCM?Promise.resolve():timP||(timP=ldJs("circ.js?v=34").catch(e=>{timP=null;throw e}));
 $("bdB").addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;const{d,list}=bdFlights();const fOf=n=>list.find(f=>f.n===n);
   if(t.dataset.day!=null){bdDay=+t.dataset.day;bdRender();const dd=hubDays()[bdDay];if(dd&&csOld(dd)){const b0=BOARD,i0=bdDay;csSyncDay(dd).then(()=>{if(BOARD===b0&&bdDay===i0)bdRender()})}return}
   if(t.dataset.ttab){if(t.dataset.ttab==="tv"&&!tvOK())return;if(t.dataset.ttab==="rv"&&!tvrOK())return;TIMTAB=t.dataset.ttab;ajfAct("ttab",TIMTAB);bdRender();return}

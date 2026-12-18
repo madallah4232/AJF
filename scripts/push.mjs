@@ -226,7 +226,10 @@ export async function pushTick(state, N, fallbackFlights) {
     if (man && man.PUSHTEST) {
       const tm = toMin(man.PUSHTEST), age = tm == null ? 99 : N.mins - tm;
       if (age >= 0 && age <= 5 && (await rpc("ajf_push_claim", { p_day: N.iso, p_flight: "PUSHTEST", p_stage: man.PUSHTEST }).catch(() => false))) {
-        const subs = await rpc("ajf_push_targets"), msg = JSON.stringify({ title: "🔔 تنبيه تجريبي · رحلات الجوف", body: "هذا شكل تنبيه وصول الرحلة: يوصلك عند إقلاعها من محطتها، ثم قبل الوصول بـ10 دقائق، ثم 5، ثم عند الهبوط.", tag: "ajf-test", url: "./" });
+        // يوصل لصاحب الطلب فقط (كان يوصل لكل الموظفين)
+        const rq = await fetch(SB_URL + "/rest/v1/ajf_ata?select=emp&flight=eq.PUSHTEST&day=eq." + N.iso, { headers: { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : []).catch(() => []);
+        const who = rq[0] && String(rq[0].emp);
+        const subs = who ? (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === who) : [], msg = JSON.stringify({ title: "🔔 تنبيه تجريبي · رحلات الجوف", body: "هذا شكل تنبيه وصول الرحلة: يوصلك عند إقلاعها من محطتها، ثم قبل الوصول بـ10 دقائق، ثم 5، ثم عند الهبوط.", tag: "ajf-test", url: "./" });
         let ok = 0;
         await Promise.all(subs.map(async (x) => { try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: 600, urgency: "high", topic: "pushtest" }); ok++; } catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await rpc("ajf_push_drop", { p_endpoint: x.endpoint }).catch(() => {}); else console.log("push: test send", e.statusCode || e.message); } }));
         console.log(`push: TEST → ${ok}/${subs.length}`);
