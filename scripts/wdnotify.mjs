@@ -45,7 +45,7 @@ export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf }) {
     let arr = null;
     const ata = (st.ata || {})[f.ino] || (ifr && ifr.s === "landed" && ifr.t);
     if (ata) arr = toMin(String(ata).replace(/[~@]/g, ""));
-    else if ((ifr && ifr.s === "departed") || (st.air || {})[f.ino]) { const E = etaOf(f, st); if (E) arr = E.m; }
+    else if ((ifr && ifr.s === "departed") || (st.air || {})[f.ino]) { const E = etaOf(f, st); if (E && !E.off) arr = E.m; }
     if (arr == null || std == null) return null;
     const door = std + Math.max(0, wrap(arr + gtOf(f.n) - std));
     return { m: door, late: door - std };

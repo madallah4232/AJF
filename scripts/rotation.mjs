@@ -175,7 +175,7 @@ export function makeRotation({ rpc, wp, etaOf }) {
       if (!chainOf(f, N.iso, legs)) { delete fcache[f.ino]; const n2 = regOfFlight(f.ino, sta, 0); if (n2 && n2 !== reg) { X[f.ino] = REG[f.ino] = n2; if (f.n) X[f.n] = REG[f.n] = n2; console.log(`rot: 🔄 ${f.ino} ${reg} → ${n2} (انسحبت من الأولى)`); tried[f.ino] = 0; continue; } }
       // الرصد الحي للجوف من الوسيط
       const ataT = (state.ata || {})[f.ino] || (fi && fi.s === "landed" && fi.t);
-      const E = etaOf ? etaOf(f, state) : null;
+      const E0 = etaOf ? etaOf(f, state) : null, E = E0 && !E0.off ? E0 : null;
       const live = { ata: ataT ? near(String(ataT).replace(/[~@]/g, ""), sta) : null, eta: E ? near(pad(Math.floor(E.m / 60)) + ":" + pad(E.m % 60), sta) : null, air: !!((state.air || {})[f.ino] || (fi && fi.s === "departed")) };
       const p = predict(f, N.iso, reg, legs, live);
       // 🗺️ سلسلة اليوم للتطبيق (خريطة التتبع: وين الطائرة الآن قبل ما تتجه للجوف)

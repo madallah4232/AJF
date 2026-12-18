@@ -47,7 +47,7 @@ const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720; // فرق دقائق مع 
 // الوقت المتوقع لرحلة في الجو: الرصد الحي أولاً (خلال 25 دقيقة)، وإلا تقدير FR24. بدون أي منهما = null (ما نخمّن من الجدول)
 export function etaOf(f, state) {
   const E = (state.eta || {})[f.ino];
-  if (E && Date.now() / 1000 - E.at <= 25 * 60 && toMin(E.t) != null) return { m: toMin(E.t), live: true };
+  if (E && Date.now() / 1000 - E.at <= 25 * 60 && toMin(E.t) != null) return { m: toMin(E.t), live: true, off: !!E.off };
   const fr = (state.fr || {})[f.ino];
   const m = toMin((fr && fr.s === "departed" && fr.t) || "");
   return m == null ? null : { m, live: false };
@@ -90,7 +90,7 @@ export function depOf(f, state, nowMin) {
   const E = etaOf(f, state);
   if (E && wrap(E.m - nowMin) < 13) return null; // قريبة: تنبيه الـ10 دقائق يكفي
   if (dep == null && !E) return null;
-  return { stage: "dep", dep: dep != null ? fmt(dep) : "", eta: E ? fmt(E.m) : "", live: E && E.live };
+  return { stage: "dep", dep: dep != null ? fmt(dep) : "", eta: E && !E.off ? fmt(E.m) : "", live: E && E.live }; // off = وقت مشكوك فيه: التنبيه يطلع بدون وقت وصول
 }
 function payload(f, s, iso) {
   const head = `${f.ino} من ${f.from}`;

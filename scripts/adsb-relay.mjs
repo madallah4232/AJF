@@ -68,7 +68,7 @@ async function fr24Board(iso, iso2, iso0) {
           else if (T.estimated.departure && T.estimated.departure - sch >= 300) e = { s: "delayed", t: hm(T.estimated.departure) };
         } else {
           if (T.real.arrival) e = { s: "landed", t: hm(T.real.arrival) };
-          else if (T.real.departure) { const eta = T.estimated.arrival || T.other && T.other.eta; e = { s: "departed", t: eta ? hm(eta) : "", dep: hm(T.real.departure), note: "أقلعت من المصدر " + hm(T.real.departure) }; }
+          else if (T.real.departure) { const eta = T.estimated.arrival || T.other && T.other.eta; e = { s: "departed", t: eta ? hm(eta) : "", ft: eta ? hm(eta) : "", dep: hm(T.real.departure), note: "أقلعت من المصدر " + hm(T.real.departure) }; }
           else if (T.estimated.departure && T.estimated.departure - T.scheduled.departure >= 300) e = { s: "delayed", t: hm(T.estimated.arrival || (sch + T.estimated.departure - T.scheduled.departure)) };
         }
         if (e) { if (reg) e.reg = reg; (day === iso ? out : prev)[no] = e; }
@@ -80,9 +80,13 @@ async function fr24Board(iso, iso2, iso0) {
 // وقت الوصول المتوقع من موقع الطائرة الحي (13 ديسمبر): المسافة المستقيمة ÷ السرعة كانت تعطي وقت أبكر من الحقيقي
 // لأن الطائرة تبطّئ في النزول والاقتراب. النموذج: آخر 60 كم (الاقتراب ودورة المدرج) ≈ 13 دقيقة،
 // من 60 إلى 200 كم (النزول) بسرعة لا تزيد عن 650 كم/س، وما فوق 200 كم بسرعتها الحالية
-export function etaLeft(d, gsKt) {
-  const v = Math.max((gsKt || 0) * 1.852, 300);
-  return Math.min(d, 60) / 60 * 13 + Math.max(0, Math.min(d, 200) - 60) / Math.min(v, 650) * 60 + Math.max(0, d - 200) / v * 60;
+// (18 ديسمبر) أثناء الصعود السرعة منخفضة وكانت تنحسب كأنها سرعة الرحلة كلها (SV1382: وصول 19:42 ثم 19:16 بدل 18:02 في تنبيه الإقلاع).
+// الحين: تحت 28,000 قدم نحسب بسرعة تحليق 800 كم/س + وقت الصعود المتبقي (4 دقائق كحد أقصى)، وفوقها بسرعتها الفعلية (بحد أدنى 600 ضد القراءات الشاذة).
+// نفس الدالة في index.html (etaLeft) — أي تعديل هنا لازم ينعمل هناك
+export function etaLeft(d, gsKt, altFt) {
+  const g = (gsKt || 0) * 1.852, alt = +altFt || 0, climb = d > 200 && alt < 28000, v = Math.max(g, climb ? 800 : d > 200 ? 600 : 300);
+  return Math.min(d, 60) / 60 * 13 + Math.max(0, Math.min(d, 200) - 60) / Math.min(v, 650) * 60
+    + Math.max(0, d - 200) / v * 60 + (climb ? (1 - alt / 28000) * 4 : 0);
 }
 const sh = (c) => execSync(c, { stdio: ["ignore", "pipe", "inherit"] }).toString();
 // استرجاع بيانات اليوم السابقة (ATA/ATD) إن وجدت
@@ -135,7 +139,7 @@ while (Date.now() - t0 < RUN_MS) {
     if (w.kind === "in") {
       if (alt > 3000) S.air[w.no] = 1;
       // الوقت المتوقع من آخر رصد حي — يبقى صالح حتى لو انقطعت الإشارة (الحساب من وقت الرصد نفسه)
-      if (!S.ata[w.no] && alt > 0 && gs > 80 && loop - seenMs < 180e3) (S.eta = S.eta || {})[w.no] = { t: fmt(Math.round(tl + etaLeft(d, gs))), at: Math.round(seenMs / 1000), d: Math.round(d) };
+      if (!S.ata[w.no] && alt > 0 && gs > 80 && loop - seenMs < 180e3) (S.eta = S.eta || {})[w.no] = { t: fmt(Math.round(tl + etaLeft(d, gs, alt))), at: Math.round(seenMs / 1000), d: Math.round(d) };
       if (S.air[w.no] && d < 12 && (a.alt_baro === "ground" || (alt < 800 && gs < 100))) { S.ata[w.no] = fmt(tl); const E = (S.eta || {})[w.no]; if (E) console.log(`eta-check ${w.no} المتوقع ${E.t} (على بعد ${E.d} كم) · الهبوط ${S.ata[w.no]}`); } // على الأرض في الجوف
       else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
     } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
@@ -150,8 +154,21 @@ while (Date.now() - t0 < RUN_MS) {
   }
   // اختفت الإشارة في الاقتراب النهائي أكثر من 4 دقائق = هبطت (تقريبي مبني على آخر رصد)
   for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
+  // (18 ديسمبر) FR24 يقفل الرحلة «هبطت» بعد ~30 دقيقة من آخر إشارة ويكتب وقت الإقفال كأنه وقت الهبوط (SV1382 يوم 17: كتب 18:25 والتقدير 18:06)
+  // لو وقته بعد آخر رصد بـ 27-40 دقيقة وعندنا هبوط تقديري أبكر منه: نعتمد التقديري
+  for (const S of P ? [state, P] : [state]) for (const [no, e] of Object.entries(S.fr || {})) {
+    const E = (S.eta || {})[no], A = String(S.ata[no] || "");
+    if (!e || e.s !== "landed" || !e.t || !E || !A.startsWith("~")) continue;
+    const df = (a, b) => ((a - b) % 1440 + 2160) % 1440 - 720, gap = df(toMin(e.t), riyadh(E.at * 1000).mins);
+    if (gap >= 27 && gap <= 40 && df(toMin(e.t), toMin(A.slice(1))) >= 8) S.fr[no] = { ...e, t: A.slice(1), note: "هبوط تقديري" };
+  }
   // الوقت المتوقع للرحلة اللي في الجو: من موقعها الحي (أدق من تقدير FR24) إذا الرصد خلال آخر 25 دقيقة
-  for (const [no, E] of Object.entries(state.eta || {})) { const e = (state.fr || {})[no]; if (e && e.s === "departed" && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
+  for (const [no, E] of Object.entries(state.eta || {})) { const e = (state.fr || {})[no]; if (!e || e.s !== "departed") continue;
+    // 🛡️ (18 ديسمبر) حماية: حسابنا يختلف عن تقدير FR24 أكثر من 20 دقيقة = مشكوك فيه (off): ما يُكتب في تنبيه الإقلاع ولا ينبني عليه تنبيه تأخير
+    const off = !!e.ft && Math.abs(((toMin(E.t) - toMin(e.ft)) % 1440 + 2160) % 1440 - 720) > 20;
+    if (off && !E.off) console.log(`eta-guard ${no} حسابنا ${E.t} و FR24 ${e.ft} — موقوف`);
+    E.off = off;
+    if (!off && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
   const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {

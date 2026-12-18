@@ -109,7 +109,7 @@ function draw(){
     if(P[0]>-20&&P[0]<W+20&&P[1]>-20&&P[1]<H+20)tag=`<line x1="${P[0]}" y1="${P[1]}" x2="${c[0]}" y2="${c[1]}" stroke="var(--c)" stroke-width="2"/><rect x="${c[0]-w/2}" y="${c[1]-h/2}" width="${w}" height="${h}" rx="12" fill="var(--c)"/><text x="${c[0]}" y="${c[1]-2}" font-size="17" font-weight="700" fill="#000">${d.left} د</text><text x="${c[0]}" y="${c[1]+15}" font-size="13" font-weight="600" fill="#000">${d.rem} كم</text>`}
   used.push([...P,50,50]);
   /* علامات 30 و20 و10 دقائق قبل الهبوط (بنفس معدل الوقت المتبقي المكتوب) */
-  if(d.left>0&&p<1&&d.ticks!==false)[30,20,10].forEach(m=>{const t=1-m/d.left;if(t<.06)return;const a=S(gc(pos,B,t)),l=[a[0]-N[0]*30,a[1]-N[1]*22+5],b=[l[0],l[1]-5,40,20];
+  if(d.left>0&&p<1&&d.ticks!==false)[30,20,10].forEach(m=>{if(m>=d.left)return;const t=1-(d.ticks?d.ticks[m]:m/d.left);if(t<.06)return;const a=S(gc(pos,B,t)),l=[a[0]-N[0]*30,a[1]-N[1]*22+5],b=[l[0],l[1]-5,40,20];
     o+=`<line x1="${a[0]-N[0]*9}" y1="${a[1]-N[1]*9}" x2="${a[0]+N[0]*9}" y2="${a[1]+N[1]*9}" stroke="var(--lab)" stroke-width="3" stroke-linecap="round"/>`;if(!hit(b)){used.push(b);o+=txt(l[0],l[1],m+" د",14,700,"var(--lab)")}});
   /* المدن والقرى: الأهم ثم الأقرب للمسار، بدون تداخل، وتزيد مع التقريب */
   const way=[...gone.filter((_,i)=>i%3===0),...rest.filter((_,i)=>i%3===0)].map(S);for(const q of[...gone,...rest,...next.flat()])used.push([...S(q),14,14]);
