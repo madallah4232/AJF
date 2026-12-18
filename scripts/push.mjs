@@ -12,6 +12,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
 
+import { trusted } from "./gate.mjs";
 import { makeDuty } from "./duty.mjs";
 import { makeRotation } from "./rotation.mjs";
 import { makeWd } from "./wdnotify.mjs";
@@ -60,42 +61,37 @@ export function depMin(f, state) {
 }
 export const impossibleLand = (f, state, t) => { const dm = depMin(f, state), m = toMin(String(t || "").replace(/[~@]/g, "")); return dm != null && m != null && wrap(m - (dm - 10)) >= 0; };
 const landed = (f, state) => (state.ata || {})[f.ino] || ((state.fr || {})[f.ino] && state.fr[f.ino].s === "landed");
-// المرحلة الحالية لرحلة وصول، أو null
+// المرحلة الحالية لرحلة وصول، أو null. كل الأوقات من بوابة المراجعة فقط (gate.mjs): غير مؤكد = ما ينرسل شي
 export function stageOf(f, state, nowMin) {
-  const fr = (state.fr || {})[f.ino], ata = (state.ata || {})[f.ino];
+  const fr = (state.fr || {})[f.ino], ata = String((state.ata || {})[f.ino] || "");
   if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
-  if (ata || (fr && fr.s === "landed" && fr.t)) {
-    const raw = String(ata || fr.t), t = raw.replace(/[~@]/g, ""), m = toMin(t);
+  const m = trusted(f.ino, state);
+  if (ata && !/[~≈]/.test(ata)) { // هبوط فعلي: مرصود على الأرض أو سجّله موظف. الهبوط التقديري (~) ما ينرسل عليه تنبيه
     if (m == null || wrap(nowMin - m) > 20 || wrap(nowMin - m) < -5) return null; // هبوط قديم (مثلاً بعد إعادة تشغيل الوسيط)
-    if (impossibleLand(f, state, t)) return null; // هبوط بعد إقلاع رحلة المغادرة = غلط (مثل SV1382 «19:12» والمغادرة أقلعت 19:14)
-    return { stage: "land", t, approx: raw.startsWith("~") };
+    if (impossibleLand(f, state, fmt(m))) return null; // هبوط بعد إقلاع رحلة المغادرة = غلط
+    return { stage: "land", t: fmt(m) };
   }
-  const airborne = (fr && fr.s === "departed") || (state.air || {})[f.ino];
-  if (!airborne) return null; // ما أقلعت من مطارها، فما تقدر توصل خلال 10 دقائق
-  const E = etaOf(f, state);
-  if (!E) return null;
-  const left = wrap(E.m - nowMin);
-  if (left < -10 || left > 10) return { stage: "", eta: E.m, live: E.live }; // بعيدة: نتابع الوقت المتوقع بس بدون تنبيه
-  return { stage: left <= 5 ? "5" : "10", t: fmt(E.m), eta: E.m, live: E.live, left: Math.max(1, left) };
+  if (ata || (fr && fr.s === "landed") || m == null) return null;
+  const left = wrap(m - nowMin);
+  if (left < 1 || left > 10) return { stage: "", eta: m, live: true }; // بعيدة: نتابع الوقت بس بدون تنبيه
+  return { stage: left <= 5 ? "5" : "10", t: fmt(m), eta: m, live: true, left };
 }
-// 🛫 أقلعت من محطة القدوم (من جدول FR24 أو أول رصد لها في الجو)، مرة وحدة، وما تنرسل لو باقي أقل من 13 دقيقة على الوصول
+// 🛫 أقلعت من محطة القدوم، مرة وحدة: ننتظر لين يتأكد وقت الوصول (حتى 10 دقائق)، وإذا ما تأكد ينرسل الإقلاع بدون وقت وصول
 export function depOf(f, state, nowMin) {
   if (landed(f, state)) return null;
   const fr = (state.fr || {})[f.ino];
-  if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
-  const dep = fr && fr.s === "departed" && toMin(fr.dep || "");
-  const air = (state.air || {})[f.ino];
-  if (dep == null && !air) return null;
-  if (dep != null && (wrap(nowMin - dep) < 0 || wrap(nowMin - dep) > 40)) return null; // إقلاع قديم (بعد إعادة تشغيل)
-  const E = etaOf(f, state);
-  if (E && wrap(E.m - nowMin) < 13) return null; // قريبة: تنبيه الـ10 دقائق يكفي
-  if (dep == null && !E) return null;
-  return { stage: "dep", dep: dep != null ? fmt(dep) : "", eta: E && !E.off ? fmt(E.m) : "", live: E && E.live }; // off = وقت مشكوك فيه: التنبيه يطلع بدون وقت وصول
+  if (!fr || fr.s !== "departed") return null; // الإقلاع الفعلي المسجّل في FR24 فقط
+  const dep = toMin(fr.dep || "");
+  if (dep == null || wrap(nowMin - dep) < 0 || wrap(nowMin - dep) > 40) return null; // إقلاع قديم (بعد إعادة تشغيل)
+  const m = trusted(f.ino, state);
+  if (m == null && wrap(nowMin - dep) < 10) return null;
+  if (m != null && wrap(m - nowMin) < 13) return null; // قريبة: تنبيه الـ10 دقائق يكفي
+  return { stage: "dep", dep: fmt(dep), eta: m != null ? fmt(m) : "", live: true };
 }
 function payload(f, s, iso) {
   const head = `${f.ino} من ${f.from}`;
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
-  const ap = s.live === false ? "≈" : ""; // تقدير FR24 بدون رصد حي
+  const ap = "≈"; // أي وقت متوقع تقديري (بفارق 5 دقائق كحد أقصى بين المصدرين)
   let title = (s.stage === "land" ? "🛬 " : "✈️ ") + head, body;
   if (s.stage === "land") body = s.approx ? `هبطت تقريباً الساعة ${s.t}${next}` : `هبطت الساعة ${s.t}${next}`; // بدون عبارات داخلية (انقطاع الرصد) — ما تفيد الموظف (17 ديسمبر)
   else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }

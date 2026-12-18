@@ -6,8 +6,9 @@
 // - الفعلي يتقدّم دائماً: إقلاع/وصول فعلي ← متوقع وهي في الجو ← حساب من المجدول.
 // - بعد ما تقلع للجوف: الوصول من الرصد الحي (نفس تنبيهات الوصول)، ونكمل نحسب إقلاعها من الجوف = أكبر من (STD، الوصول + 40/60).
 import { execFileSync } from "node:child_process";
+import { trusted } from "./gate.mjs";
 
-const OWNER = "15024232";
+const OWNER = "15024232", PRE_TAKEOFF = false;
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
 const pad = (n) => String(n).padStart(2, "0");
 const hm = (u) => { const d = new Date(u * 1000 + 3 * 3600e3); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); };
@@ -192,13 +193,14 @@ export function makeRotation({ rpc, wp, etaOf }) {
       const depLine = p.etd ? `\nالإقلاع المتوقع إلى ${p.dest} ≈${hm(p.etd)}${p.ddelay > 0 ? ` بدل ${hm(p.std)} (+${p.ddelay} د)` : " (على الموعد)"}` : "";
       if (!p.airborne) {
         // قبل إقلاعها للجوف: تنبيه عند كل 15 دقيقة تأخير وصول جديدة
-        if (p.delay < 15) continue;
+        // ⛔ (18 ديسمبر) موقوف: قبل الإقلاع الوقت ما يمكن تأكيده (XY149: توقعنا 19:37 ووصولها ~19:11). التنبيه يطلع بعد الإقلاع وتأكيد الوقت
+        if (!PRE_TAKEOFF || p.delay < 15) continue;
         const lvl = Math.floor(p.delay / 15) * 15;
         await send("ROT" + f.ino, lvl, `🔮 توقع تأخير ${f.ino} من ${f.from}`,
           `الطائرة ${reg}${prevs.length ? " متأخرة اليوم:\n" + prevs.join("\n") : ""}\nالوصول المتوقع للجوف ≈${hm(p.eta)} بدل ${hm(p.sta)} (+${p.delay} د)${depLine}`, N, f);
       } else {
         // في الجو للجوف: نكمل الربط لإقلاعها من الجوف — تنبيه لو تأخر الإقلاع 15 دقيقة أو أكثر (كل 15 جديدة)
-        if (p.ddelay < 15) continue;
+        if (p.ddelay < 15 || trusted(f.ino, state) == null) continue; // بوابة المراجعة
         const lvl = Math.floor(p.ddelay / 15) * 15;
         await send("ROTD" + f.ino, lvl, `🔮 توقع تأخير إقلاع ${p.O ? p.O.no : f.n} إلى ${p.dest}`,
           `الطائرة ${reg} في الجو من ${f.from} وتصل الجوف ≈${hm(p.eta)}${depLine}`, N, f);

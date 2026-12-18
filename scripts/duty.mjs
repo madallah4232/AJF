@@ -7,6 +7,7 @@
 const SHIFT = { A: [360, 840], B: [780, 1260], C: [960, 1440] };
 const KSA = new Set(["RUH", "JED", "DMM", "MED", "AHB", "TIF", "TUU", "GIZ", "ELQ", "HAS", "TAB", "AJF", "RAE", "URY", "EAM", "ABT", "BHH", "DWD", "KMX", "WAE", "ULH", "AQI", "YNB", "EJH", "SHW", "HOF", "NUM", "RSI", "AKH"]);
 
+import { trusted } from "./gate.mjs";
 const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
@@ -32,10 +33,7 @@ function windowOf(f, st) {
   const s0 = sta != null ? sta : std - ground(f);
   const sched = [s0, Math.max(std, s0 + ground(f))];
   let arr = null, sure = false;
-  const ata = (st.ata || {})[f.ino];
-  if (ata) { arr = toMin(String(ata).replace(/[~@]/g, "")); sure = true; }
-  else if (a && a.s === "landed" && a.t) { arr = toMin(a.t); sure = true; }
-  else if (a && a.s === "departed" && a.t) { arr = toMin(a.t); sure = true; }
+  arr = trusted(f.ino, st); sure = arr != null; // بوابة المراجعة (gate.mjs): وصول غير مؤكد ما ينبني عليه تداخل ولا إقفال
   if (arr != null && sta != null && arr < sta - 720) arr += 1440;
   if (!sure || arr == null) return { sched, act: sched, late: false, std };
   const dep = Math.max(std, arr + ground(f));

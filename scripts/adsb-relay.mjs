@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync, execFileSync } from "node:child_process";
 import { pushTick } from "./push.mjs";
+import { review } from "./gate.mjs";
 
 const html = readFileSync("index.html", "utf8");
 const grab = (re) => { const m = html.match(re); if (!m) throw new Error("parse " + re); return m[0]; };
@@ -139,7 +140,7 @@ while (Date.now() - t0 < RUN_MS) {
     if (w.kind === "in") {
       if (alt > 3000) S.air[w.no] = 1;
       // الوقت المتوقع من آخر رصد حي — يبقى صالح حتى لو انقطعت الإشارة (الحساب من وقت الرصد نفسه)
-      if (!S.ata[w.no] && alt > 0 && gs > 80 && loop - seenMs < 180e3) (S.eta = S.eta || {})[w.no] = { t: fmt(Math.round(tl + etaLeft(d, gs, alt))), at: Math.round(seenMs / 1000), d: Math.round(d) };
+      if (!S.ata[w.no] && alt > 0 && gs > 80 && loop - seenMs < 180e3) (S.eta = S.eta || {})[w.no] = { ...(S.eta || {})[w.no], t: fmt(Math.round(tl + etaLeft(d, gs, alt))), at: Math.round(seenMs / 1000), d: Math.round(d), up: d > 200 && alt < 28000 };
       if (S.air[w.no] && d < 12 && (a.alt_baro === "ground" || (alt < 800 && gs < 100))) { S.ata[w.no] = fmt(tl); const E = (S.eta || {})[w.no]; if (E) console.log(`eta-check ${w.no} المتوقع ${E.t} (على بعد ${E.d} كم) · الهبوط ${S.ata[w.no]}`); } // على الأرض في الجوف
       else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
     } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
@@ -168,6 +169,8 @@ while (Date.now() - t0 < RUN_MS) {
     const off = !!e.ft && Math.abs(((toMin(E.t) - toMin(e.ft)) % 1440 + 2160) % 1440 - 720) > 20;
     if (off && !E.off) console.log(`eta-guard ${no} حسابنا ${E.t} و FR24 ${e.ft} — موقوف`);
     E.off = off;
+    const was = E.ok; review(E, e.ft, no); // ✅ بوابة المراجعة (gate.mjs): مؤكد أو لا
+    if (!!was !== !!E.ok) console.log(`gate ${no} ${E.ok ? "✅ مؤكد" : "⛔ غير مؤكد"} حسابنا ${E.t} و FR24 ${e.ft || "—"}`);
     if (!off && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
   const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);

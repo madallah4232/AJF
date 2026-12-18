@@ -2,6 +2,7 @@
 // 1) أول ما يعتمد المشرف توزيع اليوم (أو بكرة): «تم توزيعك على رحلة SV1383» — بدون بوابة (قابلة للتغيير)
 // 2) لو تأخرت رحلته (من وصول الطائرة + الوقت الأرضي، نفس قاعدة لوحة FIDS) أو ألغيت: تنبيه له
 // 🧪 TEST: كل التنبيهات تروح للمالك فقط (15024232) وعليها اسم الموظف المقصود، لين يعتمدها ويعمّمها
+import { trusted } from "./gate.mjs";
 const TEST = false; // معمّم للجميع (17 ديسمبر)
 const OWNER = "15024232";
 const pad = (n) => String(n).padStart(2, "0");
@@ -44,8 +45,7 @@ export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf }) {
     if (ifr && ifr.s === "canceled") return { cxl: true };
     let arr = null;
     const ata = (st.ata || {})[f.ino] || (ifr && ifr.s === "landed" && ifr.t);
-    if (ata) arr = toMin(String(ata).replace(/[~@]/g, ""));
-    else if ((ifr && ifr.s === "departed") || (st.air || {})[f.ino]) { const E = etaOf(f, st); if (E && !E.off) arr = E.m; }
+    if (ata || (ifr && ifr.s === "departed")) arr = trusted(f.ino, st); // بوابة المراجعة: وقت غير مؤكد = بدون تنبيه تأخير
     if (arr == null || std == null) return null;
     const door = std + Math.max(0, wrap(arr + gtOf(f.n) - std));
     return { m: door, late: door - std };
