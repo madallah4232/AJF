@@ -1390,15 +1390,14 @@ const C={sv:"#2fbf8f",f3:"#ff5c8a",xy:"#2bc4d8",np:"#5b8cff",sm:"#c9a227"};
 /* رحلة تجريبية مؤقتة لاختبار MVT ناس (ملغاة) — تظهر في يومها فقط. احذف هذا السطر بعد الاختبار */
 const TEST_DAY="2026-11-12",TEST_FL={airline:"طيران ناس",no:"XY150",inNo:"XY149",inArr:"20:05",dest:"الرياض",iata:"RUH",time:"20:45",dur:95,days:[4],c:C.xy,note:"رحلة تجريبية لاختبار MVT"};
 /* days: 0=Sun..6=Sat · start/until: ISO dates · est: time not confirmed */
+/* نسخة احتياطية من جدول SCHED (19 ديسمبر) — تُستخدم فقط لو تعذّر جدول Google Sheet */
 const FLIGHTS=[
- {airline:"إير كايرو",no:"SM322",inNo:"SM321",inArr:"08:00",inAlt:{2:"09:15"},dest:"القاهرة",iata:"CAI",time:"09:00",dur:105,days:[2,4,6],c:C.sm,alt:{2:"10:15"},note:"الثلاثاء الإقلاع 10:15، الخميس والسبت 09:00. رحلات 27 و29 أكتوبر طارت فعلياً."},
- {airline:"السعودية",no:"SV8383",inNo:"SV8382",inArr:"09:00",dest:"جدة",iata:"JED",time:"09:45",dur:110,days:[4,6],c:C.sv,note:"رحلة صباحية، طارت فعلياً 24 و29 أكتوبر."},
- {airline:"فلاي أديل",no:"F3254",inNo:"F3253",inArr:"17:20",dest:"الرياض",iata:"RUH",time:"18:00",dur:100,days:[1,2,4,6],start:"2026-12-01",est:true,c:C.f3,note:"متوقفة حتى نهاية نوفمبر (بلاغ المشرف 15 نوفمبر: لا رحلات لأديل من الجوف حتى آخر نوفمبر). العودة من 1 ديسمبر غير مؤكدة، تُراجَع قبلها."},
- {airline:"السعودية",no:"SV8035",inNo:"SV8034",inArr:"17:40",dest:"القصيم",iata:"ELQ",time:"18:40",dur:75,days:[0,1,2,3,4,5,6],until:"2026-11-30",c:C.sv,note:"يومية، طارت كل أيام الأسبوع الماضي. الخط ينتهي حسب الجدول في 30 نوفمبر."},
- {airline:"السعودية",no:"SV1383",inNo:"SV1382",inArr:"18:25",dest:"جدة",iata:"JED",time:"19:15",dur:110,days:[0,1,2,3,4,5,6],c:C.sv,note:"يومية ومؤكدة، الوصول 21:05."},
- {airline:"طيران ناس",no:"XY150",inNo:"XY149",inArr:"20:05",dest:"الرياض",iata:"RUH",time:"20:45",dur:95,days:[0,1,2,3,4,5,6],start:"2026-12-01",est:true,c:C.xy,note:"متوقفة حتى نهاية نوفمبر (بلاغ المشرف 15 نوفمبر: لا رحلات لناس من الجوف حتى آخر نوفمبر). العودة من 1 ديسمبر غير مؤكدة، تُراجَع قبلها."},
- {airline:"طيران النيل",no:"NP110",inNo:"NP109",inArr:"21:00",inAltNo:{4:"NP119"},dest:"القاهرة",iata:"CAI",time:"22:00",dur:115,days:[1,3,4,6],c:C.np,altNo:{4:"NP120"},note:"الخميس برقم NP120 وباقي الأيام NP110. طارت 26 و28 و29 أكتوبر."},
- {airline:"إير كايرو",no:"SM324",inNo:"SM323",inArr:"21:30",dest:"سوهاج",iata:"HMB",time:"22:30",dur:120,days:[5],c:C.sm,note:"أسبوعية كل جمعة، وجهتها سوهاج."}
+ {airline:"إير كايرو",no:"SM322",inNo:"SM321",inArr:"08:00",inAlt:{2:"09:15"},dest:"القاهرة",iata:"CAI",time:"09:00",dur:105,days:[2,4,6],alt:{2:"10:15"},c:C.sm},
+ {airline:"السعودية",no:"SV1392",inNo:"SV1393",inArr:"06:35",dest:"الرياض",iata:"RUH",time:"07:25",dur:100,days:[0,1,2,3,4],start:"2026-12-20",until:"2026-12-31",extra:["2026-12-26"],cxl:["2026-12-27"],c:C.sv},
+ {airline:"طيران ناس",no:"XY150",inNo:"XY149",inArr:"13:55",dest:"الرياض",iata:"RUH",time:"14:50",dur:95,days:[0,1,2,3,4,6],extra:["2026-12-18"],dt:{"2026-12-18":{t:"19:35",ia:"18:35"}},c:C.xy},
+ {airline:"فلاي أديل",no:"F3254",inNo:"F3253",inArr:"17:20",dest:"الرياض",iata:"RUH",time:"18:00",dur:100,days:[0,3,4,6],start:"2026-12-09",until:"2026-12-31",c:C.f3},
+ {airline:"السعودية",no:"SV1383",inNo:"SV1382",inArr:"18:25",dest:"جدة",iata:"JED",time:"19:15",dur:110,days:[0,1,2,3,4,5,6],c:C.sv},
+ {airline:"طيران النيل",no:"NP110",inNo:"NP109",inArr:"21:00",inAltNo:{4:"NP119"},dest:"القاهرة",iata:"CAI",time:"22:00",dur:115,days:[1,3,4,6],altNo:{4:"NP120"},alt:{6:"23:15"},inAlt:{6:"22:15"},cxl:["2026-12-16"],dt:{"2026-12-19":{t:"22:00",ia:"21:00"}},c:C.np}
 ];
 /* الجدول من Google Sheet (تبويب SCHED، الخلية A2 = JSON) — تحدّثه المهمة اليومية.
    أي بيانات ناقصة أو غير صالحة تُرفض كاملة ويبقى الجدول المدمج أعلاه (أو آخر نسخة صالحة محفوظة) */
@@ -1753,7 +1752,7 @@ async function adsb(cs){
   for(const u of["https://api.adsb.lol/v2/callsign/","https://api.airplanes.live/v2/callsign/"]){
     try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),6000);
       const r=await fetch(u+cs,{signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;
-      const j=await r.json();const a=(j.ac||j.aircraft||[])[0];if(a&&a.lat!=null)return a}catch(e){}
+      const j=await r.json();const a=(j.ac||j.aircraft||[])[0];if(a&&a.lat!=null&&(a.seen_pos??a.seen??0)<180)return a}catch(e){}/* موقع أقدم من 3 دقائق ما يُعتمد */
   }
   return null;
 }
@@ -1784,7 +1783,12 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
   const depL=LV[f.n],inL=f.ino&&LV[f.ino];
   const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&(nowM<toMin(f.t)||!!(inL&&["delayed","departed"].includes(inL.s)));
   const from=useIn?(AP[f.iata]?f.iata:"AJF"):"AJF",to=useIn?"AJF":f.iata;
-  const leg={no:useIn?f.ino:f.n,from,to,std:useIn?fmt(toMin(f.ia)-f.dur):f.t,sta:useIn?f.ia:arrival(f,date).ksa,live:useIn?inL:depL};
+  const leg={no:useIn?f.ino:f.n,from,to,std:useIn?fmt(toMin(f.ia)-f.dur):f.t,sta:useIn?f.ia:arrival(f,date).ksa,
+    /* الحالة تُقرأ من جديد مع كل تحديث (كانت تنحفظ لحظة فتح الشاشة، فتبقى «لم تقلع» لو وصلت بيانات الإقلاع بعدها) */
+    get live(){const L=yLive?LVof(date).flights:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{},x=L[useIn?f.ino:f.n];
+      if(useIn&&!yLive&&!(x&&["departed","landed","canceled","diverted"].includes(x.s))&&RELAY&&RELAY.date===iso(TODAY)){const r=RELAY.rot&&RELAY.rot[f.ino],l=r&&Array.isArray(r.legs)&&r.legs[r.legs.length-1];
+        if(l&&l.to==="AJF"&&l.rd){const u=l.ra||r.eta||l.pa;if(u)return{s:l.ra?"landed":"departed",t:fmt(Math.floor(((u+10800)%86400)/60)),note:""}}}
+      return x}};
   $("trkT").textContent=(useIn?"وصول ":"")+leg.no+" · "+(ORIGIN[from]||from)+" ← "+(ORIGIN[to]||to);
   $("trkS").textContent=f.airline+" · "+DAYS[date.getUTCDay()]+" "+dLabel(date);
   $("trkA").textContent=from;$("trkB").textContent=to;
@@ -1889,7 +1893,9 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     return true;
   };
   const update=async()=>{
-    const live=isToday?await adsb(callsign(leg.no)):null;
+    let live=isToday?await adsb(callsign(leg.no)):null;
+    /* إشارة «على الأرض» بعيدة عن الوجهة بعد تأكيد الإقلاع = إشارة قديمة من مطار الإقلاع: نتجاهلها (وقت Off-block المعتمد @ مو إقلاع، فيبقى التدرّج ظاهر) */
+    if(live&&live.alt_baro==="ground"&&distKm([live.lat,live.lon],B)>=15){const s0=leg.live;if(s0&&s0.s==="departed"&&(useIn||!String(s0.t||"").startsWith("@")))live=null}
     if(live){
       const pos=[live.lat,live.lon],rem=distKm(pos,B),pct=Math.max(0,Math.min(1,1-rem/total));
       const gs=live.gs?Math.round(live.gs*1.852):null,gsK=live.gs||0;

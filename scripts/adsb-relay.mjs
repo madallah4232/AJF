@@ -2,13 +2,15 @@
 // يكتب adsb.json في فرع live كل ~30 ثانية + جدول FR24 الفعلي (fr) كل دقيقة، ويرصد وقت الهبوط الفعلي (ATA) والإقلاع (ATD) في الجوف.
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync, execFileSync } from "node:child_process";
-import { pushTick } from "./push.mjs";
+import { pushTick, loadSched } from "./push.mjs";
 import { review } from "./gate.mjs";
 
 const html = readFileSync("index.html", "utf8");
 const grab = (re) => { const m = html.match(re); if (!m) throw new Error("parse " + re); return m[0]; };
 const C = Function(grab(/const C=\{[^}]*\};/) + "return C;")();
-const FLIGHTS = Function("C", grab(/const FLIGHTS=\[[\s\S]*?\n\];/) + "return FLIGHTS;")(C);
+// (19 ديسمبر) الجدول الحي من Google Sheet (نفس جدول التطبيق والتنبيهات) يتقدّم على النسخة المدمجة في index.html.
+// كان الوسيط يراقب بالنسخة المدمجة القديمة: XY149 كانت فيها 20:05 وهي 13:55، فما انرصدت رحلتها أبداً.
+let FLIGHTS = Function("C", grab(/const FLIGHTS=\[[\s\S]*?\n\];/) + "return FLIGHTS;")(C);
 const ICAO = Function(grab(/const ICAO=\{[^}]*\};/) + "return ICAO;")();
 const AJF = [29.7851, 40.1];
 const RUN_MS = (+process.env.RUN_MIN || 175) * 60e3, STEP = 30e3, t0 = Date.now();
@@ -103,6 +105,11 @@ try {
 let lastOut = "", nearPrev = false;
 while (Date.now() - t0 < RUN_MS) {
   const loop = Date.now(), N = riyadh();
+  try {
+    const F = await loadSched(null);
+    const ok = F && F.every((f) => f && f.no && Array.isArray(f.days) && /^\d{1,2}:\d{2}$/.test(f.time || "") && f.dur > 0);
+    if (ok && F !== FLIGHTS) { FLIGHTS = F; console.log("sched: من Google Sheet —", flightsOn(N.iso, N.dow).map((f) => `${f.ino} ${f.ia}/${f.n} ${f.t}`).join(" · ")); }
+  } catch (e) { console.log("sched:", e.message); }
   // منتصف الليل: بيانات أمس تنتقل لـ prev عشان الرحلات المتأخرة تكمل مراقبتها بعد 12
   if (state.date !== N.iso) state = { date: N.iso, ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {}, rot: {}, regx: {}, prev: state.date === Y0().iso ? prevOf(state) : state.prev };
   state.rot = state.rot || {}; state.regx = state.regx || {};
@@ -116,7 +123,7 @@ while (Date.now() - t0 < RUN_MS) {
   for (const f of flightsOn(N.iso, N.dow)) {
     const li = f.ino && late(state.fr, f.ino), lo = late(state.fr, f.n) || li;
     const ia = f.ia && toMin(f.ia), eta = li && li.t ? Math.max(ia, tMin(li.t, ia)) : ia;
-    if (f.ino && f.ia && !state.ata[f.ino] && N.mins >= ia - 200 && (N.mins <= eta + 90 || li)) want.push({ no: f.ino, kind: "in" });
+    if (f.ino && f.ia && !state.ata[f.ino] && (N.mins >= ia - 200 || (li && li.s === "departed")) /* أقلعت فعلياً = تُراقب مهما كان موعدها في الجدول */ && (N.mins <= eta + 90 || li)) want.push({ no: f.ino, kind: "in" });
     if (N.mins >= toMin(f.t) - 40 && (N.mins <= toMin(f.t) + f.dur + 30 || (lo && !state.atd[f.n] && N.mins <= toMin(f.t) + 600))) want.push({ no: f.n, kind: "out" });
   }
   // رحلات أمس اللي عدّت منتصف الليل وهي متأخرة أو في الجو
