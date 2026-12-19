@@ -31,7 +31,8 @@ export function trusted(no, state, nowS = Date.now() / 1000) {
 // غير موجود في الجدول، راحة، إجازة/انتداب، أو مشال من توزيع اليوم = ما يوصله شي. لو تعذّرت قراءة الجدول ما ينرسل شي (إعادة المحاولة بالدورة الجاية).
 // ساعات الشفتات (جدول عمل ديسمبر 2026): A 06:00–14:00، B 13:00–21:00، C 16:00–00:00
 export const SHIFT = { A: [360, 840], B: [780, 1260], C: [960, 1440] };
-const ALWAYS = new Set(["15002039"]);          // مستثنى: توصله كل الرحلات حتى خارج دوامه
+export const OWNER = "15024232";               // المالك: توصله كل التنبيهات دائماً (وتنبيهات المشرفين والتوزيع) لمتابعة الأخطاء
+const ALWAYS = new Set([OWNER, "15002039"]);   // مستثنى: توصله كل الرحلات حتى خارج دوامه
 const ONLY = { "11023088": /^SV/ };            // توصله رحلات السعودية فقط (وفي شفته)
 export const airlineOk = (emp, ...nos) => { const r = ONLY[String(emp)]; return !r || nos.some((n) => r.test(String(n || ""))); };
 export const always = (emp) => ALWAYS.has(String(emp));

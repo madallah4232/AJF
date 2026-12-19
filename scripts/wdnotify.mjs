@@ -2,9 +2,8 @@
 // 1) أول ما يعتمد المشرف توزيع اليوم (أو بكرة): «تم توزيعك على رحلة SV1383» — بدون بوابة (قابلة للتغيير)
 // 2) لو تأخرت رحلته (من وصول الطائرة + الوقت الأرضي، نفس قاعدة لوحة FIDS) أو ألغيت: تنبيه له
 // 🧪 TEST: كل التنبيهات تروح للمالك فقط (15024232) وعليها اسم الموظف المقصود، لين يعتمدها ويعمّمها
-import { trusted, airlineOk, onLeave } from "./gate.mjs";
+import { trusted, airlineOk, onLeave, OWNER } from "./gate.mjs";
 const TEST = false; // معمّم للجميع (17 ديسمبر)
-const OWNER = "15024232";
 const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
@@ -24,12 +23,13 @@ export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf, aud }) {
   async function send(day, key, stage, emp, title, body, ttl) {
     if (!(await rpc("ajf_push_claim", { p_day: day, p_flight: key, p_stage: stage }).catch(() => false))) return;
     const to = TEST ? OWNER : String(emp);
-    const subs = (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === to);
+    const subs = (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === to || String(s.emp) === OWNER); // + نسخة للمالك للمتابعة
     const t = TEST ? `🧪 ${names[emp] || emp} · ${title}` : title;
-    const msg = JSON.stringify({ title: t, body, tag: "ajf-wd-" + emp + "-" + key, url: "./" });
+    const J = (title) => JSON.stringify({ title, body, tag: "ajf-wd-" + emp + "-" + key, url: "./" });
+    const msg = J(t), copy = J(`👁 ${names[emp] || emp} · ${title}`);
     let ok = 0;
     await Promise.all(subs.map(async (s) => {
-      try { await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("wd" + emp).replace(/[^A-Za-z0-9]/g, "").slice(0, 32) }); ok++; }
+      try { await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, String(s.emp) === to ? msg : copy, { TTL: ttl, urgency: "high", topic: ("wd" + emp).replace(/[^A-Za-z0-9]/g, "").slice(0, 32) }); ok++; }
       catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await rpc("ajf_push_drop", { p_endpoint: s.endpoint }).catch(() => {}); else console.log("wd: send", e.statusCode || e.message); }
     }));
     console.log(`wd: ${key} ${stage} → ${names[emp] || emp}${TEST ? " (تجربة للمالك)" : ""} ${ok}/${subs.length}`);

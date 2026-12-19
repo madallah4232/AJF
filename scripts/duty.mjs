@@ -5,7 +5,7 @@
 
 const KSA = new Set(["RUH", "JED", "DMM", "MED", "AHB", "TIF", "TUU", "GIZ", "ELQ", "HAS", "TAB", "AJF", "RAE", "URY", "EAM", "ABT", "BHH", "DWD", "KMX", "WAE", "ULH", "AQI", "YNB", "EJH", "SHW", "HOF", "NUM", "RSI", "AKH"]);
 
-import { trusted, SHIFT, always, airlineOk } from "./gate.mjs";
+import { trusted, SHIFT, OWNER, always, airlineOk } from "./gate.mjs";
 const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
@@ -38,7 +38,7 @@ function windowOf(f, st) {
 }
 const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720;
 // 🧪 تجريبي (14 ديسمبر): تنبيه الترحيل وتذكير التقرير اليومي يروحون للمالك فقط وعليها اسم المشرف المقصود، لين يعتمدها
-const TEST_NEW = false /* معمّم للمشرفين على رأس العمل (17 ديسمبر) */, OWNER = "15024232";
+const TEST_NEW = false /* معمّم للمشرفين على رأس العمل (17 ديسمبر) */;
 const ov = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
 
 export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
@@ -78,7 +78,7 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
     if (Date.now() - last < 50e3) return; last = Date.now();
     const D = cache = await aud.load(N.iso); if (!D) return;
     const duty = Object.fromEntries(D.sups.map((s) => [String(s.emp), D.duty[String(s.emp)]]).filter((x) => x[1])); // المشرفين على رأس العمل
-    const sup = (nos, ...ms) => D.sups.map((s) => String(s.emp)).filter((e) => always(e) || (duty[e] && airlineOk(e, ...nos) && covers(duty[e], ...ms)));
+    const sup = (nos, ...ms) => [...new Set([OWNER, ...D.sups.map((s) => String(s.emp))])].filter((e) => always(e) || (duty[e] && airlineOk(e, ...nos) && covers(duty[e], ...ms)));
     const L = departures(F, N.iso, N.dow).map((f) => ({ f, w: windowOf(f, st) })).filter((x) => x.w);
 
     // 🔒 إقفال الكاونتر: قبل الإقلاع بـ60 دقيقة (أديل 45). لو الرحلة متأخرة بوصول مؤكد، من وقت الإقلاع الجديد
@@ -120,7 +120,7 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
     for (const [sh, [, end]] of Object.entries(SHIFT)) {
       const at = end - 30, late = N.mins - at;
       if (late < 0 || late > 5) continue;
-      const emps = Object.keys(duty).filter((e) => duty[e] === sh && airlineOk(e)); // مو تنبيه رحلة: ما يروح للي محدد له شركة معيّنة
+      const emps = [...new Set([OWNER, ...Object.keys(duty)])].filter((e) => e === OWNER || (duty[e] === sh && airlineOk(e))); // مو تنبيه رحلة: ما يروح للي محدد له شركة معيّنة
       await sendT(N, "RPT", sh, emps, "📝 مراجعة التقرير اليومي", `باقي نصف ساعة على نهاية الوردية ${sh} (${fmt(end)}) — راجع التقرير اليومي قبل التسليم`, { tag: "ajf-rpt-" + N.iso + sh, url: "./" }, 1800);
     }
     // ⚠️ تداخل: رحلتين على الأرض بنفس الوقت بسبب تأخير مؤكد (مو موجود في الجدول المعتاد)، مرة وحدة لكل زوج
