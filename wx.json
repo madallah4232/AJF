@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-19T23:01:22Z",
+  "fetched": "2026-12-19T23:21:35Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-19T11:12:37.586Z",
-      "bulletinTime": "2026-12-19T11:00:00.000Z",
-      "issueTime": "2026-12-19T11:00:00.000Z",
-      "validTimeFrom": 1797681600,
-      "validTimeTo": 1797789600,
-      "rawTAF": "TAF OESK 191100Z 1912/2018 05008KT CAVOK BECMG 1920/1922 15006KT 7000 NSC PROB40 TEMPO 1922/2005 3000 BR",
+      "dbPopTime": "2026-12-19T23:19:15.297Z",
+      "bulletinTime": "2026-12-19T23:00:00.000Z",
+      "issueTime": "2026-12-19T23:00:00.000Z",
+      "validTimeFrom": 1797724800,
+      "validTimeTo": 1797832800,
+      "rawTAF": "TAF OESK 192300Z 2000/2106 12008KT 7000 NSC TEMPO 2000/2007 3000 BR PROB30 TEMPO 2000/2004 0500 FG",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,40 +86,13 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1797681600,
-          "timeTo": 1797710400,
+          "timeFrom": 1797724800,
+          "timeTo": 1797832800,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 50,
+          "wdir": 120,
           "wspd": 8,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": "6+",
-          "altim": null,
-          "vertVis": null,
-          "wxString": "NSW",
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "NSC",
-              "base": null,
-              "type": null
-            }
-          ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797710400,
-          "timeTo": 1797789600,
-          "timeBec": 1797717600,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": 150,
-          "wspd": 6,
           "wgst": null,
           "wshearHgt": null,
           "wshearDir": null,
@@ -127,7 +100,7 @@
           "visib": 4.35,
           "altim": null,
           "vertVis": null,
-          "wxString": "NSW",
+          "wxString": null,
           "notDecoded": null,
           "clouds": [
             {
@@ -140,11 +113,11 @@
           "temp": []
         },
         {
-          "timeFrom": 1797717600,
-          "timeTo": 1797742800,
+          "timeFrom": 1797724800,
+          "timeTo": 1797750000,
           "timeBec": null,
           "fcstChange": "TEMPO",
-          "probability": 40,
+          "probability": null,
           "wdir": null,
           "wspd": null,
           "wgst": null,
@@ -155,6 +128,27 @@
           "altim": null,
           "vertVis": null,
           "wxString": "BR",
+          "notDecoded": null,
+          "clouds": [],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1797724800,
+          "timeTo": 1797739200,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": 30,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 0.31,
+          "altim": null,
+          "vertVis": null,
+          "wxString": "FG",
           "notDecoded": null,
           "clouds": [],
           "icgTurb": [],
