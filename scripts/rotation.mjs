@@ -116,7 +116,7 @@ export function predict(f, iso, reg, legs, live) {
 }
 
 const tried = {};
-export function makeRotation({ rpc, wp, etaOf }) {
+export function makeRotation({ rpc, wp, etaOf, aud }) {
   let probed = false;
   // (14 ديسمبر) منع تكرار 🔮: التوقع يتذبذب (90 → 45 → 30 → 15 خلال دقائق) وكل مستوى كان ينرسل.
   // الحين: زيادة التأخير تنرسل إذا مضت 15 دقيقة على آخر تنبيه أو زاد 30 د فأكثر؛ التحسّن ينرسل فقط إذا نقص 30 د فأكثر ومضت 20 دقيقة.
@@ -133,7 +133,7 @@ export function makeRotation({ rpc, wp, etaOf }) {
   const send = async (key, lvl, title, body, N, f) => {
     if (/^ROT/.test(key) && S0) { if (quiet(key, lvl)) return; }
     if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: key, p_stage: String(lvl) }).catch(() => false))) return;
-    const subs = await rpc("ajf_push_targets_emp"); // معمّم للجميع (17 ديسمبر)
+    const subs = await aud.subsFor(f, S0, N.iso); // اللي على الدوام والرحلة في شفته فقط (19 ديسمبر)
     const msg = JSON.stringify({ title, body, tag: "ajf-rot-" + N.iso + "-" + f.ino, url: "./" });
     let ok = 0;
     await Promise.all(subs.map(async (s) => {

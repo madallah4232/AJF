@@ -2,7 +2,7 @@
 // 1) أول ما يعتمد المشرف توزيع اليوم (أو بكرة): «تم توزيعك على رحلة SV1383» — بدون بوابة (قابلة للتغيير)
 // 2) لو تأخرت رحلته (من وصول الطائرة + الوقت الأرضي، نفس قاعدة لوحة FIDS) أو ألغيت: تنبيه له
 // 🧪 TEST: كل التنبيهات تروح للمالك فقط (15024232) وعليها اسم الموظف المقصود، لين يعتمدها ويعمّمها
-import { trusted } from "./gate.mjs";
+import { trusted, airlineOk, onLeave } from "./gate.mjs";
 const TEST = false; // معمّم للجميع (17 ديسمبر)
 const OWNER = "15024232";
 const pad = (n) => String(n).padStart(2, "0");
@@ -13,7 +13,7 @@ const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربع�
 const gtOf = (no) => (/^(SV|XY|F3)/.test(no) ? 40 : 60); // الوقت الأرضي: السعودية وناس وأديل 40، الدولي 60
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 
-export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf }) {
+export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf, aud }) {
   const H = { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) };
   let at = 0, names = {}, namesAt = 0;
   async function cfg(keys) {
@@ -52,6 +52,7 @@ export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf }) {
   }
   return async function wdTick(st, N, F) {
     if (Date.now() - at < 50e3) return; at = Date.now();
+    const D0 = await aud.load(N.iso);
     const d2 = new Date(Date.parse(N.iso + "T12:00:00Z") + 864e5), iso2 = d2.toISOString().slice(0, 10);
     const k1 = "wd_" + N.iso.replace(/-/g, "_"), k2 = "wd_" + iso2.replace(/-/g, "_");
     const C = await cfg(Date.now() - namesAt > 30 * 60e3 ? [k1, k2, "wd_roster"] : [k1, k2]);
@@ -62,8 +63,10 @@ export function makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf }) {
       const dow = new Date(iso + "T12:00:00Z").getUTCDay();
       const FL = flightsOf(F, iso, dow), byN = Object.fromEntries(FL.map((f) => [f.n, f]));
       const day = today ? "اليوم" : "بكرة " + DAYS[dow];
-      for (const [emp, list] of Object.entries(S.f)) {
-        if (!Array.isArray(list) || !list.length) continue;
+      for (const [emp, all] of Object.entries(S.f)) {
+        // التوزيع المعتمد = الموظف على الرحلة. اللي انضافت له إجازة بعد الاعتماد، أو شركة مو مسموحة له: ما يوصله
+        const list = Array.isArray(all) ? all.filter((n) => airlineOk(emp, n)) : [];
+        if (!list.length || !D0 || onLeave(D0, emp, iso)) continue;
         // 1) تنبيه التوزيع — مرة وحدة لكل اعتماد (لو انلغى الاعتماد وتغيّرت رحلاته ينرسل من جديد)
         const fs = list.map((n) => byN[n] ? `${n} (${byN[n].from ? "إلى " + byN[n].from + " · " : ""}الإقلاع ${byN[n].t})` : n);
         const title = list.length === 1 ? `📋 تم توزيعك على رحلة ${list[0]}` : `📋 تم توزيعك على ${list.length === 2 ? "رحلتين" : list.length + " رحلات"}`;

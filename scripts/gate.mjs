@@ -26,3 +26,82 @@ export function trusted(no, state, nowS = Date.now() / 1000) {
   }
   return e != null && (nowS - E.at <= FRESH || E.d <= NEAR_KM) ? e : null;
 }
+
+// 👥 مين يستلم التنبيه (19 ديسمبر، طلب المشرف): فقط الموظف اللي عنده دوام اليوم والرحلة في وقت شفته.
+// غير موجود في الجدول، راحة، إجازة/انتداب، أو مشال من توزيع اليوم = ما يوصله شي. لو تعذّرت قراءة الجدول ما ينرسل شي (إعادة المحاولة بالدورة الجاية).
+// ساعات الشفتات (جدول عمل ديسمبر 2026): A 06:00–14:00، B 13:00–21:00، C 16:00–00:00
+export const SHIFT = { A: [360, 840], B: [780, 1260], C: [960, 1440] };
+const ALWAYS = new Set(["15002039"]);          // مستثنى: توصله كل الرحلات حتى خارج دوامه
+const ONLY = { "11023088": /^SV/ };            // توصله رحلات السعودية فقط (وفي شفته)
+export const airlineOk = (emp, ...nos) => { const r = ONLY[String(emp)]; return !r || nos.some((n) => r.test(String(n || ""))); };
+export const always = (emp) => ALWAYS.has(String(emp));
+const nm = (s) => String(s || "").replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+
+// الشفتات المسؤولة عن الرحلة: اللي تغطي وقتها على الأرض كامل (من الوصول للإقلاع)، وإذا ما فيه شفت يغطيه كامل فاللي يغطي جزء منه.
+// الوقت المؤكد يتقدّم على المجدول؛ رحلة تأخرت بعد منتصف الليل لشفت C
+export function shiftsOf(f, state) {
+  const std = toMin(f.t), g = /^(SV|XY|F3)/.test(f.n || f.ino || "") ? 40 : 60;
+  let sta = toMin(f.ia); if (sta == null) sta = std == null ? null : std - g;
+  if (sta == null) return [];
+  let out = std == null ? sta + g : std; if (out < sta) out += 1440;
+  const pick = (a, d) => {
+    const E = Object.entries(SHIFT), full = E.filter(([, [s, e]]) => a >= s && d < e);
+    return (full.length ? full : E.filter(([, [s, e]]) => Math.min(d, e) > Math.max(a, s))).map(([k]) => k);
+  };
+  const m = trusted(f.ino, state);
+  if (m != null) { const a = sta + diff(m, sta); if (a >= 1440) return ["C"]; const r = pick(a, Math.max(out, a + g)); if (r.length) return r; }
+  return pick(sta, out);
+}
+
+// دوام اليوم من لوحة توزيع العمل (نفس منطق wd.js): { emp: "A"|"B"|"C" }
+export function dutyOf(D, iso) {
+  const V = D.roster, out = {};
+  if (!V) return out;
+  const dow = new Date(iso + "T12:00:00Z").getUTCDay();
+  const base = (V.p || []).map((a) => ({ id: String(a[0]), n: a[1], s: a[2], o: [a[3], a[4]] }));
+  const B = Object.fromEntries(base.map((p) => [p.id, p])), L = V.mo && V.mo[iso.slice(0, 7)]; // جدول الشهر يغلب القائمة الأساسية
+  const P = Array.isArray(L) && L.length ? L.map((a) => ({ id: String(a[0]), n: (B[String(a[0])] && B[String(a[0])].n) || a[1], s: a[2], o: [a[3], a[4]] })) : base;
+  const byId = Object.fromEntries(P.map((p) => [p.id, p])), byName = Object.fromEntries(P.map((p) => [nm(p.n), p]));
+  const S = D.plan && D.plan.g ? D.plan : null;
+  const removed = (id) => !!S && (S.ok ? !Object.values(S.g).some((g) => Array.isArray(g) && g.map(String).includes(id)) : (S.rem || []).map(String).includes(id));
+  for (const e of D.emps) {
+    const p = byId[String(e.emp)] || byName[nm(e.name)];
+    if (!p || !SHIFT[p.s] || dow === p.o[0] || dow === p.o[1]) continue;
+    if (onLeave(D, p.id, iso) || removed(p.id)) continue;
+    out[String(e.emp)] = p.s;
+  }
+  return out;
+}
+// wd.js يحفظ الإجازات بالشكل {l:[...]}
+export function onLeave(D, id, iso) {
+  const w = D.leaves, L = Array.isArray(w) ? w : w && Array.isArray(w.l) ? w.l : (D.roster && D.roster.lv) || [];
+  return L.some((l) => String(l.id) === String(id) && l.from <= iso && (!l.to || iso <= l.to));
+}
+export const mayGet = (emp, f, state, duty) => always(emp) || (airlineOk(emp, f.n, f.ino) && !!duty[String(emp)] && shiftsOf(f, state).includes(duty[String(emp)]));
+
+export function makeAudience({ SB_URL, KEY, rpc }) {
+  const hdr = { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) };
+  const rest = async (path) => { const r = await fetch(SB_URL + "/rest/v1/" + path, { headers: hdr, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(path.split("?")[0] + " " + r.status); return r.json(); };
+  let c = null, at = 0;
+  // يرجع {duty, emps, ...} أو null لو تعذّرت القراءة وما فيه نسخة لنفس اليوم
+  async function load(iso) {
+    if (c && c.iso === iso && Date.now() - at < 2 * 60e3) return c;
+    try {
+      const day = "wd_" + iso.replace(/-/g, "_");
+      const [cfg, emps] = await Promise.all([rest("ajf_cfg?select=k,v&k=in.(wd_roster,wd_leaves," + day + ")"), rest("employees?select=emp,name,is_admin&active=eq.true")]);
+      const C = Object.fromEntries(cfg.map((x) => [x.k, x.v]));
+      if (!C.wd_roster) throw new Error("wd_roster فاضي");
+      const D = { iso, roster: C.wd_roster, leaves: C.wd_leaves || null, plan: C[day] || null, emps };
+      D.duty = dutyOf(D, iso); D.sups = emps.filter((e) => e.is_admin);
+      if (!c || c.iso !== iso) console.log(`aud: ${iso} على الدوام ${Object.keys(D.duty).length} من ${emps.length} · ${Object.keys(SHIFT).map((s) => s + " " + Object.values(D.duty).filter((x) => x === s).length).join(" ")}`);
+      c = D; at = Date.now();
+    } catch (e) { console.log("aud:", e.message); }
+    return c && c.iso === iso ? c : null;
+  }
+  // أجهزة الموظفين المسموح لهم بتنبيه هالرحلة
+  async function subsFor(f, state, iso) {
+    const D = await load(iso); if (!D) return [];
+    return (await rpc("ajf_push_targets_emp")).filter((s) => mayGet(s.emp, f, state, D.duty));
+  }
+  return { load, subsFor };
+}

@@ -12,15 +12,17 @@ const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
 
-import { trusted } from "./gate.mjs";
+import { trusted, makeAudience } from "./gate.mjs";
 import { makeDuty } from "./duty.mjs";
 import { makeRotation } from "./rotation.mjs";
 import { makeWd } from "./wdnotify.mjs";
-let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null, rotTick = null, wdTick = null;
+let wp = null, ready = null, sched = null, schedAt = 0, dutyTick = null, rotTick = null, wdTick = null, aud = null;
 async function init() {
   if (!KEY || !PRIV) { console.log("push: secrets missing, disabled"); return false; }
   try { wp = (await import("web-push")).default; } catch { console.log("push: web-push not installed"); return false; }
   wp.setVapidDetails("https://madallah4232.github.io/AJF/", VAPID_PUBLIC, PRIV);
+  // خادم Apple يقرأ topic كـ base64url: طول من مضاعفات 4 زائد 1 (مثل SV1383CLS) مرفوض بخطأ 400 وما يوصل للآيفون
+  const W = wp; wp = { sendNotification: (s, m, o) => W.sendNotification(s, m, o && o.topic && o.topic.length % 4 === 1 ? { ...o, topic: o.topic.length < 32 ? o.topic + "0" : o.topic.slice(0, -1) } : o) };
   return true;
 }
 async function rpc(fn, args) {
@@ -240,19 +242,22 @@ export async function pushTick(state, N, fallbackFlights) {
     }
     if (!state.rsent || state.rsentDay !== N.iso) { state.rsent = {}; state.rsentDay = N.iso; } // سجل آخر تنبيه 🔮 (منع التكرار)
     const st = man && Object.keys(man).length ? { ...state, ata: { ...(state.ata || {}), ...man } } : state;
+    // 👥 المستلمين: اللي عنده دوام والرحلة في شفته فقط (gate.mjs). بدون جدول دوام ما ينرسل أي تنبيه رحلات
+    aud = aud || makeAudience({ SB_URL, KEY, rpc });
+    if (!(await aud.load(N.iso))) { console.log("aud: جدول الدوام غير متاح، ما ينرسل شي هالمرة"); return; }
     // 🔒 إقفال الرحلات + ⚠️ التداخل ← المشرفين على رأس العمل فقط (scripts/duty.mjs)
-    dutyTick = dutyTick || makeDuty({ SB_URL, KEY, rpc, wp });
+    dutyTick = dutyTick || makeDuty({ SB_URL, KEY, rpc, wp, aud });
     // فقط من جدول Google Sheet الحي — النسخة القديمة داخل index.html ما تُستخدم لتنبيهات الإقفال والتداخل
     if (sched && F === sched) await dutyTick(st, N, F).catch((e) => console.log("duty:", e.message));
     else console.log("duty: جدول Sheet غير متاح، ما فيه تنبيهات إقفال/تداخل هالمرة");
     // 🔮 توقع التأخير المبكر من دوران الطائرة (للمالك فقط — تجريبي)
-    rotTick = rotTick || makeRotation({ rpc, wp, etaOf });
+    rotTick = rotTick || makeRotation({ rpc, wp, etaOf, aud });
     await rotTick(st, N, arrivals(F, N.iso, N.dow)).catch((e) => console.log("rot:", e.message));
     // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
-    wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals });
+    wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals, aud });
     if (sched && F === sched) await wdTick(st, N, F).catch((e) => console.log("wd:", e.message));
     const send = async (f, s, ttl) => {
-      const subs = await rpc("ajf_push_targets"), msg = payload(f, s, N.iso);
+      const subs = await aud.subsFor(f, st, N.iso), msg = payload(f, s, N.iso);
       let ok = 0, gone = 0;
       await Promise.all(subs.map(async (x) => {
         try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
