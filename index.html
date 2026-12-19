@@ -2717,6 +2717,8 @@ async function lcKey2(){if(LCK2)return LCK2;const j=await rpc("ajf_cfg_get",{p_t
   return LCK2=await crypto.subtle.importKey("raw",Uint8Array.from(r,c=>c.charCodeAt(0)),"AES-GCM",false,["decrypt"])}
 async function lcDec2(fn){const k=await lcKey2(),b=new Uint8Array(await (await fetch("forms/"+fn,{cache:"no-cache"})).arrayBuffer());return crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12))}
 async function lcImg2(fn){return LCIMG2[fn]||(LCIMG2[fn]=URL.createObjectURL(new Blob([await lcDec2(fn)],{type:"image/png"})))}
+/* FUEL INDICES من الـ Balance Chart (A321-211) — محطة الجوف تستخدم دائماً الخيار [2] (0.78 KG/L، 33–50°C). [وزن الوقود، المؤشر] */
+const LCFUEL321={d:[.78],t:[[500,-1],[1000,-1],[1500,-2],[2000,-2],[2500,-3],[3000,-3],[3500,-4],[4000,-4],[4500,-5],[5000,-5],[5500,-5],[6000,-6],[6500,-6],[7000,-6],[7500,-7],[8000,-7],[8500,-7],[9000,-7],[9500,-6],[10000,-6],[10500,-5],[11000,-5],[11500,-4],[12000,-3],[12500,-2],[13000,-3],[13500,-3],[14000,-4],[14500,-5],[15000,-6],[15500,-7],[16000,-7],[16500,-8],[17000,-9],[17500,-10],[18000,-10],[18500,-11]],full:[-12]};
 /* A321-211 (20J/145Y): نضيف له الـ Balance Chart و LIR — لو النوع موجود في مستند الأوزان نكمّله، وإلا نضيفه كنوع جديد (BEW والطاقم يدوي) */
 function lc321Merge(X){let hit=false;for(const k in LCD.cfg){const c=LCD.cfg[k],t=String(c.type||"")+" "+String(c.ver||"");
     if(/A321/i.test(t)&&!/neo|251|N\b/i.test(t)&&(!c.seats||(c.seats[0]===20&&c.seats[1]===145))){hit=true;if(!c.bal)c.bal=X.bal;c.lir=true;if(!c.lim)c.lim=X.cfg.lim}}
@@ -2728,7 +2730,7 @@ const lcDD=d=>{const[y,m,dd]=iso(d).split("-");return{dd,m,y,yy:y.slice(2),mon:[
 let LCPREP="";try{LCPREP=localStorage.getItem("ajf_lc_prep")||""}catch(e){}
 /* وزن ومؤشر الطاقم لأي تشكيلة (مثل 3/6): من جدول مستند الأوزان إن وُجدت، وإلا تُحسب منه —
    المضيفين: بالفرق بين أقرب تشكيلتين في الجدول (لكل مضيف)، والقمرة: كل فرد زيادة/نقص = قيمة ADD'L 1 من نفس المستند */
-const LCLOCK=["mzfw","mlw","bew","bewi","opv","opvi","pw","pi","ww","wi","adw","adi"];
+const LCLOCK=["mzfw","mlw","bew","bewi","opv","opvi","pw","pi","ww","wi","adw","adi","dens"];
 function lcCrew(C,crew,cb){if(!C||!C.opv)return null;const T=C.opv,col=a=>cb?[a[2],a[3]]:[a[0],a[1]];if(T[crew])return{w:col(T[crew]),n:""};
   const m=/^(\d+)\/(\d+)$/.exec(crew||"");if(!m)return null;const ck=+m[1],cc=+m[2];
   const rows=Object.keys(T).map(k=>{const p=/^(\d+)\/(\d+)$/.exec(k);return p?{ck:+p[1],cc:+p[2],v:col(T[k])}:null}).filter(Boolean);if(!rows.length)return null;
@@ -2753,7 +2755,7 @@ function lcAuto(V){const{f,date}=csCur,d=csData(f,date),D=LCD,reg=(V.reg||d.reg|
     pw:pn?pn[0]:null,pi:pn?pn[1]:null,ww:C&&C.wat?C.wat[0]:null,wi:C&&C.wat?C.wat[1]:null,
     mzfw:C&&C.lim?C.lim[0]:null,mlw:C&&C.lim?C.lim[1]:null,J,Y,
     zA:J,zB:Y!=null?(C&&C.bal&&C.bal.v==="321"?Math.round(Y*75/145):Math.ceil(Y/2)):null,zC:Y!=null?(C&&C.bal&&C.bal.v==="321"?Y-Math.round(Y*75/145):Math.floor(Y/2)):null,
-    dest:f.iata,adr:f.iata+"KLSV",org:"AJFKLSV",rch:`SV/${dd.dd}${dd.m}${dd.yy}`,from:f.iata,dens:0.785,aw:85,cw:35,iw:0,prep:LCPREP,lmc:"NIL",notoc:"NO"}}
+    dest:f.iata,adr:f.iata+"KLSV",org:"AJFKLSV",rch:`SV/${dd.dd}${dd.m}${dd.yy}`,from:f.iata,dens:0.78,aw:85,cw:35,iw:0,prep:LCPREP,lmc:"NIL",notoc:"NO"}}
 /* كود الـ Pantry حسب جدول Pantry Route Assignment: داخلي ≤1:29 → A، 1:30–2:45 → C (مدة البلوك تقديرية من المسافة) */
 function lcPanAuto(f){const D={CAI:"D",IST:"D"};if(D[f.iata])return{c:D[f.iata],t:"دولي"};
   /* رحلات الجوف الداخلية: النظام يعطيها Code C (تأكد من SV1383 AJF-JED و SV8035 AJF-ELQ) */
@@ -2792,11 +2794,11 @@ function lcCalc(){const V=lcV(),A=lcAuto(V),{f,date}=csCur,W=[];LCCPT=lc321(A.C)
   /* التوازن من الـ Balance Chart (A320 12J/132Y) */
   let bal=null;const BL=A.C&&A.C.bal;
   if(BL&&doi!=null){const zs=[zA||0,zB||0,zC||0];if(zs[0]+zs[1]+zs[2]!==J+Y)W.push(`توزيع المناطق A+B+C = ${zs[0]+zs[1]+zs[2]} ≠ ${J+Y}|zA`);
-    const steps=[];let ix=doi;BL.zones.forEach(([n,cap,k],i)=>{if(zs[i]>cap)W.push(`Zone ${n} فيها ${zs[i]} والسعة ${cap}|z${n}`);const dI=zs[i]*k;steps.push([n,zs[i],dI,ix,ix+dI]);ix+=dI});
+    const FT=BL.v==="321"?LCFUEL321:BL.fuel;const steps=[];let ix=doi;BL.zones.forEach(([n,cap,k],i)=>{if(zs[i]>cap)W.push(`Zone ${n} فيها ${zs[i]} والسعة ${cap}|z${n}`);const dI=zs[i]*k;steps.push([n,zs[i],dI,ix,ix+dI]);ix+=dI});
     LCCPT.forEach(c=>{const[k,mx]=BL.cpt[c],w=cp[c].tot;if(w>mx)W.push(`عنبر ${c} وزنه ${w} والحد ${mx}|b${c}kg`);const dI=w*k;steps.push([c,w,dI,ix,ix+dI]);ix+=dI});
     if(BL.c12&&cp["1"].tot+cp["2"].tot>BL.c12)W.push(`العنبر 1+2 وزنهم ${cp["1"].tot+cp["2"].tot} والحد ${BL.c12}|b1kg`);
     if(cp["3"].tot+cp["4"].tot>BL.c34)W.push(`العنبر 3+4 وزنهم ${cp["3"].tot+cp["4"].tot} والحد ${BL.c34}|b3kg`);
-    const fi=fw=>{if(fw==null)return null;const T=BL.fuel,dens=g("dens")||0.785;let col=0;T.d.forEach((x,i)=>{if(Math.abs(x-dens)<Math.abs(T.d[col]-dens))col=i});
+    const fi=fw=>{if(fw==null)return null;const T=FT,dens=0.78;let col=0;T.d.forEach((x,i)=>{if(Math.abs(x-dens)<Math.abs(T.d[col]-dens))col=i});
       const r=T.t.reduce((p,q)=>Math.abs(q[0]-fw)<Math.abs(p[0]-fw)?q:p);let v=r[col+1];if(fw>T.t[T.t.length-1][0]+250||v==null)v=T.full[col];return v};
     const lizfw=ix,ftf=fi(tof),litow=ftf!=null?lizfw+ftf:null,flf=tof!=null&&trip!=null?fi(tof-trip):null,lilaw=flf!=null?lizfw+flf:null;
     const mac=(I_,w)=>I_==null||!w?null:((I_-50)*39370/w+(BL.ref||742.124)-BL.lemac)/BL.mac*100;
@@ -2855,8 +2857,8 @@ function lcSum(R){const n=x=>x==null?"—":Math.round(x).toLocaleString("en-US")
   <div class="lc-kv">${[["DOW",n(R.dow)],["DOI",R.doi==null?"—":R.doi.toFixed(2)],["TRAFFIC LOAD",n(R.ttl)],["ZFW",n(R.zfw)],["TOW",n(R.tow)],["LAW",n(R.law)],["TAKE-OFF FUEL",n(R.tof)],["TAXI",n(R.taxi)],["BLOCK FUEL",n(R.block)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>
   <div class="lc-abc">${[R.a,R.b,R.c].map((x,i)=>`<div class="${R.low===i?"on":"off"}"><span>${lim[i]}</span><b>${n(x)}</b></div>`).join("")}</div>
   <div class="lc-kv">${[["ALLOWED TRAFFIC",n(R.atl)],["UNDERLOAD",n(R.ud)]].map(([a,b],i)=>`<div class="${i&&R.ud!=null?(R.ud<0?"bad":"ok"):""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>
-  ${B?`<div class="lc-kv">${[["LIZFW",B.lizfw.toFixed(1)],["LITOW",B.litow==null?"—":B.litow.toFixed(1)],["MAC ZFW",B.mz==null?"—":B.mz.toFixed(1)+"%"],["MAC TOW",B.mt==null?"—":B.mt.toFixed(1)+"%"],["MAC LAW",B.ml==null?"—":B.ml.toFixed(1)+"%"],["STAB",B.st==null?"—":Math.abs(B.st).toFixed(1)+(B.st<0?" DN":" UP")]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`:`<div class="lc-w i">الـ Balance Chart غير متوفر لهذا النوع</div>`}
-  ${R.lmc?`<div class="lc-kv lmc"><div class="h"><span>بعد الـ LMC (${R.lmc.dW>0?"+":""}${R.lmc.dW} كغ)</span></div>${[["ZFW",n(R.lmc.af.zfw)],["TOW",n(R.lmc.af.tow)],["LAW",n(R.lmc.af.law)],["UNDERLOAD",n(R.lmc.af.ud)],["J / Y",R.lmc.af.J+" / "+R.lmc.af.Y],["M/F/C/I",[R.lmc.af.M,R.lmc.af.F,R.lmc.af.C,R.lmc.af.I].join("/")],...(R.lmc.af.mt!=null?[["MAC ZFW",R.lmc.af.mz==null?"—":R.lmc.af.mz.toFixed(1)+"%"],["MAC TOW",R.lmc.af.mt.toFixed(1)+"%"]]:[])].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`:""}
+  ${B?`<div class="lc-kv">${[["LIZFW",B.lizfw.toFixed(1)],["LITOW",B.litow==null?"—":B.litow.toFixed(1)],["FUEL INDEX",B.ftf==null?"—":String(B.ftf)],["MAC TOW",B.mt==null?"—":B.mt.toFixed(2)+"%"],["STAB",B.st==null?"—":Math.abs(B.st).toFixed(1)+(B.st<0?" DN":" UP")]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`:`<div class="lc-w i">الـ Balance Chart غير متوفر لهذا النوع</div>`}
+  ${R.lmc?`<div class="lc-kv lmc"><div class="h"><span>بعد الـ LMC (${R.lmc.dW>0?"+":""}${R.lmc.dW} كغ)</span></div>${[["ZFW",n(R.lmc.af.zfw)],["TOW",n(R.lmc.af.tow)],["LAW",n(R.lmc.af.law)],["UNDERLOAD",n(R.lmc.af.ud)],["J / Y",R.lmc.af.J+" / "+R.lmc.af.Y],["M/F/C/I",[R.lmc.af.M,R.lmc.af.F,R.lmc.af.C,R.lmc.af.I].join("/")],...(R.lmc.af.mt!=null?[["MAC TOW",R.lmc.af.mt.toFixed(2)+"%"]]:[])].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`:""}
   ${R.W.map(w=>{const[t,k]=w.split("|");return k?`<button class="lc-w go" data-go="${k}">⚠︎ ${escT(t)} <i>← اضغط هنا</i></button>`:`<div class="lc-w">⚠︎ ${escT(t)}</div>`}).join("")}</div>`}
 function lcIn(R){const A=R.A,D=LCD,C=A.C,cfgs=Object.keys(D.cfg).map(k=>[k,D.cfg[k].type+" · "+D.cfg[k].ver]);
   const crews=C&&Object.keys(C.opv||{}).length?Object.keys(C.opv):["2/5"];if(!A.cm&&!crews.includes(A.crew))crews.push(A.crew);const pans=C&&Object.keys(C.pan||{}).length?Object.keys(C.pan):["C"],nr=A.reg&&!D.reg[A.reg];
@@ -2865,7 +2867,7 @@ function lcIn(R){const A=R.A,D=LCD,C=A.C,cfgs=Object.keys(D.cfg).map(k=>[k,D.cfg
   return lcSum(R)+`
   <div class="cs-card"><h5>FUEL · LIMITS — الوقود والحدود</h5>
     <div class="cs-g">${lcField("tof","TAKE-OFF FUEL",R,{ph:""})}${lcField("taxi","TAXI FUEL",R,{ph:""})}<label class="cs-f"><span>BLOCK = TOF + TAXI</span><input id="lcBlock" readonly value="${R.block==null?"":R.block}" dir="ltr"></label></div>
-    <div class="cs-g two">${lcField("trip","TRIP FUEL",R,{ph:""})}${lcField("dens","DENSITY",R)}</div>
+    <div class="cs-g two">${lcField("trip","TRIP FUEL",R,{ph:""})}${lcField("dens","DENSITY · الخيار [2]",R)}</div>
     <div class="cs-g">${lcField("rtow","RTOW (الكابتن)",R,{ph:""})}${lcField("mzfw","MZFW",R)}${lcField("mlw","MLW",R)}</div>
     ${C?`<div class="lc-w i">🔒 MZFW و MLW ثابتة حسب ${escT(C.type+" · "+C.ver)} من مستند الأوزان</div>`:`<div class="lc-w">النوع غير معروف — اختر TYPE / CONFIG عشان تثبت الحدود</div>`}</div>
   <div class="cs-card"><h5>AIRCRAFT · الطائرة</h5>
@@ -2972,9 +2974,9 @@ function lcHandify(x){const fill=x.fillText.bind(x);
 /* خط التوازن: خط واحد متصل بدون أسهم — ينزل في كل خانة لين يلمس أول خط مائل ثم يتجه أفقي، وفي اليدوي فيه اهتزاز خفيف مثل خط اليد */
 function lcHatch(x,X,yA,yB){try{const d=x.getImageData(Math.round(X)-1,Math.round(yA),3,Math.max(1,Math.round(yB-yA))).data;
     for(let r=0;r<d.length/12;r++)for(let c=0;c<3;c++){const o=(r*3+c)*4,R=d[o],G=d[o+1],B=d[o+2];if(R<120&&G<120&&B<120&&Math.abs(R-B)<45)return yA+r}}catch(e){}return null}
-function lcPoly(x,P,w=3.2){if(P.length<2)return;const Q=[];let h=(Math.round(P[0][0]*31+P[0][1]*17))>>>0;const rnd=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
+function lcPoly(x,P,w=3.2,st=false){if(P.length<2)return;const Q=[];let h=(Math.round(P[0][0]*31+P[0][1]*17))>>>0;const rnd=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
   if(LCHAND){for(let i=0;i<P.length-1;i++){const[a,b]=P[i],[c,d]=P[i+1],L=Math.hypot(c-a,d-b),n=Math.max(1,Math.round(L/14)),nx=-(d-b)/(L||1),ny=(c-a)/(L||1);let ph=rnd()*6,amp=.6+rnd()*.7;
-      for(let k=0;k<n;k++){const t=k/n,o=k?Math.sin(ph+t*3.1)*amp+(rnd()-.5)*.5:0;Q.push([a+(c-a)*t+nx*o,b+(d-b)*t+ny*o])}}Q.push(P[P.length-1])}else Q.push(...P);
+      for(let k=0;k<n;k++){const t=k/n,o=k&&!(st&&i===P.length-2)?Math.sin(ph+t*3.1)*amp+(rnd()-.5)*.5:0;Q.push([a+(c-a)*t+nx*o,b+(d-b)*t+ny*o])}}Q.push(P[P.length-1])}else Q.push(...P);
   x.save();x.lineWidth=LCHAND?w*.9:w;x.lineCap="round";x.lineJoin="round";x.globalAlpha=LCHAND?.92:1;x.beginPath();x.moveTo(Q[0][0],Q[0][1]);
   if(LCHAND)for(let i=1;i<Q.length-1;i++){const mx=(Q[i][0]+Q[i+1][0])/2,my=(Q[i][1]+Q[i+1][1])/2;x.quadraticCurveTo(Q[i][0],Q[i][1],mx,my)}
   else for(let i=1;i<Q.length-1;i++)x.lineTo(Q[i][0],Q[i][1]);
@@ -2989,6 +2991,9 @@ function lcTrail(x,start,rows,steps,ix){const P=[[ix(start[0]),start[1]]];
   steps.forEach(([i0,i1],j)=>{const[y0,y1]=rows[j],x0=ix(i0),x1=ix(i1);if(Math.abs(x1-x0)<.5){P.push([x0,y1]);return}
     if(rows[j][2]!=null){P.push([x0,rows[j][2]],[x1,rows[j][2]]);return}
     const yh=lcHatch(x,x0,y0+5,y1-4)??(y0+y1)/2;P.push([x0,yh],[x1,yh],[x1,y1])});return P}
+/* النزول الأخير بعد آخر عنبر: قطعة واحدة مستقيمة متصلة لين النقطة — الخط الأفقي الأخير يوقف على مكان النقطة بالضبط (X) فما يصير تعرّج */
+function lcDrop(P,xo,X,Y){while(P.length>1&&Math.abs(P[P.length-1][0]-xo)<.5&&Math.abs(P[P.length-2][0]-xo)<.5)P.pop();
+  const l=P[P.length-1];if(Math.abs(l[0]-xo)<.5)l[0]=X;P.push([X,Y]);return P}
 const lcFont=(x,px)=>{x.font=`700 ${px}px Helvetica,Arial,sans-serif`};
 function lcFree(x,v,r,pt2px,maxPt=10){const[X,Y,w,h]=r,L=String(v).split("\n");lcFont(x,100);const mw=Math.max(...L.map(l=>x.measureText(l).width))/100||1;
   let fs=Math.min(h*.72/L.length*(L.length>1?.8:1),(w-6)/mw,maxPt*pt2px);const lh=fs*1.15,top=Y+h/2-lh*L.length/2+fs*.95;lcFont(x,fs);x.textAlign="left";
@@ -3028,10 +3033,11 @@ function lcDrawLS(x,R){const s=R.s,{f,date}=R,dd=lcDD(date),r0=v=>v==null?"":Str
   const B=R.bal,cd=Object.entries(R.codes).filter(([,n])=>n).map(([k,n])=>LCCPTC(R,k)).filter(Boolean).join(" ");
   P("si",[`PANTRY CODE ${R.A.pan}`+(R.block!=null?`  BLOCK FUEL ${R.block}${R.taxi!=null?` / TAXI ${R.taxi}`:""}`:""),R.pcs?`BAG PCS ${s("dest")} ${cd}`:"",s("si")].filter(Boolean).join("\n"));
   P("notes",[`DOI ${ix(R.doi)}`+(B?`  LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`:""),
-    B&&B.mz!=null?`MAC ZFW ${B.mz.toFixed(1)}  TOW ${B.mt==null?"-":B.mt.toFixed(1)}  LAW ${B.ml==null?"-":B.ml.toFixed(1)}`:"",
+    B&&B.mt!=null?`MAC TOW ${B.mt.toFixed(2)}`:"",
     B&&B.st!=null?`STAB ${Math.abs(B.st).toFixed(1)} ${B.st<0?"DOWN":"UP"}`+(R.low===2?"  L=LAW LIMITING":R.low===0?"  Z=ZFW LIMITING":R.low===1?"  T=TOW LIMITING":""):"",s("notes")].filter(Boolean).join("\n"));
-  if(B&&B.mt!=null)P("bal","MAC "+B.mt.toFixed(1));if(R.zA!=null)P("seat",`A${R.zA} B${R.zB} C${R.zC}`);
-  P("tpob",R.M+R.F+R.Cc+R.I);P("tob","TOB "+(R.M+R.F+R.Cc)+(R.I?" + "+String(R.I).padStart(2,"0")+" INF":""));
+  /* مثل النموذج اليدوي المعتمد: Balance = رقم MAC TOW فقط، والركاب "152" ثم "+ 2INF" على السطرين */
+  if(B&&B.mt!=null)lcFree(x,B.mt.toFixed(2),LSL.bal,150/72,12);
+  lcFree(x,R.M+R.F+R.Cc,[1012,1500,61,38],150/72,13);if(R.I)lcFree(x,`+ ${R.I}INF`,[1077,1500,74,38],150/72,13);
   P("prep",s("prep").toUpperCase());
   if(R.lmc){const Y=[1489,1510,1532,1552,1573,1594];lcFont(x,15);R.lmc.L.slice(0,6).forEach((l,i)=>{const y=Y[i]+5;x.textAlign="left";x.fillText(l[0],457,y);x.fillText(l[1],532,y);
       x.textAlign="center";x.fillText(l[2],818,y);x.fillText(l[3],862,y);x.textAlign="right";x.fillText(String(l[4]),962,y)});
@@ -3047,24 +3053,20 @@ function lcDrawBC(x,R){const B=R.bal,{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,
   const ln=(a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},arr=(X,Y,dir)=>{ln(X,Y,X-11*dir,Y-7);ln(X,Y,X-11*dir,Y+7)};
   /* ZFW ينزل على طول من LIZFW، والـ TOW خط مستقل ينزل على طول من LITOW (من أعلى خانة الوقود) — بدون أي وصلة بين الخطين */
   {const st=B.steps.map(s=>[s[3],s[4]]),rw=rows.slice(0,st.length),P=lcTrail(x,[R.doi,905],[[905,932],...rw],[[R.doi,R.doi],...st],ix);
-   if(B.litow!=null){const x0=ix(B.lizfw),x1=ix(B.litow),m=1322,yz=gy(R.zfw),yt=gy(R.tow);
-     if(LCHAND){P.push([x0,yz]);lcPoly(x,P);lcPoly(x,[[x1,1296],[x1,yt]])}
-     else{P.push([x0,1350]);lcPoly(x,P);lcPoly(x,[[x1,1296],[x1,1350]]);x.setLineDash([8,6]);ln(x0,1350,x0,yz);ln(x1,1350,x1,yt);x.setLineDash([])}}
+   if(B.litow!=null){const x0=ix(B.lizfw),x1=ix(B.litow),yz=gy(R.zfw),yt=gy(R.tow);
+     lcPoly(x,lcDrop(P,x0,x0,yz),3.2,true);lcPoly(x,[[x1,1296],[x1,yt]],3.2,true)}
    else lcPoly(x,P)}
   B.steps.forEach(([n,q],j)=>{const[y0,y1]=rows[j];t(262,(y0+y1)/2+6,String(Math.round(q)),10)});
   if(B.litow!=null){const x0=ix(B.lizfw),x1=ix(B.litow),m=1322;t(372,1312,(B.ftf>0?"+":"")+B.ftf,9);
     [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=ix(I_),Y=gy(w);lcDot(x,X,Y,lab);t(X+14,Y-6,lab,8)})}
-  if(B.mt!=null)t(190,1540,`TOW ${B.mt.toFixed(1)} %`,12);if(B.mz!=null)t(190,1565,`ZFW ${B.mz.toFixed(1)} %`,10);
+  if(B.mt!=null)t(190,1540,`TOW ${B.mt.toFixed(2)} %`,12);
   if(B.st!=null)t(190,1730,`${Math.abs(B.st).toFixed(1)} ${B.st<0?"DN":"UP"}`,12);t(110,1610,`LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`,8)}
 function lcDrawLIR(x,R){const{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=10,w=700)=>{x.font=`${w} ${pt*k}px Helvetica,Arial,sans-serif`;x.textAlign="left";x.fillText(s,X*2,Y*2)};
   t(470,97,"AJF");t(603,98,f.n.replace(/^SV/,""));t(678,97,`${dd.dd}${dd.mon}${dd.yy}`);t(777,97,R.A.reg);t(912,97,R.s("prep").toUpperCase());
   const col={"5":285,"4":488,"3":690,"1":892};
   LCCPT.forEach(c=>{const X=col[c],q=R.cp[c];t(X,250,"NIL");const L=[];LCBC.forEach(k=>{const n=lcN(R.V["b"+c+k])||0;if(n)L.push(`${k}- ${n} PCS`)});
     if(q.cgo)L.push(`C- ${q.cgo} KG`);if(q.mail)L.push(`M- ${q.mail} KG`);
-    if(!L.length){t(X,325,"NIL");return}t(X,320,R.s("dest"));let y=340;L.forEach(l=>{t(X,y,l);y+=19});if(q.bag)t(X,y+4,`B ${q.bag} KG`,9,400)});
-  const cd=Object.entries(R.codes).filter(([,n])=>n).map(([k,n])=>`${k} ${n}`).join("  ");
-  t(90,738,`TOTAL ${R.s("dest")} ${R.pcs} PCS / ${R.bag} KG${cd?` (${cd})`:""}.  C ${R.cgo}  M ${R.mail}.`,8,400);
-  const BL=R.A.C&&R.A.C.bal;t(90,752,(BL?`CMPT 1: ${R.cp["1"].tot} KG (MAX ${BL.cpt["1"][1]})   CMPT 3+4: ${R.cp["3"].tot+R.cp["4"].tot} KG (MAX ${BL.c34})   CMPT 5: ${R.cp["5"].tot} KG (MAX ${BL.cpt["5"][1]})   `:"")+`NOTOC: ${R.s("notoc")}`,8,400)}
+    if(!L.length){t(X,325,"NIL");return}t(X,320,R.s("dest"));let y=340;L.forEach(l=>{t(X,y,l);y+=19});if(q.bag)t(X,y+4,`B ${q.bag} KG`,9,400)});}
 /* A321-211 Balance Chart (20J/145Y) — الإحداثيات على صورة 200dpi */
 function lcDrawBC321(x,R){const B=R.bal,{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=11,al="left")=>{lcFont(x,pt*k);x.textAlign=al;x.fillText(s,X,Y)};
   t(170,468,"AJF",13);t(545,468,`${dd.dd}${dd.mon}${dd.yy}`,13);t(915,468,f.n,13);t(1290,468,R.A.reg,13);t(170,566,R.s("dest"),13);t(545,566,R.s("capt").toUpperCase(),11);
@@ -3074,15 +3076,13 @@ function lcDrawBC321(x,R){const B=R.bal,{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y
   t(298,887,R.doi.toFixed(2),8);x.lineWidth=3.6;x.lineCap="round";
   const ln=(a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},arr=(X,Y,dir)=>{ln(X,Y,X-11*dir,Y-7);ln(X,Y,X-11*dir,Y+7)};
   {const st=B.steps.map(s=>[s[3],s[4]]),rw=st.map((_,j)=>[S[j],S[j+1]]),P=lcTrail(x,[R.doi,895],[[895,S[0]],...rw],[[R.doi,R.doi],...st],ix);
-   /* الخط العلوي يكمل نفسه للرسم السفلي بدون انقطاع (مقياس الـ Index فوق وتحت مختلف شوي، فنوصلهم بوصلة قصيرة عند الأرقام) */
-   if(B.litow!=null){const x0=ix(B.lizfw),x1=ix(B.litow),g0=gx(B.lizfw),g1=gx(B.litow),yz=gy(R.zfw),yt=gy(R.tow);
-     if(LCHAND){P.push([x0,1392],[g0,1400],[g0,yz]);lcPoly(x,P);lcPoly(x,[[x1,1342],[x1,1392],[g1,1400],[g1,yt]])}
-     else{P.push([x0,1392]);lcPoly(x,P);lcPoly(x,[[x1,1342],[x1,1392]]);x.setLineDash([8,6]);[[x0,g0,yz],[x1,g1,yt]].forEach(([a,g,y])=>{x.beginPath();x.moveTo(a,1392);x.lineTo(g,1400);x.lineTo(g,y);x.stroke()});x.setLineDash([])}}
+   /* مقياس الـ Index فوق وتحت مختلف شوي (أقل من 4 بكسل)، فالنزول الأخير كله على مقياس الرسم السفلي = خط واحد مستقيم */
+   if(B.litow!=null){const g1=gx(B.litow);lcPoly(x,lcDrop(P,ix(B.lizfw),gx(B.lizfw),gy(R.zfw)),3.2,true);lcPoly(x,[[g1,1342],[g1,gy(R.tow)]],3.2,true)}
    else lcPoly(x,P)}
   B.steps.forEach(([n,q],j)=>t(330,(S[j]+S[j+1])/2+9,String(Math.round(q)),9));
   if(B.litow!=null){
     [[B.lizfw,R.zfw,"ZFW"],[B.litow,R.tow,"TOW"]].forEach(([I_,w,lab])=>{const X=gx(I_),Y=gy(w);lcDot(x,X,Y,lab);t(X+14,Y-6,lab,8)})}
-  if(B.mt!=null)t(150,1600,`TOW ${B.mt.toFixed(1)} %`,12);if(B.mz!=null)t(150,1630,`ZFW ${B.mz.toFixed(1)} %`,10);
+  if(B.mt!=null)t(150,1600,`TOW ${B.mt.toFixed(2)} %`,12);
   t(150,1658,`LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`,6);
   if(B.st!=null)t(150,1770,`${Math.abs(B.st).toFixed(1)} ${B.st<0?"DN":"UP"}`,12)}
 function lcDrawLIR321(x,R){const{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=10,w=700)=>{x.font=`${w} ${pt*k}px Helvetica,Arial,sans-serif`;x.textAlign="left";x.fillText(s,X*2,Y*2)};
@@ -3090,10 +3090,7 @@ function lcDrawLIR321(x,R){const{f,date}=R,dd=lcDD(date),k=200/72,t=(X,Y,s,pt=10
   const col={"5":190,"4":336,"3":529,"2":723,"1":917};
   ["1","2","3","4","5"].forEach(c=>{const X=col[c],q=R.cp[c]||{bag:0,cgo:0,mail:0};t(X,232,"NIL");const L=[];LCBC.forEach(k=>{const n=lcN(R.V["b"+c+k])||0;if(n)L.push(`${k}- ${n} PCS`)});
     if(q.cgo)L.push(`C- ${q.cgo} KG`);if(q.mail)L.push(`M- ${q.mail} KG`);
-    if(!L.length){t(X,340,"NIL");return}t(X,338,R.s("dest"));let y=355;L.forEach(l=>{t(X,y,l,9);y+=15});if(q.bag)t(X,y+2,`B ${q.bag} KG`,9,400)});
-  const cd=Object.entries(R.codes).filter(([,n])=>n).map(([k,n])=>`${k} ${n}`).join("  "),T=c=>(R.cp[c]||{tot:0}).tot,BL=R.A.C&&R.A.C.bal;
-  t(64,732,`TOTAL ${R.s("dest")} ${R.pcs} PCS / ${R.bag} KG${cd?` (${cd})`:""}.  C ${R.cgo}  M ${R.mail}.`,8,400);
-  t(64,748,(BL?`CMPT 1+2: ${T("1")+T("2")} KG (MAX ${BL.c12})   CMPT 3+4: ${T("3")+T("4")} KG (MAX ${BL.c34})   CMPT 5: ${T("5")} KG (MAX ${BL.cpt["5"][1]})   `:"")+`NOTOC: ${R.s("notoc")}`,8,400)}
+    if(!L.length){t(X,340,"NIL");return}t(X,338,R.s("dest"));let y=355;L.forEach(l=>{t(X,y,l,9);y+=15});if(q.bag)t(X,y+2,`B ${q.bag} KG`,9,400)});}
 /* نقطة ZFW/TOW: في المطبوع دائرة مضبوطة، وفي اليدوي والخطوط الشخصية نقطة مرسومة بالقلم (شكل غير منتظم + خربشة لولبية + ذيل خفيف عند رفع القلم) */
 function lcDot(x,X,Y,lab){if(!LCHAND){x.beginPath();x.arc(X,Y,8,0,7);x.fill();return}
   let h=(Math.round(X*31+Y*17)^String(lab).length*2654435761^(+LCSTY||1)*97)>>>0;const r=()=>{h=(h*1103515245+12345)>>>0;return(h>>>8)/16777216};
