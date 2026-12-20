@@ -1763,7 +1763,7 @@ function etaLeft(d,gsKt,altFt){const g=(gsKt||0)*1.852,alt=+altFt||0,c=d>200&&al
 /* المسافة (كم) اللي يبقى عندها m دقيقة على الهبوط — لعلامات 10 و20 و30 على الخريطة */
 const etaKm=(m,rem,gs,alt)=>{let a=0,b=rem;for(let i=0;i<20;i++){const c=(a+b)/2;etaLeft(c,gs,alt)<m?a=c:b=c}return a};
 /* شاشة التتبع الجديدة (trk.js): تنزل أول ما تُفتح فقط. لو تعذّر تحميلها ترجع الخريطة السابقة تلقائياً */
-let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=2")).catch(e=>{trkP=null;throw e}));
+let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=3")).catch(e=>{trkP=null;throw e}));
 const TAILC={SV:"#0a8a55",F3:"#7a3ff2",XY:"#00a79d",SM:"#d9272e",NP:"#1b6fd0"};
 /* الفرق عن الموعد بالدقائق (يتحمل منتصف الليل) */
 const trkDiff=(eta,sta)=>{const d=((Math.round(eta)-toMin(sta)+2160)%1440)-720;return d<0?[`قبل الموعد بـ ${-d} د`,"#30d158"]:d?[`متأخرة ${d} د`,"#ff6961"]:["في الموعد","#30d158"]};
@@ -1806,7 +1806,7 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     if(gone())return;
     if(pos&&(isNaN(pos[0])||isNaN(pos[1])))pos=null;
     if(window.TRK){
-      TRK.show({stops:[{c:from,n:ORIGIN[from]||from,p:A},{c:to,n:ORIGIN[to]||to,p:B}],pos:pos||A,mode,pct:info.pct||0,tail:TAILC[leg.no.slice(0,2)]||"#8d959d",
+      TRK.show({stops:[{c:from,n:ORIGIN[from]||from,p:A},{c:to,n:ORIGIN[to]||to,p:B}],pos:pos||A,nop:!pos||!!info.nop,mode,pct:info.pct||0,tail:TAILC[leg.no.slice(0,2)]||"#8d959d",
         badge:mode==="live"?"موقع مباشر":mode==="est"?"موقع تقديري":info.bd||(info.at?"وصلت":"لم تقلع بعد"),where:info.where||"على الأرض في "+(ORIGIN[info.at||from]||from),
         big:info.big||["الإقلاع المجدول",leg.std],eta:info.eta||["الوصول المجدول",leg.sta],left:info.left,rem:info.rem,alt:info.alt,track:info.track,ticks:info.ticks,
         ends:[(ORIGIN[from]||from)+" "+(info.dep??leg.std),(ORIGIN[to]||to)+" "+(info.arr||leg.sta)],kv:info.kv2||info.kv.slice(0,3),
@@ -1920,8 +1920,10 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     if(isToday&&st&&st.s==="landed"){const lt=(st.t||"").replace(/[~@≈]/g,"").trim(),ok=/^\d{1,2}:\d{2}$/.test(lt);draw(B,bearing(A,B),"ground",{pct:1,at:to,bd:"هبطت",dep:"",big:ok?["هبطت الساعة",(st.t.includes("~")?"≈ ":"")+lt]:["الحالة","هبطت"],eta:["الوصول المجدول",leg.sta,...(ok?trkDiff(toMin(lt),leg.sta):[])],arr:ok?lt:leg.sta,kv2:[["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["رقم النداء",callsign(leg.no)]],kv:[["الحالة","هبطت ✓"],["وقت الهبوط",(st.t||"—").replace("~","≈").replace("@","")],["المسافة",Math.round(total)+" كم"]],note:"وصلت الطائرة إلى "+(ORIGIN[to]||to)});return}
     const mins=toMin(leg.std)-(isToday?nowM:-9999);
     const cx=st&&st.s==="canceled",dl=st&&st.s==="delayed",ti=isToday&&!cx&&!dl&&mins>0;
-    draw(A,bearing(A,B),"ground",{pct:0,bd:cx?"ملغاة":dl?"متأخرة":"",where:cx?"الرحلة ملغاة":isToday?"لم تقلع من "+(ORIGIN[from]||from):"رحلة مجدولة",big:cx?["الحالة","ملغاة"]:dl?["متأخرة",String(st.t||"").replace(/[~@≈]/g,"")||"بدون وقت"]:ti?["تقلع بعد",...trkDur(mins)]:["الإقلاع المجدول",leg.std],eta:["الوصول المجدول",leg.sta],
-      kv2:[["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["رقم النداء",callsign(leg.no)]],kv:[["الإقلاع المجدول",leg.std],["الوصول المجدول",leg.sta],["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["الحالة",st&&st.s==="canceled"?"ملغاة":st&&st.s==="delayed"?"متأخرة "+(st.t||""):"مجدولة"],["رقم النداء",callsign(leg.no)]],note:isToday&&mins>0&&mins<180?"تبدأ المتابعة المباشرة أول ما تقلع الطائرة":""});
+    /* نرسم الطائرة على الأرض فقط إذا تأكد وجودها: رحلة مغادرة اليوم وطائرتها هبطت في الجوف. غير ذلك موقعها غير معروف، فما نرسمها في مطار الإقلاع */
+    const inN=isToday&&!useIn&&f.ino&&((yLive?LVof(date).flights:LIVE.date===iso(TODAY)?LIVE.flights:{})[f.ino]),nop=!(inN&&inN.s==="landed"),dd=Math.round((date-TODAY)/864e5);
+    draw(nop&&!window.TRK?null:A,bearing(A,B),"ground",{nop,pct:0,bd:cx?"ملغاة":dl?"متأخرة":!isToday?"رحلة مجدولة":"",where:cx?"الرحلة ملغاة":isToday?"لم تقلع من "+(ORIGIN[from]||from):dd===1?"رحلة بكرة":dd>1?"رحلة قادمة بعد "+(dd===2?"يومين":dd<11?dd+" أيام":dd+" يومًا"):"رحلة سابقة",big:cx?["الحالة","ملغاة"]:dl?["متأخرة",String(st.t||"").replace(/[~@≈]/g,"")||"بدون وقت"]:ti?["تقلع بعد",...trkDur(mins)]:["الإقلاع المجدول",leg.std],eta:["الوصول المجدول",leg.sta],
+      kv2:[["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["رقم النداء",callsign(leg.no)]],kv:[["الإقلاع المجدول",leg.std],["الوصول المجدول",leg.sta],["المسافة",Math.round(total)+" كم"],["مدة الرحلة",Math.floor(f.dur/60)+"س "+pad(f.dur%60)+"د"],["الحالة",st&&st.s==="canceled"?"ملغاة":st&&st.s==="delayed"?"متأخرة "+(st.t||""):"مجدولة"],["رقم النداء",callsign(leg.no)]],note:cx?"":!isToday?(dd>0?"موقع الطائرة يظهر على الخريطة يوم الرحلة":"التتبع متاح لرحلات اليوم فقط"):nop?"موقع الطائرة غير متاح الآن · تظهر على الخريطة أول ما تقلع":mins>0&&mins<180?"تبدأ المتابعة المباشرة أول ما تقلع الطائرة":""});
   };
   /* حماية: أي خطأ في مصدر خارجي ما يوقف الشاشة — يرجع للموقع التقديري ويحاول مرة ثانية بعد 15 ثانية */
   const safe=async()=>{try{await update()}catch(e){try{draw(null,0,"ground",{pct:0,kv:[["الإقلاع المجدول",leg.std],["الوصول المجدول",leg.sta],["رقم النداء",callsign(leg.no)]],note:"تعذّر تحديث التتبع الآن، يحاول تلقائياً."})}catch(x){$("trkNote").textContent="تعذّر تحديث التتبع الآن، يحاول تلقائياً."}}};

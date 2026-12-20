@@ -102,12 +102,12 @@ function draw(){
   if(p<1)o+=`<path d="${ln(rest)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>`;
   if(p>0){const a=S(A);o+=`<defs><linearGradient id="tkr" gradientUnits="userSpaceOnUse" x1="${P[0]}" y1="${P[1]}" x2="${a[0]}" y2="${a[1]+.01}"><stop offset="0" stop-color="var(--c)"/><stop offset="1" stop-color="var(--c)" stop-opacity=".3"/></linearGradient></defs><path d="${ln(gone)}" fill="none" stroke="url(#tkr)" stroke-width="7" stroke-linecap="round"/>`}
   /* المحطات */
-  stops.forEach((s,i)=>{const a=S(s.p),ot=S((stops[i+1]||stops[i-1]||s).p),at=km(s.p,pos)<5?10:0,up=ot[1]<a[1]-12?30+at:-18-at;if(a[1]>H-20||a[1]<-10||a[0]<8||a[0]>W-8)return;
+  stops.forEach((s,i)=>{const a=S(s.p),ot=S((stops[i+1]||stops[i-1]||s).p),at=!d.nop&&km(s.p,pos)<5?10:0,up=ot[1]<a[1]-12?30+at:-18-at;if(a[1]>H-20||a[1]<-10||a[0]<8||a[0]>W-8)return;
     const s0=s.n+" "+s.c,w=s0.length*9;o+=`<circle cx="${a[0]}" cy="${a[1]}" r="8" fill="#fff" stroke="#000" stroke-width="3"/>`+txt(Math.max(w/2+4,Math.min(W-w/2-4,a[0])),a[1]+up,s0,16,700,"var(--lab)");used.push([a[0],a[1]+up-5,w+8,26],[...a,24,24])});
   let tag="";
   if(fly&&d.left!=null){const w=82,h=42,c=[Math.min(W-w/2-6,Math.max(w/2+6,P[0]+N[0]*76)),Math.min(H-h/2-60,Math.max(h/2+6,P[1]+N[1]*54))];used.push([...c,w+6,h+6]);
     if(P[0]>-20&&P[0]<W+20&&P[1]>-20&&P[1]<H+20)tag=`<line x1="${P[0]}" y1="${P[1]}" x2="${c[0]}" y2="${c[1]}" stroke="var(--c)" stroke-width="2"/><rect x="${c[0]-w/2}" y="${c[1]-h/2}" width="${w}" height="${h}" rx="12" fill="var(--c)"/><text x="${c[0]}" y="${c[1]-2}" font-size="17" font-weight="700" fill="#000">${d.left} د</text><text x="${c[0]}" y="${c[1]+15}" font-size="13" font-weight="600" fill="#000">${d.rem} كم</text>`}
-  used.push([...P,50,50]);
+  if(!d.nop)used.push([...P,50,50]);/* nop = موقع الطائرة غير معروف: المسار بدون طائرة */
   /* علامات 30 و20 و10 دقائق قبل الهبوط (بنفس معدل الوقت المتبقي المكتوب) */
   if(d.left>0&&p<1&&d.ticks!==false)[30,20,10].forEach(m=>{if(m>=d.left)return;const t=1-(d.ticks?d.ticks[m]:m/d.left);if(t<.06)return;const a=S(gc(pos,B,t)),l=[a[0]-N[0]*30,a[1]-N[1]*22+5],b=[l[0],l[1]-5,40,20];
     o+=`<line x1="${a[0]-N[0]*9}" y1="${a[1]-N[1]*9}" x2="${a[0]+N[0]*9}" y2="${a[1]+N[1]*9}" stroke="var(--lab)" stroke-width="3" stroke-linecap="round"/>`;if(!hit(b)){used.push(b);o+=txt(l[0],l[1],m+" د",14,700,"var(--lab)")}});
@@ -121,7 +121,7 @@ function draw(){
     o+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${c[3]<3?3.5:2.2}" fill="var(--lab)" stroke="var(--halo)" stroke-width="1.5"/>`+txt(q[0],q[1]-9,c[0],z,c[3]<3?700:500,c[3]<3?"var(--lab)":"var(--lab2)")}
   if(d.mode==="est")o+=`<circle cx="${P[0]}" cy="${P[1]}" r="32" fill="var(--c)" fill-opacity=".16" stroke="var(--c)" stroke-width="1.5" stroke-dasharray="4 5"/>`;
   if(fly)o+=`<g transform="translate(${P[0]} ${P[1]}) rotate(${hd})"><path d="M0-15L-13-60Q0-67 13-60Z" fill="url(#tkg)"/></g>`;
-  o+=tag+`<g transform="translate(${P[0]} ${P[1]})">${plane(hd,fly?(d.alt!=null?Math.max(0,Math.min(1,d.alt/36000)):lev(p)):0,d.tail,fly?.7:.66)}</g>`;
+  o+=tag+(d.nop?"":`<g transform="translate(${P[0]} ${P[1]})">${plane(hd,fly?(d.alt!=null?Math.max(0,Math.min(1,d.alt/36000)):lev(p)):0,d.tail,fly?.7:.66)}</g>`);
   $("tkM").setAttribute("viewBox",`0 0 ${W} ${H}`);$("tkM").innerHTML=o}
 
 /* أقرب قرية + المسافة والجهة من أقرب مدينة معروفة */
@@ -143,8 +143,8 @@ function card(){
   const ph=!fly?(p>=1?"وصلت":"على الأرض"):p<.2?"صعود":p<.73?"تحليق":"نزول",sl=p<=0||p>=1||!fly?0:Math.atan2(fy(Math.min(1,p+.01))-fy(Math.max(0,p-.01)),fx(p+.01)-fx(p-.01))/R;
   $("tkP").setAttribute("viewBox",`0 0 ${w} 62`);$("tkP").setAttribute("preserveAspectRatio","none");
   $("tkP").innerHTML=`<path d="${cv(0,1)}L${fx(1)} 58L${fx(0)} 58Z" fill="#2c2c2e"/>`+(p>0?`<path d="${cv(0,p)}L${fx(p)} 58L${fx(0)} 58Z" fill="var(--c)" fill-opacity=".28"/>`:"")+`<path d="${cv(0,1)}" fill="none" stroke="#7c7c80" stroke-width="2"/>`+(p>0?`<path d="${cv(0,p)}" fill="none" stroke="var(--c)" stroke-width="3.5"${d.mode==="est"?' stroke-dasharray="7 5"':""}/>`:"")+`<path d="M4 58H${w-4}" stroke="#7c7c80" stroke-width="2"/>`
-  +`<g transform="translate(${Math.max(24,Math.min(w-24,fx(p)))} ${fy(p)-4}) rotate(${sl?((sl+360)%360-180)*.5:0})"><path d="M-21 1C-19-3-15-4-11-4H11L17-12H21L18.500-3.500C17 1 12 3.500 4 3.500H-14C-18 3.500-20.500 3-21 1Z" fill="#fff" stroke="#1c1c1e" stroke-width="1.500"/><path d="M17-12H21L18.900-4.500L12.500-5.200Z" fill="${d.tail}"/><path d="M-5 0H4L11 5.500H6.500Z" fill="#9aa3ab"/><path d="M-18.500-1.500L-16-3H-14.500V-1.200Z" fill="#12202b"/></g>`
-  +`<text x="${fx(p)>w/2?Math.max(40,Math.min(w-64,fx(p)-34)):Math.min(w-40,Math.max(64,fx(p)+34))}" y="${lev(p)>.6?46:20}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${ph}</text>`}
+  +(d.nop?"":`<g transform="translate(${Math.max(24,Math.min(w-24,fx(p)))} ${fy(p)-4}) rotate(${sl?((sl+360)%360-180)*.5:0})"><path d="M-21 1C-19-3-15-4-11-4H11L17-12H21L18.500-3.500C17 1 12 3.500 4 3.500H-14C-18 3.500-20.500 3-21 1Z" fill="#fff" stroke="#1c1c1e" stroke-width="1.500"/><path d="M17-12H21L18.900-4.500L12.500-5.200Z" fill="${d.tail}"/><path d="M-5 0H4L11 5.500H6.500Z" fill="#9aa3ab"/><path d="M-18.500-1.500L-16-3H-14.500V-1.200Z" fill="#12202b"/></g>`
+  +`<text x="${fx(p)>w/2?Math.max(40,Math.min(w-64,fx(p)-34)):Math.min(w-40,Math.max(64,fx(p)+34))}" y="${lev(p)>.6?46:20}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${ph}</text>`)}
 
 /* ---------- التحكم ---------- */
 const box=$("tkB"),pt=new Map();let raf=0,tap=0;
