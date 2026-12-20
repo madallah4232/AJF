@@ -1,5 +1,5 @@
 /* ---------- 👆 «زر واحد»: وضع مختصر للكوردنيتر شيت ----------
-   تجربة لمدالله فقط (hOK) حتى التعميم. يكتب في نفس خانات الشيت بنفس csCheck و csSet — ما فيه تخزين ولا جدول جديد.
+   معمّم (20 ديسمبر) لكل من عنده صلاحية التسجيل في الشيت. يكتب في نفس خانات الشيت بنفس csCheck و csSet — ما فيه تخزين ولا جدول جديد.
    بدون أي مؤقت ولا حركة: الشاشة ترسم فقط عند الضغط أو وصول تحديث من الشيت. */
 (function(G){
 "use strict";
@@ -17,7 +17,7 @@ const NAME={};MAIN.forEach(m=>NAME[m[0]]=m[1]);SIDE.forEach(s=>{NAME["act."+s[0]
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"null")||d}catch(e){return d}},wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let on=!!rd("ajf_one",0),PR=null,LOG={},lock=0,FK="";
 const fk=()=>iso(csCur.date)+"_"+csCur.f.n;
-const ok=()=>!!csCur&&hOK()&&csCan()&&csLive(csCur.f,csCur.date)&&!csCur.f.off;
+const ok=()=>!!csCur&&csCan()&&csLive(csCur.f,csCur.date)&&!csCur.f.off;
 const hid=()=>rd("ajf_one_hide",[]),skp=()=>(PR?PR.skip:rd("ajf_one_skip",{})[fk()]||[]);
 function skip(k){if(PR){PR.skip.push(k);return}const o=rd("ajf_one_skip",{}),min=iso(addDays(TODAY,-2));for(const x in o)if(x.slice(0,10)<min)delete o[x];(o[fk()]=o[fk()]||[]).push(k);wr("ajf_one_skip",o)}
 function get(k){if(PR)return PR.v[k]||"";const d=csData(csCur.f,csCur.date),v=k==="atd"?csDerived(csCur.f,d).atd:csGet(d,k);return hm(v)?v:""}
@@ -37,11 +37,15 @@ function state(){
     if(rdy)side.push({k:a,t:s[1],en:s[3]+" · Start",id:s[0]})}
   side.sort((x,y)=>(y.end||0)-(x.end||0));/* اللي شغال الآن أولاً */
   return{next,miss,side,never,off,shut,fin:!!get("atd")}}
+/* 👥 الركاب القادمون والمغادرون: نفس خانات PAX LOAD في الشيت (pa.* و pd.*) */
+const pax=(g,c)=>{const k=g+"."+c;return PR?PR.v[k]||"":String(csGet(csData(csCur.f,csCur.date),k)||"")};
+const tot=g=>{const a=["F","J","Y"].map(c=>pax(g,c));return a.some(x=>x!=="")?a.reduce((s,x)=>s+(+x||0),0):""};
+const paxRow=(g,t,need)=>`<div class="o1-px"><div><b>${t}</b><small class="${need&&tot(g)===""?"w":""}" data-ot="${g}">${tot(g)===""?(need?"ناقص":"—"):"المجموع "+tot(g)}</small></div>${["F","J","Y"].map(c=>`<label><span>${c}</span><input data-ox="${g}.${c}" value="${E(pax(g,c))}" inputmode="numeric" maxlength="3" placeholder="0" autocomplete="off" aria-label="${t} ${c}"></label>`).join("")}</div>`;
 /* خانة وقت: في الوضع الحقيقي data-k = نفس معالجات الشيت الأصلية (التدقيق والحفظ) */
 const tin=(k,v)=>`<input type="time" ${PR?"data-op":"data-k"}="${k}" value="${E(v)}" aria-label="${E(NAME[k])}">`;
 function draw(){
   css();const f=csCur.f,S=state(),L=logs();while(L.length&&!get(L[L.length-1]))L.pop();const l=L[L.length-1];
-  $("cs").classList.add("one1");$("csH").hidden=true;
+  $("cs").classList.add("one1");$("cs").classList.toggle("o1pr",!!PR);$("csH").hidden=true;
   const row=k=>`<label class="o1-m"><span>${E(NAME[k])}</span>${tin(k,"")}</label>`;
   $("csBody").innerHTML=`<div class="o1">
    <div class="o1-h"><span class="o1-t"><b dir="ltr">STA ${E(f.ia||"—")} · STD ${E(f.t)}</b></span>${PR?"":`<span class="cs-cd" id="csCd" aria-live="off"></span>`}</div>
@@ -50,6 +54,7 @@ function draw(){
      <button type="button" class="o1-s" data-os="${S.next[0]}">فاتني تسجيلها · انتقل للخطوة التالية</button>`
     :`<div class="o1-d">✅ ${S.fin?"اكتملت الرحلة":"انتهت الخطوات"}<small>${S.miss.length?"باقي الأوقات الناقصة بالأسفل":"كل الأوقات الأساسية مسجلة"}</small></div>`}
    ${l?`<div class="o1-l"><div><small>آخر تسجيل</small><b>${E(NAME[l])}</b></div>${tin(l,get(l))}<button type="button" data-o="undo">تراجع</button></div>`:""}
+   <div class="o1-c">${csCur.f.ino?paxRow("pa","🛬 الركاب القادمون",S.shut):""}${paxRow("pd","🛫 الركاب المغادرون",S.shut)}</div>
    ${S.side.map(s=>`<div class="o1-r"><button type="button" class="o1-b ${s.end?"end":"st"}" data-ok="${s.k}"><b>${E(s.t)}</b><small dir="ltr">${E(s.en)}</small></button>${s.id?`<button type="button" class="o1-x" data-oh="${s.id}" aria-label="إخفاء ${E(s.t)}">✕</button>`:""}</div>`).join("")}
    ${S.miss.length?`<div class="o1-c"><h5>⚠️ أوقات ناقصة · اكتب وقتها</h5>${S.miss.map(row).join("")}</div>`:""}
    ${S.never.length?`<details class="o1-c"><summary>أعمال لم تُسجل (${S.never.length}) · إذا حصلت اكتب وقت بدايتها</summary>${S.never.map(s=>row("act."+s[0]+".s")).join("")}</details>`:""}
@@ -89,7 +94,10 @@ function css(){if($("o1css"))return;const s=document.createElement("style");s.id
 .o1-l button,.o1-p button{height:44px;padding:0 14px;border-radius:11px;background:var(--raise);color:var(--ink);font-weight:700;font-size:14px}
 .o1-c{display:grid;gap:8px}.o1-c h5{margin:0;font:700 14px var(--body);color:var(--ink)}.o1-c summary{font:600 13.5px/1.6 var(--body);color:var(--muted);min-height:32px}
 .o1-m{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 15px var(--body);margin-top:4px}
-.o1-p{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 14px var(--body);border:1.5px dashed #c99a2e}
+.o1-px{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,58px);gap:8px;align-items:end}.o1-px>div{display:grid;align-self:center;min-width:0}.o1-px b{font:600 14.5px/1.4 var(--body)}.o1-px small{font:500 12.5px var(--body);color:var(--muted)}.o1-px small.w{color:#ffb340;font-weight:700}
+.o1-px label{display:grid;gap:3px;text-align:center;font:600 12px var(--mono);color:var(--muted)}.o1-px input{width:100%;height:46px;box-sizing:border-box;border:0;border-radius:11px;background:var(--raise);color:var(--ink);font:600 18px var(--mono);text-align:center;direction:ltr;padding:0}
+.o1pr .o1-b{background:#4a4a4e!important;border:2px dashed #c99a2e}
+.o1-p{position:sticky;top:78px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 14px var(--body);border:1.5px dashed #c99a2e}
 .o1-d{text-align:center;font:700 22px var(--body);display:grid;gap:4px;padding:22px}
 .o1-o{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.o1-o small{width:100%;color:var(--muted);font:500 12.5px var(--body)}
 .o1-o button{height:44px;padding:0 14px;border-radius:22px;background:var(--panel);color:var(--ink);font-size:14px}
@@ -97,6 +105,12 @@ function css(){if($("o1css"))return;const s=document.createElement("style");s.id
 .o1-on{border:0;width:100%;background:#1b7a3d;color:#fff;font-weight:700}`;document.head.appendChild(s)}
 $("csBody").addEventListener("click",click);
 $("csBody").addEventListener("change",e=>{const k=e.target.dataset.op;if(k&&PR)PR.v[k]=e.target.value});
+/* حفظ عدد الركاب بدون إعادة رسم، عشان لوحة الأرقام ما تنقفل عند الانتقال للخانة الثانية */
+$("csBody").addEventListener("change",e=>{const k=e.target.dataset.ox;if(!k)return;
+  const v=e.target.value.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).trim();
+  if(v&&!/^\d{1,3}$/.test(v)){e.target.value=pax(...k.split("."));csErr("اكتب عدد الركاب بالأرقام فقط",e.target,"ما انحفظ العدد");return}
+  const n=v===""?"":String(+v);e.target.value=n;if(PR)PR.v[k]=n;else if(n!==pax(...k.split(".")))csSet(k,n);
+  const g=k.split(".")[0],s=$("csBody").querySelector(`[data-ot="${g}"]`),t=tot(g);if(s){s.textContent=t===""?"—":"المجموع "+t;s.className=""}});
 $("csBody").addEventListener("focusout",e=>{if(e.target.dataset.op&&PR)setTimeout(renderCS,0)});
 G.CS1={
   /* يرجّع true إذا رسم الوضع المختصر بدل الشيت الكامل */
