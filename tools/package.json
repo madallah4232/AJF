@@ -1,0 +1,8 @@
+{
+  "name": "ajf-tools",
+  "private": true,
+  "description": "أدوات فحص التطبيق قبل النشر — مقفلة على نسخ ثابتة",
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

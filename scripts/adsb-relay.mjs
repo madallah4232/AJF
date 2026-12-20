@@ -104,7 +104,11 @@ try {
 } catch {}
 let lastOut = "", nearPrev = false;
 while (Date.now() - t0 < RUN_MS) {
-  const loop = Date.now(), N = riyadh();
+  const loop = Date.now();
+  let near = false;
+  // حماية: لو صار خطأ في بيانات رحلة وحدة، نتخطى هذي الدورة بس ونكمل — ما يوقف التتبع والتنبيهات
+  try {
+  const N = riyadh();
   try {
     const F = await loadSched(null);
     const ok = F && F.every((f) => f && f.no && Array.isArray(f.days) && /^\d{1,2}:\d{2}$/.test(f.time || "") && f.dur > 0);
@@ -191,6 +195,7 @@ while (Date.now() - t0 < RUN_MS) {
   await pushTick(state, N, FLIGHTS); // تنبيهات الوصول على جوالات الموظفين
   console.log(new Date().toISOString(), want.map((w) => w.no).join(","), Object.keys(ac).join(","), JSON.stringify(state.ata));
   // رحلة وصول قريبة من الجوف (أقل من 250 كم أو في الاقتراب): نرصد كل 10 ثواني بدل 30 عشان يطلع الهبوط بسرعة
-  const near = nearPrev = want.some((w) => w.kind === "in" && (state.low[w.no] || (ac[cs(w.no)] && dist([ac[cs(w.no)].lat, ac[cs(w.no)].lon], AJF) < 250)));
+  near = nearPrev = want.some((w) => w.kind === "in" && (state.low[w.no] || (ac[cs(w.no)] && dist([ac[cs(w.no)].lat, ac[cs(w.no)].lon], AJF) < 250)));
+  } catch (e) { console.log("tick error — skipped this round", (e && e.stack) || e); }
   await new Promise((r) => setTimeout(r, Math.max(2000, (near ? 10e3 : STEP) - (Date.now() - loop))));
 }

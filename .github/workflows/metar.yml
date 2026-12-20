@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Watch METAR (every 5 min)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "metar-bot"
           git config user.email "metar-bot@users.noreply.github.com"
@@ -37,6 +39,7 @@ jobs:
               if ! git diff --cached --quiet && git diff --cached -U0 wx.json | grep -E '^[+-] ' | grep -vq '"fetched"'; then
                 git commit -qm "METAR OESK update [skip ci]"
                 for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+                gh workflow run pages.yml --ref main -R "${{ github.repository }}" >/dev/null 2>&1 || true  # ينشر الطقس الجديد (بعد الفحص)
                 echo "$(date -u +%H:%MZ) updated: $(echo "$M" | jq -r '.[0].rawOb // ""')"
               else
                 git reset -q wx.json; git checkout -q -- wx.json 2>/dev/null || true

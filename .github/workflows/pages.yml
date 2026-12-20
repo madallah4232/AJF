@@ -1,0 +1,40 @@
+name: Check & publish
+# 🛡️ قبل ما ينشر أي تعديل للموظفين: يفحص التطبيق (tools/check.mjs). لو فيه خطأ ما ينشر، وتبقى النسخة الشغالة الحالية،
+# ويوصل لمدالله إيميل من GitHub بفشل الفحص. مهمة الطقس (METAR) تشغّل هذا النشر بنفسها بعد كل تحديث.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "11,41 * * * *"   # احتياط: لو فات نشر الطقس لأي سبب
+permissions:
+  contents: read
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: npm ci --prefix tools --ignore-scripts --no-audit --no-fund
+      - run: node tools/check.mjs
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: rm -rf tools/node_modules scripts/node_modules
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - id: dep
+        uses: actions/deploy-pages@v4

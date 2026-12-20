@@ -1,0 +1,8 @@
+{
+  "name": "ajf-scripts",
+  "private": true,
+  "description": "مكتبات المهام الخلفية — مقفلة على نسخ ثابتة (package-lock.json) عشان ما تنزل نسخة مخترقة",
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}

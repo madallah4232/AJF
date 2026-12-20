@@ -921,10 +921,26 @@ html.eco .fm-c,html.eco .fm-tick,html.eco .fm-t{color:#9db8ff}
 html.eco .fm-v.fm-w.on{background:#000}
 @media print{html.eco,html.eco body{background:#fff!important}}
 </style>
+<script>/* 🩹 حماية من التوقف (2026-12-20): أي خطأ برمجي عند أي موظف ينسجل في H عند مدالله فقط (بدون أي شي يظهر للموظف)،
+   ولو التطبيق ما فتح صح مرتين ورا بعض (نسخة قديمة عالقة في الجوال) يمسح النسخة المحفوظة ويفتح الجديدة تلقائياً — مرة كل 6 ساعات كحد أقصى */
+(function(){var L,S;try{L=localStorage;S=sessionStorage}catch(e){return}window.__ajfErr=[];
+function rec(m){try{m=String(m||"").replace(/\s+/g," ").slice(0,80);if(!m||/Load failed|Failed to fetch|NetworkError|AbortError|aborted|Script error|^out$/i.test(m))return;
+  window.__ajfBootErr=1;if(window.__ajfErr.indexOf(m)>-1||window.__ajfErr.length>=5)return;window.__ajfErr.push(m);if(window.ajfAct)window.ajfAct("err",m)}catch(e){}}
+addEventListener("error",function(e){if(e&&e.message)rec(e.message+(e.filename?" @"+String(e.filename).split("/").pop().split("?")[0]+":"+e.lineno:""))});
+addEventListener("unhandledrejection",function(e){var r=e&&e.reason;rec(r&&(r.message||r))});
+try{var f=+L.getItem("ajf_bootf")||0;if(L.getItem("ajf_bootp"))f++;
+  if(f>=2&&Date.now()-(+L.getItem("ajf_heal")||0)>6*3600e3&&!S.getItem("ajf_healing")){
+    L.setItem("ajf_heal",String(Date.now()));L.setItem("ajf_healed","1");L.removeItem("ajf_bootf");L.removeItem("ajf_bootp");S.setItem("ajf_healing","1");
+    var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));
+    if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));
+    Promise.all(p).catch(function(){}).then(function(){location.reload()});return}
+  L.setItem("ajf_bootf",String(f));L.setItem("ajf_bootp","1");
+  document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){if(!window.__ajfBootErr){L.removeItem("ajf_bootp");L.removeItem("ajf_bootf")}},1500)});
+}catch(e){}})();</script>
 <script>/* الشكل الأسود الصافي معتمد للجميع (2026-11-23) */document.documentElement.classList.add("eco");try{localStorage.removeItem("ajf_eco")}catch(e){}</script>
 <script>/* 🍏 شكل الآيفون — معتمد للجميع (2026-12-03). ?ios=0 يرجّع الشكل القديم على هذا الجوال فقط، و ?ios=1 يرجّع شكل الآيفون */
 try{const q=location.search;if(/[?&]ios=0/.test(q))localStorage.setItem("ajf_ios","0");if(/[?&]ios=1/.test(q))localStorage.removeItem("ajf_ios");
-if(localStorage.getItem("ajf_ios")!=="0"){document.documentElement.classList.add("ios");document.write('<link rel="stylesheet" href="ios.css"><script src="ios.js" defer><\/script>')}}catch(e){}
+if(localStorage.getItem("ajf_ios")!=="0"){document.documentElement.classList.add("ios");document.write('<link rel="stylesheet" href="ios.css?v=1"><script src="ios.js?v=1" defer><\/script>')}}catch(e){}
 try{var t2=new URLSearchParams(location.search).get("t2");if(t2==="1")localStorage.setItem("ajf_t2","1");if(t2==="0")localStorage.removeItem("ajf_t2");if(localStorage.getItem("ajf_t2")==="1"){document.documentElement.classList.add("t2");document.write('<link rel="stylesheet" href="t2.css">')}}catch(e){}</script>
 </head>
 <body>
@@ -1131,6 +1147,8 @@ function ajfAct(e,d){try{if(DEMO||!AUTH.tok)return;const l=ACTQ[ACTQ.length-1],n
   if(l&&l.e===e&&l.d===dd&&now-l.t<4000)return;ACTQ.push({e,d:dd,t:now});if(ACTQ.length>300)ACTQ.splice(0,ACTQ.length-300);actSave();
   clearTimeout(actT);actT=setTimeout(actFlush,ACTQ.length>=20?200:6000)}catch(x){}}
 window.ajfAct=ajfAct;
+/* 🩹 الأخطاء اللي صارت قبل تجهيز السجل + إشارة لو صار إصلاح ذاتي */
+try{(window.__ajfErr||[]).forEach(m=>ajfAct("err",m));if(localStorage.getItem("ajf_healed")){localStorage.removeItem("ajf_healed");ajfAct("heal","")}}catch(e){}
 async function actFlush(keep){if(actBusy||!ACTQ.length||!AUTH.tok||DEMO)return;actBusy=true;const b=ACTQ.slice(0,50);let ok=false;
   try{const r=await fetch(SB_URL+"/rest/v1/rpc/ajf_act_log",{method:"POST",keepalive:!!keep,headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:AUTH.tok,p_device:AUTH.dev,p_ev:b}),cache:"no-store"});
     if(r.ok){const j=await r.json();if(j.s==="ok"||j.s==="out"||j.s==="bad"){ACTQ.splice(0,b.length);actSave();ok=true}}}catch(e){}
@@ -1271,7 +1289,7 @@ const fdt=t=>{if(!t)return"—";const d=new Date(t);return d.toLocaleString("ar-
 const H_OWN="15024232",hOK=()=>!!(AUTH.me&&AUTH.me.emp===H_OWN);/* H لمدالله فقط، حتى المشرفين ما يشوفونه */
 const HST={emp:null,self:false,rows:null,ld:false,err:"",more:false,at:0};
 const H_BN={tim:"اشتراطات السفر والتعاميم",flt:"لوحة الرحلات",trc:"TRC",lc:"Load Control",qz:"اختبر معلوماتك"};
-function hTxt(ev,d){d=d||"";const a=d?" · "+escT(d):"";return({login:"🔑 سجّل دخول"+a,open:"📲 فتح التطبيق",fg:"↩️ رجع للتطبيق"+(d?" بعد "+escT(d)+" د":""),bg:"💤 طلع من التطبيق",logout:"🚪 سجّل خروج",
+function hTxt(ev,d){d=d||"";const a=d?" · "+escT(d):"";return({err:"⚠️ خطأ برمجي في التطبيق"+a,heal:"🩹 إصلاح ذاتي: انمسحت النسخة القديمة من الجوال",login:"🔑 سجّل دخول"+a,open:"📲 فتح التطبيق",fg:"↩️ رجع للتطبيق"+(d?" بعد "+escT(d)+" د":""),bg:"💤 طلع من التطبيق",logout:"🚪 سجّل خروج",
   board:"🧭 دخل "+escT(H_BN[d]||d),home:"🏠 رجع للرئيسية",ttab:d==="tv"?"🛂 فتح اشتراطات السفر":"📢 فتح تبويب التعاميم",cs:"📋 فتح Coordination Sheet"+a,form:"📝 فتح نموذج"+a,
   ls:"⚖︎ فتح Load Sheet"+a,dc:"🔢 فتح أكواد التأخير"+(d?" · "+escT((typeof DC_NAME!=="undefined"&&DC_NAME[d])||d):""),trk:"✈️ فتح تتبع رحلة"+a,acct:"👤 فتح صفحة الحساب",
   radio:"📻 فتح الراديو",talk:"🎙️ تكلّم بالراديو"+(d?" "+escT(d)+" ث":""),bcsend:"📣 أرسل تنبيه مكتوب "+escT(d),qzgo:"🏆 بدأ أسئلة التحدي",tvr_send:"📨 حوّل حالة سفر للمشرف"+a,tvr_open:"📥 فتح طلب مراجعة"+a,tvr_see:"📤 فتح رد المشرف"+a,tvr_dec:"🖊️ حكم على طلب مراجعة"+a})[ev]||escT(ev)+a}
