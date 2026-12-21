@@ -29,8 +29,9 @@ export function trusted(no, state, nowS = Date.now() / 1000) {
 
 // 👥 مين يستلم التنبيه (19 ديسمبر، طلب المشرف): فقط الموظف اللي عنده دوام اليوم والرحلة في وقت شفته.
 // غير موجود في الجدول، راحة، إجازة/انتداب، أو مشال من توزيع اليوم = ما يوصله شي. لو تعذّرت قراءة الجدول ما ينرسل شي (إعادة المحاولة بالدورة الجاية).
-// ساعات الشفتات (جدول عمل ديسمبر 2026): A 06:00–14:00، B 13:00–21:00، C 16:00–00:00
-export const SHIFT = { A: [360, 840], B: [780, 1260], C: [960, 1440] };
+// ساعات الشفتات (جدول العمل ابتداءً من 22 ديسمبر 2026): A 05:00–13:00، B 13:00–21:00، C 16:00–00:00
+// (قبلها كان A 06:00–14:00)
+export const SHIFT = { A: [300, 780], B: [780, 1260], C: [960, 1440] };
 export const OWNER = "15024232";               // المالك: توصله كل التنبيهات دائماً (وتنبيهات المشرفين والتوزيع) لمتابعة الأخطاء
 const ALWAYS = new Set([OWNER, "15002039"]);   // مستثنى: توصله كل الرحلات حتى خارج دوامه
 const ONLY = { "11023088": /^SV/ };            // توصله رحلات السعودية فقط (وفي شفته)
@@ -54,13 +55,25 @@ export function shiftsOf(f, state) {
   return pick(sta, out);
 }
 
+// نفس pickKey في wd.js: "YYYY-MM" لشهره فقط، و"YYYY-MM-DD" يسري من تاريخه لين يجي جدول أحدث
+export function pickKey(mo, d) {
+  let best = null, bs = "";
+  for (const k in mo || {}) {
+    const L = mo[k]; if (!Array.isArray(L) || !L.length) continue; let st;
+    if (/^\d{4}-\d{2}$/.test(k)) { if (d.slice(0, 7) !== k) continue; st = k + "-01"; }
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { if (k > d) continue; st = k; } else continue;
+    if (st >= bs) { bs = st; best = k; }
+  }
+  return best;
+}
 // دوام اليوم من لوحة توزيع العمل (نفس منطق wd.js): { emp: "A"|"B"|"C" }
 export function dutyOf(D, iso) {
   const V = D.roster, out = {};
   if (!V) return out;
   const dow = new Date(iso + "T12:00:00Z").getUTCDay();
   const base = (V.p || []).map((a) => ({ id: String(a[0]), n: a[1], s: a[2], o: [a[3], a[4]] }));
-  const B = Object.fromEntries(base.map((p) => [p.id, p])), L = V.mo && V.mo[iso.slice(0, 7)]; // جدول الشهر يغلب القائمة الأساسية
+  const mk = pickKey(V.mo, iso), L = mk ? V.mo[mk] : null; // جدول الشهر (أو الجدول الساري من تاريخه) يغلب القائمة الأساسية
+  const B = Object.fromEntries(base.map((p) => [p.id, p]));
   const P = Array.isArray(L) && L.length ? L.map((a) => ({ id: String(a[0]), n: (B[String(a[0])] && B[String(a[0])].n) || a[1], s: a[2], o: [a[3], a[4]] })) : base;
   const byId = Object.fromEntries(P.map((p) => [p.id, p])), byName = Object.fromEntries(P.map((p) => [nm(p.n), p]));
   const S = D.plan && D.plan.g ? D.plan : null;

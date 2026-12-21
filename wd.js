@@ -13,14 +13,22 @@ const GR=[["SUP","SUP"],["LC","LC"],["TRC","TRC"],["TC","TC"],["CG","COUNTER / G
 /* القائمة (الأسماء، الشفتات، أيام الراحة، مناوبة CHECK POINT، الإجازات الافتراضية) محفوظة في Supabase (ajf_cfg: wd_roster)
    وما تنزل إلا للموظف المسجّل — ما عاد فيه أي اسم أو رقم وظيفي داخل الكود العام. */
 /* جدول كل شهر (الشفت وأيام الراحة) في wd_roster.mo["YYYY-MM"] = [[id,الاسم,الشفت,راحة1,راحة2,المهمة],...]
-   يغلب القائمة الأساسية لذاك الشهر فقط؛ المهمة الافتراضية واسم الموظف يبقون من القائمة الأساسية إن وُجد. */
+   يغلب القائمة الأساسية لذاك الشهر فقط (أو mo["YYYY-MM-DD"] = جدول يبدأ من ذاك التاريخ — انظر pickKey)؛ المهمة الافتراضية واسم الموظف يبقون من القائمة الأساسية إن وُجد. */
 let P=[],PM={},ROT={},LEAVES0=[],RST=false,V=null,VM=null;
 function setRoster(v){V=v;VM=null;ROT=v.rot||{};LEAVES0=v.lv||[];useMonth(iso(new Date()))}
-function useMonth(d){const m=String(d).slice(0,7);if(!V||VM===m)return;VM=m;
-  const base=(V.p||[]).map(a=>({id:a[0],n:a[1],s:a[2],o:[a[3],a[4]],t:a[5]})),L=V.mo&&V.mo[m];let ps=base;
+/* مفتاح الجدول المعتمد ليوم معيّن: "YYYY-MM" يخص ذاك الشهر فقط، و"YYYY-MM-DD" يبدأ من تاريخه ويستمر لين يجي جدول أحدث
+   (مثال: جدول العمل الجديد ابتداءً من 22 ديسمبر 2026 = mo["2026-12-22"]). الأحدث بداية هو اللي يُطبّق. */
+function pickKey(mo,d){let best=null,bs="";if(!mo)return null;
+  for(const k in mo){const L=mo[k];if(!Array.isArray(L)||!L.length)continue;let st;
+    if(/^\d{4}-\d{2}$/.test(k)){if(d.slice(0,7)!==k)continue;st=k+"-01"}
+    else if(/^\d{4}-\d{2}-\d{2}$/.test(k)){if(k>d)continue;st=k}else continue;
+    if(st>=bs){bs=st;best=k}}
+  return best}
+function useMonth(d){d=String(d);const mk=V?pickKey(V.mo,d):null,m=mk||"base";if(!V||VM===m)return;VM=m;
+  const base=(V.p||[]).map(a=>({id:a[0],n:a[1],s:a[2],o:[a[3],a[4]],t:a[5]})),L=mk?V.mo[mk]:null;let ps=base;
   if(Array.isArray(L)&&L.length){const B=Object.fromEntries(base.map(p=>[p.id,p]));ps=L.map(a=>({id:a[0],n:(B[a[0]]&&B[a[0]].n)||a[1],s:a[2],o:[a[3],a[4]],t:(B[a[0]]&&B[a[0]].t)||a[5]}))}
   P=ps;PM=Object.fromEntries(P.map(p=>[p.id,p]));RST=P.length>0}
-const hasMonth=m=>m==="2026-11"||!!(V&&V.mo&&Array.isArray(V.mo[m])&&V.mo[m].length);
+const hasMonth=d=>d.slice(0,7)==="2026-11"||!!(V&&pickKey(V.mo,d));
 const NOTES=["• مطابقة الهوية مع بطاقة الصعود إلزامية في الكاونتر وعند بوابة التصعيد.","• التأكيد على مطابقة وثائق السفر وانعكاسها بالنظام.","• مطابقة الأمتعة المصاحبة حسب سياسات الشركة الناقلة وعدم التجاوز لأي سبب كان.","• التأكد من العفش المقبول من الكاونتر ومعاينة القطع وخلوها من أي كسور + الأسئلة الأمنية.","• التأكد من مقاعد القروبات والعوائل وتجليسهم على كل رحلة، وفي حال عدم وجود مقاعد إشعار المشرف.","• وضع التاق بالشكل الصحيح.","• توزيع العمل قد يتغير حسب حاجة العمل والتشغيل."];
 
 /* ---------- أدوات ---------- */
@@ -218,7 +226,7 @@ function render(){
   const r=ROT[cur];
   if(r&&PM[r]&&!S.g.CP.includes(r)&&!S.ok)b+=`<div class="wd-bn">مناوب نقطة التفتيش حسب الجدول: ${esc(PM[r].n)} — ${offReason(PM[r],cur)?"لا يداوم اليوم ("+offReason(PM[r],cur)+")":"غير موضوع في نقطة التفتيش"}.</div>`;
   if(offIn)b+=`<div class="wd-bn">${offIn} من الموجودين في التوزيع ما يداومون اليوم (راحة أو إجازة)، وعليهم علامة.</div>`;
-  if(RST&&!hasMonth(cur.slice(0,7)))b+=`<div class="wd-bn">جدول الشفتات وأيام الراحة لهذا الشهر ما انضاف بعد — التوزيع الظاهر مبني على آخر جدول موجود.</div>`;
+  if(RST&&!hasMonth(cur))b+=`<div class="wd-bn">جدول الشفتات وأيام الراحة لهذا الشهر ما انضاف بعد — التوزيع الظاهر مبني على آخر جدول موجود.</div>`;
   const dock=S.ok
     ?`<button class="wd-btn ol" data-a="ol"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="5" width="30" height="22" rx="4" fill="#fff"/><ellipse cx="12" cy="16" rx="6.2" ry="6.8" fill="#0F6CBD"/><ellipse cx="12" cy="16" rx="2.8" ry="3.6" fill="#fff"/><path d="M20 10.5h8M20 16h8M20 21.5h8" stroke="#0F6CBD" stroke-width="2.2" stroke-linecap="round"/></svg>إرسال بالبريد (Outlook)</button><button class="wd-btn gh" data-a="cp">نسخ الجدول</button><button class="wd-btn gh" data-a="re">فتح للتعديل</button>`
     :`<div class="wd-trash" data-drop="TRASH"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>اسحب الاسم هنا لحذفه</div><button class="wd-btn pr" data-a="ok">${Date.now()-okArm<3500?"اضغط مرة ثانية للتأكيد":"اعتماد التوزيع"}</button>`;
