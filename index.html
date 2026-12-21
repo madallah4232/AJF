@@ -3060,10 +3060,8 @@ function lcDrawLS(x,R){const s=R.s,{f,date}=R,dd=lcDD(date),r0=v=>v==null?"":Str
   P("lpw",r0(R.paxW));P("lttl",r0(R.ttl));P("ldow",r0(R.dow));P("lzfw",r0(R.zfw));P("lzm",r0(R.mzfw));P("ltof",r0(R.tof));P("ltow",r0(R.tow));P("ltm",r0(R.rtow));
   P("ltrip",r0(R.trip));P("llaw",r0(R.law));P("llm",r0(R.mlw));P("ratl",r0(R.atl));P("rttl",r0(R.ttl));P("rud",r0(R.ud));
   const B=R.bal,cd=Object.entries(R.codes).filter(([,n])=>n).map(([k,n])=>LCCPTC(R,k)).filter(Boolean).join(" ");
-  P("si",[`PANTRY CODE ${R.A.pan}`+(R.block!=null?`  BLOCK FUEL ${R.block}${R.taxi!=null?` / TAXI ${R.taxi}`:""}`:""),R.pcs?`BAG PCS ${s("dest")} ${cd}`:"",s("si")].filter(Boolean).join("\n"));
-  P("notes",[`DOI ${ix(R.doi)}`+(B?`  LIZFW ${B.lizfw.toFixed(1)}  LITOW ${B.litow==null?"-":B.litow.toFixed(1)}`:""),
-    B&&B.mt!=null?`MAC TOW ${B.mt.toFixed(2)}`:"",
-    B&&B.st!=null?`STAB ${Math.abs(B.st).toFixed(1)} ${B.st<0?"DOWN":"UP"}`+(R.low===2?"  L=LAW LIMITING":R.low===0?"  Z=ZFW LIMITING":R.low===1?"  T=TOW LIMITING":""):"",s("notes")].filter(Boolean).join("\n"));
+  /* SI فاضي و NOTES = NIL (إلا إذا كتب الموظف شيئاً في الحقلين الإضافيين) */
+  P("si",s("si"));P("notes",s("notes")||"NIL");
   /* مثل النموذج اليدوي المعتمد: Balance = رقم MAC TOW فقط، والركاب "152" ثم "+ 2INF" على السطرين */
   if(B&&B.mt!=null)lcFree(x,B.mt.toFixed(2),LSL.bal,150/72,12);
   lcFree(x,R.M+R.F+R.Cc,[1012,1500,61,38],150/72,13);if(R.I)lcFree(x,`+ ${R.I}INF`,[1077,1500,74,38],150/72,13);
