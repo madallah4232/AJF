@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-21T15:23:14Z",
+  "fetched": "2026-12-21T15:28:17Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -68,5 +68,78 @@
       "fltCat": "VFR"
     }
   ],
-  "taf": []
+  "taf": [
+    {
+      "icaoId": "OESK",
+      "dbPopTime": "2026-12-21T11:10:44.595Z",
+      "bulletinTime": "2026-12-21T11:00:00.000Z",
+      "issueTime": "2026-12-21T11:00:00.000Z",
+      "validTimeFrom": 1797854400,
+      "validTimeTo": 1797962400,
+      "rawTAF": "TAF OESK 211100Z 2112/2218 08008KT CAVOK BECMG 2118/2120 14008KT",
+      "mostRecent": 1,
+      "remarks": "",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "prior": 1,
+      "name": "Al-Jouf Arpt",
+      "fcsts": [
+        {
+          "timeFrom": 1797854400,
+          "timeTo": 1797876000,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 80,
+          "wspd": 8,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": "6+",
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1797876000,
+          "timeTo": 1797962400,
+          "timeBec": 1797883200,
+          "fcstChange": "BECMG",
+          "probability": null,
+          "wdir": 140,
+          "wspd": 8,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": "6+",
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        }
+      ]
+    }
+  ]
 }
