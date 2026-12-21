@@ -198,6 +198,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .frow .fg{font:600 12.5px var(--mono);text-align:center;color:var(--ink)}
 .frow .fr{direction:rtl;font-size:12.5px;font-weight:700;line-height:1.3;text-align:right}
 .frow .fr .num{font-family:var(--mono)}
+/* 🔤 لوحة القلّابات (Split-flap) — وضع اختياري، تجربة لمدالله فقط. الحركة Web Animations لحظة التغيير فقط */
+#flapT{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:0 0 8px;padding:10px 14px;border:0;border-radius:14px;background:var(--panel);color:var(--ink);font:600 14px var(--body)}
+#flapT b{font:700 13px var(--body);color:var(--muted)}#flapT[aria-pressed=true] b{color:#ffd60a}
+.list.flap{background:#0d0d0d;border:1px solid #2a2a2a}
+.list.flap .fh{background:#161616;color:#ffd60a;letter-spacing:.02em}
+.list.flap .frow{border-top:1px solid #1f1f1f}
+.flap .fp,.flap .ft i{display:inline-block;position:relative;background:linear-gradient(#262626 0 49%,#0b0b0b 49% 51%,#1e1e1e 51%);color:#f2f2f2;border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px #000;transform-origin:50% 50%;backface-visibility:hidden}
+.flap .ft{display:flex;gap:2px;justify-content:center;color:#ffd60a}.flap .ft i{font-style:normal;width:13px;text-align:center;line-height:24px;color:#ffd60a}
+.flap .fd .fp{padding:2px 5px;font-size:13.5px;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.flap .fr .fp{padding:3px 6px;line-height:1.35}
 .fr.dly{color:#ffd60a}.fr.cxl,.fr.off{color:#ff453a}.fr.dep{color:#30d158}.fr.ok{color:#30d158}.fr.wait{color:var(--muted);font-weight:600}
 .frow.cxl .ft{color:var(--muted);text-decoration:line-through;text-decoration-color:#ff453a}
 .frow.past>:not(.fr){opacity:.62}.frow.off>:not(.fr){opacity:.5}
@@ -1653,8 +1663,32 @@ function fidsRemark(f,date){
   if(NOW.mins>std)return["wait","بانتظار التحديث"];
   return["ok","في الموعد"];
 }
+/* 🔤 القلّابات: نحفظ آخر قيمة لكل رحلة، ونقلب فقط اللي تغيّر */
+const flapOn=()=>hOK()&&localStorage.getItem("ajf_flap")==="1";
+let FLAPV={},FLAPD="",flapAC=null;
+const FLAPCH="0123456789:";
+function flapTick(){try{if(!flapAC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;flapAC=new C()}const a=flapAC;if(a.state!=="running")return;
+  const n=a.createBufferSource(),b=a.createBuffer(1,Math.floor(a.sampleRate*.012),a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;
+  const g=a.createGain();g.gain.value=.12;n.buffer=b;n.connect(g);g.connect(a.destination);n.start()}catch(e){}}
+function flapFlip(el,steps,fin,i0){if(reduce||!el.animate)return;let i=0;const words=steps;
+  const go=()=>{el.animate([{transform:"perspective(300px) rotateX(0)"},{transform:"perspective(300px) rotateX(-90deg)",offset:.5},{transform:"perspective(300px) rotateX(0)"}],{duration:90,easing:"ease-in"});
+    if(i<words.length){el.textContent=words[i++];if(i%2)flapTick();setTimeout(go,95)}else el.innerHTML=fin};
+  setTimeout(go,i0)}
+function flapApply(rows,date,list){
+  const all=FLAPD!==iso(date)||!list.dataset.flapped,R=[...list.querySelectorAll(".frow")];FLAPD=iso(date);list.dataset.flapped="1";
+  const rmk=["في الموعد","صعود","تأخير","أقلعت","مجدولة"];
+  R.forEach((b,ri)=>{const f=rows[ri];if(!f)return;const k=f.n,ft=b.querySelector(".ft"),fr=b.querySelector(".fr .fp"),fd=b.querySelector(".fd .fp"),was=FLAPV[k]||{};
+    const nv={t:ft.dataset.v,r:fr.textContent,d:fd.textContent},base=all?ri*120:0;
+    if(all||was.t!==nv.t)[...ft.children].forEach((x,j)=>{const fin=x.textContent;flapFlip(x,Array.from({length:4+j},()=>FLAPCH[Math.random()*10|0]),fin,base+j*40)});
+    if(all||was.r!==nv.r)flapFlip(fr,rmk.filter(w=>w!==nv.r).sort(()=>Math.random()-.5).slice(0,3),fr.innerHTML,base+120);
+    if(all)flapFlip(fd,[" "," "],fd.innerHTML,base+60);
+    FLAPV[k]=nv})}
 function renderFids(rows,date,list){
   list.classList.add("fids");
+  const fl=flapOn();list.classList.toggle("flap",fl);
+  let tg=$("flapT");if(hOK()){if(!tg){tg=document.createElement("button");tg.id="flapT";tg.type="button";list.before(tg);
+      tg.onclick=()=>{const on=!flapOn();try{localStorage.setItem("ajf_flap",on?"1":"0")}catch(e){}delete list.dataset.flapped;try{if(on&&!flapAC){const C=window.AudioContext||window.webkitAudioContext;if(C)flapAC=new C()}flapAC&&flapAC.resume()}catch(e){}render()}}
+    tg.setAttribute("aria-pressed",fl);tg.innerHTML=`<span>🔤 لوحة القلّابات</span><b>${fl?"تعمل · اضغط للإيقاف":"متوقفة · اضغط للتشغيل"}</b>`}else if(tg)tg.remove();
   list.innerHTML=`<div class="fh" aria-hidden="true"><span>الرحلة</span><span>الوجهة</span><span>الوقت</span><span>البوابة</span><span>الملاحظات</span></div>`;
   if(!rows.length){list.insertAdjacentHTML("beforeend",'<div class="empty">ما فيه رحلات تطابق البحث</div>');return}
   rows.forEach(f=>{
@@ -1662,10 +1696,11 @@ function renderFids(rows,date,list){
     b.className="frow"+(cls==="dep"?" past":"")+(cls==="off"?" off":"")+(cls==="cxl"?" cxl":"");
     b.style.setProperty("--c",f.c);
     b.setAttribute("aria-label",`${f.airline} ${f.n} إلى ${f.dest} ${f.t}`);
-    b.innerHTML=`<span class="fl"><i class="lg">${AL_LOGO.has(a)?`<img src="media/al/${a==="SM"?"SM2":a}.png" alt="" width="24" height="24" decoding="async">`:`<b>${a}</b>`}</i><span class="fn">${hl(f.n)}</span></span><b class="fd">${hl(f.dest)}</b><span class="ft">${hl(f.t)}</span><span class="fg">${fidsGate(f)}</span><span class="fr ${cls}">${txt}</span>`;
+    b.innerHTML=`<span class="fl"><i class="lg">${AL_LOGO.has(a)?`<img src="media/al/${a==="SM"?"SM2":a}.png" alt="" width="24" height="24" decoding="async">`:`<b>${a}</b>`}</i><span class="fn">${hl(f.n)}</span></span>${fl?`<b class="fd"><span class="fp">${hl(f.dest)}</span></b><span class="ft" data-v="${escT(f.t)}">${[...f.t].map(c=>`<i>${escT(c)}</i>`).join("")}</span><span class="fg">${fidsGate(f)}</span><span class="fr ${cls}"><span class="fp">${txt}</span></span>`:`<b class="fd">${hl(f.dest)}</b><span class="ft">${hl(f.t)}</span><span class="fg">${fidsGate(f)}</span><span class="fr ${cls}">${txt}</span>`}`;
     b.onclick=()=>openSheet(f,date);
     list.appendChild(b);
   });
+  if(fl)flapApply(rows,date,list);
 }
 function render(){
   const date=selDate();
