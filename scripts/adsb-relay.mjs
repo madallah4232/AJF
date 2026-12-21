@@ -45,6 +45,21 @@ async function fr24Feed(calls) {
   } catch (x) { if (feedErr++ % 20 === 0) console.log("fr24 feed failed", x.status || x.message); return null; }
 }
 let feedErr = 0;
+// 📡 رادار الجوف (22 ديسمبر): كل الطائرات حول الجوف حتى 320 كم — طلب واحد كل دقيقة لـ FR24 (حدود جغرافية)
+// كل طائرة: [النداء، عرض، طول، الارتفاع (0 = أرض)، السرعة kt، الاتجاه، النوع، من، إلى، وقت الرصد]
+let radAt = 0, radErr = 0;
+function fr24Radar() {
+  try {
+    const txt = execFileSync("curl", ["-gsf", "-m", "12", "-A", UA["user-agent"], "https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=32.75,26.85,36.7,43.5&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=0&estimated=0&maxage=600&gliders=0&stats=0"], { stdio: ["ignore", "pipe", "ignore"] }).toString();
+    const j = JSON.parse(txt), ac = [];
+    for (const v of Object.values(j)) {
+      if (!Array.isArray(v) || v[1] == null || v[2] == null) continue;
+      if (dist([v[1], v[2]], AJF) > 320) continue;
+      ac.push([String(v[16] || v[13] || v[9] || "").trim().slice(0, 10), +(+v[1]).toFixed(3), +(+v[2]).toFixed(3), v[14] ? 0 : Math.round(+v[4] || 0), Math.round(+v[5] || 0), Math.round(+v[3] || 0), String(v[8] || "").slice(0, 5), String(v[11] || "").slice(0, 4), String(v[12] || "").slice(0, 4), +v[10] || 0]);
+    }
+    return { at: Math.round(Date.now() / 1000), ac: ac.slice(0, 60) };
+  } catch (x) { if (radErr++ % 20 === 0) console.log("radar failed", x.status || x.message); return null; }
+}
 // جدول مطار الجوف من FR24: الإقلاع/الهبوط الفعلي والمتوقع والإلغاء — كل دقيقة
 async function fr24Board(iso, iso2, iso0) {
   const ts = Math.floor(Date.now() / 1000), out = {}, next = [], regs = {}, prev = {};
@@ -120,6 +135,7 @@ while (Date.now() - t0 < RUN_MS) {
   if (!state.prev || state.prev.date !== Y0().iso) state.prev = prevOf({ date: Y0().iso }); // ما فيه بيانات أمس: جدول FR24 يعبّيها
   const Y = Y0(), P = state.prev && state.prev.date === Y.iso && N.mins < 720 ? state.prev : null; // نكمل رحلات أمس لين 12 الظهر بحد أقصى
   if (loop - boardAt >= (nearPrev ? 25e3 : 55e3)) { const n2 = riyadh(Date.now() + 864e5).iso, b = await fr24Board(N.iso, n2, P ? Y.iso : ""); if (b) { if (P) P.fr = { ...P.fr, ...b.prev }; state.reg = { ...(state.reg || {}), ...b.regs, ...(state.regx || {}) }; /* regx = تبديل طائرة مؤكد من رحلة القدوم نفسها (rotation.mjs) */ state.fr = b.out; state.frx = { date: n2, cxl: b.next }; state.frAt = Math.round(Date.now() / 1000); boardAt = loop; } }
+  if (loop - radAt >= 58e3) { radAt = loop; const rd = fr24Radar(); if (rd) state.rad = rd; }
   const want = [];
   // الرحلة المتأخرة: نافذة المراقبة تمشي مع الوقت المتوقع الجديد (من جدول FR24) مو المجدول
   const late = (fr, no) => { const e = (fr || {})[no]; return e && (e.s === "delayed" || e.s === "departed") ? e : null; };
@@ -183,7 +199,7 @@ while (Date.now() - t0 < RUN_MS) {
     const was = E.ok; review(E, e.ft, no); // ✅ بوابة المراجعة (gate.mjs): مؤكد أو لا
     if (!!was !== !!E.ok) console.log(`gate ${no} ${E.ok ? "✅ مؤكد" : "⛔ غير مؤكد"} حسابنا ${E.t} و FR24 ${e.ft || "—"}`);
     if (!off && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
-  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
+  const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rad: state.rad && Date.now() / 1000 - state.rad.at < 600 ? state.rad : undefined, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {
     writeFileSync("adsb.json", JSON.stringify({ updated: Math.round(Date.now() / 1000), ...body }));

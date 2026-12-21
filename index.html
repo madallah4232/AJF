@@ -3838,6 +3838,35 @@ if(DEMO){const k=iso(TODAY);applyLive({date:k,updated:fmt(NOW.mins),flights:{SM3
   const b=document.createElement("div");b.textContent="وضع تجريبي · أوقات وهمية للعرض فقط";b.style.cssText="position:fixed;top:0;inset-inline:0;z-index:50;background:#e89a55;color:#1a1205;font:600 12px/26px system-ui;text-align:center";document.body.appendChild(b);
 }else{loadSched().then(loadLive);setTimeout(loadArchive,3000);setInterval(()=>{if(!document.hidden&&(AUTH.tok||DEMO))loadSched()},30*60e3);ajfPulse(()=>{if((AUTH.tok||DEMO)&&!csEco())loadLive()},()=>relayNear()?30:120);/* الورقة تتحدث من المهام المجدولة؛ كل دقيقتين وتسرع لـ30 ثانية قرب الرحلات */document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(AUTH.tok||DEMO)&&!csEco())loadLive()});/* ما يسحب بيانات وهو على شاشة الدخول */}
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* 🛬 لحظة الهبوط: مشهد ثانيتين فوق الشاشة لمن فاتح التطبيق فقط (بدون أي تنبيه). مرة وحدة لكل رحلة، خلال 10 دقائق من الهبوط المؤكد.
+   تجربة لمدالله فقط حتى التعميم. ما يشتغل إلا لما يوصل هبوط جديد، فما يأثر على البطارية */
+const LND_ON=()=>hOK();
+let LNDS={};try{LNDS=JSON.parse(localStorage.getItem("ajf_lnd")||"{}")}catch(e){}
+function lndCheck(){if(document.hidden||!LND_ON()||(DEMO?!window.LND_TEST:!AUTH.tok))return;const k0=iso(TODAY);
+  for(const f of flightsOn(TODAY)){if(!f.ino||f.off)continue;const I=inboundInfo(f,TODAY);if(!isActual(I))continue;
+    const k=k0+"_"+f.ino,age=((nowMin()-I.m)%1440+1440)%1440;if(LNDS[k]||age>10)continue;
+    LNDS[k]=1;for(const x in LNDS)if(x.slice(0,10)<iso(addDays(TODAY,-1)))delete LNDS[x];try{localStorage.setItem("ajf_lnd",JSON.stringify(LNDS))}catch(e){}
+    lndShow(f,I.m);return}}
+function lndShow(f,m){if(document.getElementById("lnd"))return;
+  const d=((m-toMin(f.ia))%1440+2160)%1440-720,c=TAILC[f.ino.slice(0,2)]||"#30d158",w=Math.abs(d)>300?"":d<0?`قبل الموعد بـ ${-d} د`:d?`متأخرة ${d} د`:"في الموعد",wc=d>0?"#ff6961":"#30d158";
+  if(!document.getElementById("lndCss")){const s=document.createElement("style");s.id="lndCss";s.textContent=`
+#lnd{position:fixed;inset:0;z-index:99;pointer-events:none;display:flex;align-items:center;justify-content:center}
+#lnd .in{width:min(340px,88vw);background:rgba(10,10,12,.94);border-radius:24px;padding:18px 18px 16px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#fff;font-family:var(--body)}
+#lnd svg{width:100%;height:110px;display:block;overflow:visible}#lnd .sm{opacity:0;transform-origin:150px 92px;transform-box:view-box}
+#lnd b{display:block;font:800 22px/1.3 var(--display);margin-top:4px}#lnd span{font:700 15px var(--body)}`;document.head.appendChild(s)}
+  const o=document.createElement("div");o.id="lnd";o.setAttribute("role","status");
+  o.innerHTML=`<div class="in"><svg viewBox="0 0 300 110" aria-hidden="true"><path d="M20 102L280 102L250 84L50 84Z" fill="#2c2c2e"/><path d="M70 93H95M120 93H145M170 93H195M220 93H240" stroke="#fff" stroke-width="2.5" stroke-dasharray="0" opacity=".8"/>
+    <g class="sm"><circle cx="150" cy="90" r="9" fill="#d1d1d6" opacity=".7"/><circle cx="140" cy="91" r="6" fill="#d1d1d6" opacity=".5"/></g>
+    <g class="pl"><g transform="translate(110 64)"><path d="M0 14C2 9 8 8 14 8H62L74-4H82L77 9C75 15 68 19 56 19H8C3 19 0 17 0 14Z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M74-4H82L78 9L66 8Z" fill="${c}"/><path d="M24 14H46L58 24H50Z" fill="#9aa3ab"/><path d="M4 12L8 10H12V13Z" fill="#12202b"/><circle cx="20" cy="22" r="3" fill="#333"/><circle cx="54" cy="22" r="3" fill="#333"/></g></g></svg>
+    <b>🛬 ${escT(f.ino)} هبطت · ${fmt(m)}</b><span style="color:${wc}">${w}</span></div>`;
+  document.body.appendChild(o);try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
+  /* Web Animations (الوضع الأسود يوقف حركات CSS كلها): مرة وحدة ثلاث ثواني */
+  try{const pl=o.querySelector(".pl"),sm=o.querySelector(".sm");
+    o.animate([{opacity:0,transform:"scale(.96)"},{opacity:1,transform:"scale(1)",offset:.08},{opacity:1,offset:.82},{opacity:0}],{duration:2800,easing:"ease",fill:"forwards"});
+    if(!reduce){pl.animate([{transform:"translate(-150px,-70px) rotate(-8deg)"},{transform:"translate(-8px,-2px) rotate(-2deg)",offset:.8},{transform:"translate(0,0) rotate(0)"}],{duration:1300,easing:"cubic-bezier(.2,.7,.3,1)",fill:"forwards"});
+      sm.animate([{opacity:.8,transform:"scale(.3)"},{opacity:0,transform:"scale(1.6)"}],{duration:900,delay:1150,easing:"ease-out",fill:"forwards"})}}catch(e){}
+  setTimeout(()=>o.remove(),2900)}
+ajfPulse(()=>{try{lndCheck()}catch(e){}},20);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{lndCheck()}catch(e){}},1500)});
 ajfPulse(()=>{if(!AUTH.tok&&!DEMO)return;try{const before=NOW.mins;renderClock();if(NOW.mins!==before)bgRender()}catch(e){}},60);/* مرة مع بداية كل دقيقة */
 </script>
 <script>
@@ -3854,6 +3883,8 @@ const BOARDS=[
   /* التقرير اليومي: يظهر للمالك فقط */
   /* توزيع العمل اليومي: معتمد للمشرفين فقط (admin) — باقي الموظفين ما يشوفونه */
   {id:"wd",sup:1,t:"توزيع العمل اليومي",s:"توزيع الموظفين على المواقع وإرساله عبر Outlook",c:"#8fc49a",ic:'<circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>'},
+  /* 📡 رادار الجوف: تجربة للمالك فقط */
+  {id:"rad",own:1,t:"رادار الجوف",s:"كل الطائرات حول الجوف ورحلاتنا القادمة",c:"#30d158",ic:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="16" cy="9" r="1" fill="currentColor"/>'},
   {id:"dr",own:1,t:"التقرير اليومي",s:"تعبئة Local Station Flight SKD وإضافتها لملف الإكسل",c:"#7fa7d9",ic:'<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 9v11M15 9v11"/>'}];
 const drOwn=()=>!!(AUTH.me&&String(AUTH.me.emp)==="15024232");
 const wdOK=()=>!!(AUTH.me&&(AUTH.me.admin||drOwn()));/* توزيع العمل: المشرفين فقط */
@@ -3874,7 +3905,7 @@ function hubPaint(){
   $("hubHi").innerHTML=`<small>${DAYS[TODAY.getUTCDay()]} · ${dLabel(TODAY)}</small><h2>${hubGreet()}${first?"، <span>"+escT(first)+"</span>":""}</h2>${me.title?`<div class="hub-ttl" dir="ltr">${escT(me.name)} · ${escT(me.title)}</div>`:""}`;
   const sv=fl.filter(f=>/^SV/i.test(f.n)).length,seen=circSeen(),nw=CIRCN&&CIRCLAST&&CIRCLAST!==seen;
   const info={tim:[CIRCN?CIRCN+" تعميم":"",nw?"جديد":""],flt:[left+" متبقية",""],trc:[(()=>{try{return fl.filter(formOk).length}catch(e){return fl.length}})()+" رحلة اليوم",""],lc:[sv+" رحلة سعودية",""],qz:(()=>{try{const q=JSON.parse(localStorage.getItem("ajf_qz_hub")||"null");return q&&q.k>Date.now()?[q.t,q.b]:["",""]}catch(e){return["",""]}})()};
-  info.dr=["",""];info.wd=["",""];const BL=BOARDS.filter(B=>B.own?drOwn():B.sup?wdOK():true);/* التقرير اليومي: يظهر في الرئيسية للمالك فقط */
+  info.dr=["",""];info.wd=["",""];info.rad=["",""];const BL=BOARDS.filter(B=>B.own?drOwn():B.sup?wdOK():true);/* التقرير اليومي: يظهر في الرئيسية للمالك فقط */
   const g=$("hubG");if(g.children.length!==BL.length)g.innerHTML=BL.map(B=>`<button class="hub-c" data-b="${B.id}" style="--c:${B.c}"><div class="ic">${svgI(B.ic,24)}</div><div><b>${B.t}</b><span>${B.s}</span><span class="nf" style="color:${B.c}"></span></div><em></em></button>`).join("");
   BL.forEach(B=>{const c=g.querySelector(`[data-b="${B.id}"]`);c.querySelector(".nf").textContent=info[B.id][0];c.querySelector("em").textContent=info[B.id][1]});
   try{localStorage.setItem("ajf_hub",JSON.stringify({h:$("hubHi").innerHTML,g:g.innerHTML}))}catch(e){}
@@ -3908,6 +3939,7 @@ function tvrGo(u){const m=String(u||location.search).match(/[?&]tvr=(\d+)/);try{
   if(!m||DEMO||!AUTH.tok)return;window.TVR_GO=m[1];TIMTAB=tvOK()?"tv":"rv";
   if(BOARD==="tim"&&!$("bd").hidden)bdRender();else openBoard("tim")}
 function openBoard(id){const B=BOARDS.find(x=>x.id===id);if(!B)return;ajfAct("board",id);
+  if(id==="rad"){radLoad().then(()=>RAD.open()).catch(()=>alert("تعذّر فتح الرادار — تأكد من الاتصال"));return}
   $("hub").hidden=true;BOARD=id;
     if(id==="flt"){$("bd").hidden=true;scrollTo(0,0);const w=document.querySelector(".wrap");if(!reduce){w.classList.remove("in");void w.offsetWidth;w.classList.add("in")}return}
     const b=$("bd");b.style.setProperty("--c",B.c);b.classList.remove("out");$("bdT").textContent=B.t;$("bdS").textContent=B.s;b.hidden=false;$("bdB").scrollTop=0;bdDay=0;
@@ -3971,6 +4003,7 @@ let TIMTAB="tv";
 const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab="rv" class="${TIMTAB==="rv"?"on":""}">📥 مراجعات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`:!tvOK()?`<div class="bd-days tabs"><button class="on" disabled>📢 التعاميم${CIRCN?" · "+CIRCN:""}</button><button disabled style="opacity:.45">🔒 اشتراطات السفر (تحت المراجعة)</button></div>`:`<div class="bd-days tabs"><button data-ttab="tv" class="${TIMTAB==="tv"?"on":""}">🛂 اشتراطات السفر</button><button data-ttab="circ" class="${TIMTAB==="circ"?"on":""}">📢 التعاميم${CIRCN?" · "+CIRCN:""}</button></div>`;
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+let radP=null;const radLoad=()=>window.RAD?Promise.resolve():radP||(radP=ldJs("rad.js?v=1").catch(e=>{radP=null;throw e}));
 let oneP=null;const oneLoad=()=>oneP||(oneP=ldJs("one.js?v=2").catch(e=>{oneP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=19").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */
