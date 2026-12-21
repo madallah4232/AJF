@@ -295,7 +295,7 @@ mark{background:color-mix(in oklab,var(--amber) 30%,transparent);color:inherit;b
 .cs-f{min-width:0;overflow:hidden}
 .cs-f input[type=time],.cs-tm input[type=time]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;box-sizing:border-box}
 .cs-f input[type=time]::-webkit-date-and-time-value,.cs-tm input[type=time]::-webkit-date-and-time-value{text-align:center}
-.mvt-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mvt{z-index:33}#gi{z-index:33}.ol-btn{height:40px;border-radius:10px;border:1px solid #0a64b4;background:#0078d4;color:#fff;font:700 14px var(--body);display:flex;align-items:center;justify-content:center;gap:7px}.ol-btn svg{width:22px;height:22px;flex:none}.ol-btn:disabled{opacity:.5}.mvt-src{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 12px}.mvt-cor{font-size:12.5px;padding:7px 11px;border-radius:99px;border:1px solid var(--line);background:var(--raise);color:var(--muted);justify-self:start}.mvt-cor[aria-pressed=true]{color:var(--amber);border-color:var(--amber)}
+.mvt-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mvt{z-index:33}#dly{z-index:33}#gi{z-index:33}.ol-btn{height:40px;border-radius:10px;border:1px solid #0a64b4;background:#0078d4;color:#fff;font:700 14px var(--body);display:flex;align-items:center;justify-content:center;gap:7px}.ol-btn svg{width:22px;height:22px;flex:none}.ol-btn:disabled{opacity:.5}.mvt-src{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 12px}.mvt-cor{font-size:12.5px;padding:7px 11px;border-radius:99px;border:1px solid var(--line);background:var(--raise);color:var(--muted);justify-self:start}.mvt-cor[aria-pressed=true]{color:var(--amber);border-color:var(--amber)}
 .cs-f input,.cs-f select{height:40px;min-width:0;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:600 15px var(--mono);text-align:center;padding:0 6px;color-scheme:dark}
 .cs-f input[readonly]{background:transparent;border-style:dashed;color:var(--muted)}
 .cs-f input:focus{outline:2px solid var(--amber);outline-offset:-1px}
@@ -1085,6 +1085,15 @@ document.getElementById("hubClk").textContent=new Date(Date.now()+3*36e5).toISOS
     <button class="cs-rf" id="mvtRf" type="button" aria-label="تحديث">🔄</button>
   </div>
   <div class="cs-body" id="mvtBody"></div>
+</div>
+<div class="cs" id="dly" role="dialog" aria-modal="true" aria-labelledby="dlyT" hidden>
+  <div class="trk-top">
+    <button class="trk-back" id="dlyBack" aria-label="رجوع"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div><b id="dlyT">DELAY · التأخير</b><span id="dlyS"></span></div>
+    <span class="cs-saved" id="dlySaved"></span>
+    <button class="cs-rf" id="dlyRf" type="button" aria-label="تحديث">🔄</button>
+  </div>
+  <div class="cs-body" id="dlyBody"></div>
 </div>
 <div class="cs" id="gi" role="dialog" aria-modal="true" aria-labelledby="giT" hidden>
   <div class="trk-top">
@@ -2202,7 +2211,8 @@ function csSync(force){if(DEMO||!AUTH.tok||csP||(!force&&Date.now()-csAt<8000))r
     const can=!!j.can;CSPERM=Array.isArray(j.perm)?j.perm:[];
     if(JSON.stringify([V,N,can])!==JSON.stringify([CSV,CSN,CSCAN])){CSV=V;CSN=N;CSCAN=can;csSave();bgRender();
       if(!$("cs").hidden&&csCur){const a=document.activeElement;if(a&&$("csBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))csPend=true;else renderCS()}
-      if(!$("mvt").hidden&&csCur){const a=document.activeElement;if(a&&$("mvtBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))mvtPend=true;else mvtRender()}}})
+      if(!$("mvt").hidden&&csCur){const a=document.activeElement;if(a&&$("mvtBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))mvtPend=true;else mvtRender()}
+      if(!$("dly").hidden&&csCur){const a=document.activeElement;if(!(a&&$("dlyBody").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))dlyRender()}}})
     .catch(()=>{}).finally(()=>{csP=null});return csP}
 ajfPulse(()=>{if(!DEMO&&AUTH.tok){if(csEco()){csSync();return}loadRelay();loadShared();csSync()}},()=>csEco()?120:relayFast()?10:relayNear()?20:60);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!DEMO){if(csEco()){csSync(true);return}relayAt=0;loadRelay();shAt=0;loadShared();csSync(true)}});setTimeout(()=>{if(!DEMO&&!csEco())loadRelay()},2500);ajfPulse(()=>{if(!csEco())watchSafe()},()=>relayNear()?30:60);setTimeout(watchSafe,4000);
 
@@ -2335,10 +2345,7 @@ function renderCS(){
     ${fld("GPU/ACU",inp("gpu",d.gpu,"","text",'dir="ltr"'))}
   </div>
   <div class="cs-card"><h5>ACTIVITIES <span style="font-family:var(--mono)">${now}</span></h5>${acts}</div>
-  ${(()=>{const X=dlyInfo(f,date);if(!X)return"";return`<div class="cs-card"><h5>DELAY</h5>
-    <div class="cs-g">${fld("STD",`<input value="${f.t}" readonly>`)}${fld(X.est?"ATD ≈ تقديري":"ATD (Off-block)",`<input value="${X.est?"≈":""}${fmt(X.atd)}" readonly${X.est?' style="color:var(--muted)"':""}>`)}${fld(X.est?"DLY ≈ تقديري":"DLY",`<input value="${X.est?"≈":""}${X.no?"NO DELAY":hhmm(X.dly)}" readonly style="color:var(${X.est?"--muted":X.no?"--go":"--warn"})">`)}</div>
-    ${X.no?"":`<div class="tu-n" style="direction:ltr;text-align:left;font-weight:600;color:var(${X.est?"--muted":"--warn"})">${dlyText(X,1)}</div>
-    ${(X.other==null||X.other>0)?fld("DELAY REASON / REMARKS",`<input data-dly value="${((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||(LIVE.dly&&LIVE.dly[f.n])||"").replace(/"/g,"&quot;")}" placeholder="e.g. 13 Late Check-in" style="font-family:var(--body);direction:ltr">`)+(dcAirOf(f)?`<button class="dc-pick" data-dcpick>📋 اختر كود التأخير من دليل ${DC_SHORT[dcAirOf(f)]}</button>`:""):""}`}</div>${/^SV/.test(f.n)&&!X.no?dmCard(f,date,X,d):""}`})()}
+  ${""/* قسم DELAY ورسالة التأخير انتقل لصفحة الرحلة في لوحة Load Control */}
   ${/^F3/.test(f.n)&&f3OK()?f3Card(f,date,d):""}
   ${csDlyCard(f,date,d,fld)}`;
   try{const{f,date}=csCur,d=csData(f,date);for(const[k]of CS_SEQ){const v=csGet(d,k);if(!hm(v))continue;const e=csCheck(f,date,d,k,v);
@@ -2360,7 +2367,7 @@ function renderCS(){
 }
 function csSet(path,v){
   const{f,date}=csCur,k=iso(date)+"_"+f.n;v=v==null?"":String(v).trim();
-  if(!csCan()){csErr("ما عندك صلاحية التسجيل. الصلاحية من المشرف.");if(!$("mvt").hidden)mvtRender();else renderCS();return}
+  if(!csCan()){csErr("ما عندك صلاحية التسجيل. الصلاحية من المشرف.");if(!$("dly").hidden)dlyRender();else if(!$("mvt").hidden)mvtRender();else renderCS();return}
   const V=CSV[k]=CSV[k]||{},N=CSN[k]=CSN[k]||{},ov=V[path],on=N[path],me=(AUTH.me&&(AUTH.me.name||AUTH.me.emp))||"";
   const EE=CSE[k]=CSE[k]||{};if(v){V[path]=v;N[path]=me;EE[path]=(AUTH.me&&AUTH.me.emp)||""}else{delete V[path];delete N[path];delete EE[path]}csSave();bgRender();csRemember();
   /* الحفظ يتم بصمت — بدون كلمة "محفوظ عند الكل" حتى ما تتحرك الشاشة */
@@ -2372,12 +2379,13 @@ function csSet(path,v){
     /* ATA من الشيت = وقت الوصول المعتمد عند الكل في اللوحة */
     if(path==="ata"&&v&&f.ino&&iso(date)===iso(TODAY))shSet(f,v).catch(()=>{});
     if(!same&&csCur&&csCur.f===f&&!$("cs").hidden){const a=document.activeElement;if(!(a&&$("csBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))renderCS()}
-    if(!same&&csCur&&csCur.f===f&&!$("mvt").hidden){const a=document.activeElement;if(!(a&&$("mvtBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))mvtRender()}})
+    if(!same&&csCur&&csCur.f===f&&!$("mvt").hidden){const a=document.activeElement;if(!(a&&$("mvtBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))mvtRender()}
+    if(!same&&csCur&&csCur.f===f&&!$("dly").hidden){const a=document.activeElement;if(!(a&&$("dlyBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))dlyRender()}})
   .catch(e=>{const V2=CSV[k]=CSV[k]||{},N2=CSN[k]=CSN[k]||{};if(ov!=null){V2[path]=ov;N2[path]=on}else{delete V2[path];delete N2[path]}csSave();
-    $("csSaved").textContent=$("mvtSaved").textContent="";csErr(e.message==="denied"?"ما عندك صلاحية التسجيل. الصلاحية من المشرف.":"ما انحفظ — تأكد من الإنترنت وجرّب مرة ثانية.");
-    if(csCur&&!$("cs").hidden)renderCS();if(csCur&&!$("mvt").hidden)mvtRender();bgRender()});
+    $("csSaved").textContent=$("mvtSaved").textContent=$("dlySaved").textContent="";csErr(e.message==="denied"?"ما عندك صلاحية التسجيل. الصلاحية من المشرف.":"ما انحفظ — تأكد من الإنترنت وجرّب مرة ثانية.");
+    if(csCur&&!$("cs").hidden)renderCS();if(csCur&&!$("mvt").hidden)mvtRender();if(csCur&&!$("dly").hidden)dlyRender();bgRender()});
 }
-$("csBody").addEventListener("click",e=>{if(!e.target.closest("[data-dcpick]"))return;const inp=$("csBody").querySelector("[data-dly]");
+$("dlyBody").addEventListener("click",e=>{if(!e.target.closest("[data-dcpick]"))return;const inp=$("dlyBody").querySelector("[data-dly]");
   openDC(v=>{inp.value=inp.value.trim()?inp.value.trim()+" / "+v:v;inp.dispatchEvent(new Event("change",{bubbles:true}))},dcAirOf(csCur.f))});
 /* ---------- تدقيق الأوقات: يرفض أي وقت يخالف تسلسل الدوران أو غير منطقي ---------- */
 const CS_SEQ=[["dm.td","Touchdown"],["ata","On-block (ATA)"],["act.open.s","Open Door"],["act.dpF.s","Deplaning · First Pax"],["act.dpL.s","Deplaning · Last Pax"],["act.clIn.s","Cleaning In"],["act.clOut.s","Cleaning Out"],["act.bdF.s","Boarding · First Pax"],["act.bdL.s","Boarding · Last Pax"],["act.close.s","Close Door"],["atd","Off-block"],["dm.abn","Airborne"],
@@ -3246,12 +3254,12 @@ function dmCard(f,date,X,d){
    ${B.W.length?`<div class="dm-w">⚠︎ ${B.W.join(" · ")}</div>`:""}
    <pre class="dm-out" id="dmOut">${escT(B.txt)}</pre><button class="dc-pick" data-dmcopy style="border-style:solid">📋 نسخ الرسالة</button></div>`;
 }
-$("csBody").addEventListener("click",e=>{
+$("dlyBody").addEventListener("click",e=>{
   const q=e.target.closest("[data-dmq]"),pk=e.target.closest("[data-dmpick]"),cp=e.target.closest("[data-dmcopy]");if(!q&&!pk&&!cp)return;
   const{f,date}=csCur,d=csData(f,date);
-  if(q){const Q=DMQ.find(x=>x[0]===q.dataset.dmq);csSet("dm.loc",Q[0]);csSet("dm.t2",Q[2]);renderCS()}
+  if(q){const Q=DMQ.find(x=>x[0]===q.dataset.dmq);csSet("dm.loc",Q[0]);csSet("dm.t2",Q[2]);dlyRender()}
   if(pk){const w=pk.dataset.dmpick;openDC(val=>{const c=val.split(" ")[0].replace(/T$/,""),desc=val.slice(val.indexOf(" ")+1);
-    if(w==="inb"){csSet("dm.inb",c)}else{csSet("dm.loc",c);csSet("dm.t2","DUE TO "+desc)}renderCS()})}
+    if(w==="inb"){csSet("dm.inb",c)}else{csSet("dm.loc",c);csSet("dm.t2","DUE TO "+desc)}dlyRender()})}
   if(cp){const t=$("dmOut").textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{cp.textContent="✓ انسخت";setTimeout(()=>cp.textContent="📋 نسخ الرسالة",1500)}).catch(()=>{const r=document.createRange();r.selectNodeContents($("dmOut"));const sl=getSelection();sl.removeAllRanges();sl.addRange(r)})}
 });
 /* ---------- MVT (flynas format) ----------
@@ -3371,6 +3379,24 @@ $("csBody").addEventListener("click",e=>{const b=e.target.closest("[data-f3]");i
   if(w==="bm"){const lab=b.textContent;(navigator.clipboard?navigator.clipboard.writeText(F3_BM):Promise.reject()).then(()=>{b.textContent="✓ انسخ";setTimeout(()=>b.textContent=lab,1500)}).catch(()=>prompt("انسخ الكود:",F3_BM));return}
   if(w==="go"){if(!f3Me().n&&!f3Ask())return;ajfAct("f3",f&&f.n);{const u=f3Url(f3Data(f,date,csData(f,date))),lab=b.textContent,ok=()=>{b.textContent="✓ انسخ الرابط — افتح سفاري والصقه";setTimeout(()=>b.textContent=lab,4000)};(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(ok).catch(()=>prompt("انسخ الرابط والصقه في سفاري:",u))}}
 });
+function dlySecH(f,date,d,fld){return (()=>{const X=dlyInfo(f,date);if(!X)return`<div class="cs-card"><h5>DELAY</h5><div class="fm-msg">ما فيه بيانات تأخير لهذي الرحلة لين تقلع أو يتسجّل الـ Off-block في الكوردنيتر شيت.</div></div>`;return`<div class="cs-card"><h5>DELAY</h5>
+    <div class="cs-g">${fld("STD",`<input value="${f.t}" readonly>`)}${fld(X.est?"ATD ≈ تقديري":"ATD (Off-block)",`<input value="${X.est?"≈":""}${fmt(X.atd)}" readonly${X.est?' style="color:var(--muted)"':""}>`)}${fld(X.est?"DLY ≈ تقديري":"DLY",`<input value="${X.est?"≈":""}${X.no?"NO DELAY":hhmm(X.dly)}" readonly style="color:var(${X.est?"--muted":X.no?"--go":"--warn"})">`)}</div>
+    ${X.no?"":`<div class="tu-n" style="direction:ltr;text-align:left;font-weight:600;color:var(${X.est?"--muted":"--warn"})">${dlyText(X,1)}</div>
+    ${(X.other==null||X.other>0)?fld("DELAY REASON / REMARKS",`<input data-dly value="${((CSV[dlyKey(f,date)]||{}).dlyr||DLYR[dlyKey(f,date)]||(LIVE.dly&&LIVE.dly[f.n])||"").replace(/"/g,"&quot;")}" placeholder="e.g. 13 Late Check-in" style="font-family:var(--body);direction:ltr">`)+(dcAirOf(f)?`<button class="dc-pick" data-dcpick>📋 اختر كود التأخير من دليل ${DC_SHORT[dcAirOf(f)]}</button>`:""):""}`}</div>${/^SV/.test(f.n)&&!X.no?dmCard(f,date,X,d):""}`})()}
+/* ---------- نافذة DELAY في لوحة Load Control (لكل الرحلات) — نفس الحسابات وبيانات الكوردنيتر شيت (CSV) فالتعديل ينعكس عند الكل ---------- */
+function openDLY(f,date){ajfAct("dly",f&&f.n);csCur={f,date};$("dly").hidden=false;$("dlyS").textContent=(f.ino?f.ino+" "+f.iata+"→AJF · ":"")+f.n+" AJF→"+f.iata+" · "+dLabel(date);
+  dlyRender();$("dly").scrollTop=0;csSync(true).then(()=>{if(!$("dly").hidden)dlyRender()})}
+function dlyRender(){if(!csCur||$("dly").hidden)return;const{f,date}=csCur,d=csData(f,date),B=$("dlyBody"),can=csCan(),y=$("dly").scrollTop;
+  const fld=(lbl,html)=>`<label class="cs-f"><span>${lbl}</span>${html}</label>`;
+  B.innerHTML=(can?"":`<div class="cs-ro">👁️ عرض فقط — التسجيل والتعديل للمشرف ومن يعطيه صلاحية (النسخ يشتغل)</div>`)+dlySecH(f,date,d,fld);
+  const N=CSN[iso(date)+"_"+f.n]||{},H=new Map();B.querySelectorAll("[data-k]").forEach(el=>{const n=N[el.dataset.k];if(!n)return;const h=el.closest(".cs-f");if(!h)return;if(!H.has(h))H.set(h,new Set());H.get(h).add(n)});
+  H.forEach((ns,h)=>h.insertAdjacentHTML("beforeend",`<div class="cs-by">✍︎ ${[...ns].map(escT).join(" · ")}</div>`));
+  {const el=B.querySelector("[data-dly]"),n=N.dlyr;if(el&&n)el.closest(".cs-f").insertAdjacentHTML("beforeend",`<div class="cs-by">✍︎ ${escT(n)}</div>`)}
+  if(!can)B.querySelectorAll("input,button[data-dmq],button[data-dmpick],button[data-dcpick]").forEach(el=>{if(el.tagName==="BUTTON")el.disabled=true;else el.readOnly=true});
+  $("dly").scrollTop=y}
+$("dlyBody").addEventListener("change",e=>{const k=e.target.dataset.k;if(k){csSet(k,e.target.value.trim());dlyRender()}else if(e.target.hasAttribute("data-dly")){csSet("dlyr",e.target.value.trim());dlyRender()}});
+$("dlyBack").onclick=()=>{$("dly").hidden=true};
+$("dlyRf").onclick=()=>{const b=$("dlyRf");b.disabled=true;csSync(true).finally(()=>{b.disabled=false;dlyRender()})};
 /* ---------- نافذة MVT ناس في لوحة Load Control — نفس بيانات الكوردنيتر شيت (CSV) فالتعديل ينعكس على الطرفين ---------- */
 let mvtPend=false,mvtBad=null;
 function openMVT(f,date){ajfAct("mvt",f&&f.n);csCur={f,date};$("mvt").hidden=false;$("mvtS").textContent=(f.ino?f.ino+" "+f.iata+"→AJF · ":"")+f.n+" AJF→"+f.iata+" · "+dLabel(date);
@@ -3906,10 +3932,10 @@ function bdRender(){const B=$("bdB");
         return`<button class="bf ${dn?"done":""}" data-trc="${escT(f.n)}"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${f.ino?escT(f.ino)+" "+f.iata+"→AJF · STA "+(f.ia||"—")+" · ":""}${escT(f.airline||"")}</small></div>${(LV(d).flights[f.n]||{}).s==="canceled"&&!dn?`<span class="st x">✕ ملغاة</span>`:`<span class="st ${dn?"g":""}">${dn?"✓ أقلعت":n?"✍︎ "+n:"جديدة"}</span>`}${trhTag(V,CSN[iso(d)+"_"+f.n])}</div></button>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);{const o=B.querySelector(".bd-days.wk .on");if(o)o.scrollIntoView({block:"nearest",inline:"center"})}return}
   if(BOARD==="lc"){const{d,list}=bdFlights();
     B.innerHTML=`<div class="bd-sec"><span>📋 أكواد التأخير</span></div><div class="dcg">${Object.entries(DC_AIRS).map(([k,v])=>`<button data-dcair="${k}"><b>${escT(v[1])}</b><small>${escT(k)} · ${escT(v[3]||"")}</small></button>`).join("")}</div>
-      <div class="bd-sec"><span>✈️ رحلات اليوم</span></div>`+bdDaysH()+`<div class="bd-h">اللودشيت اليدوي (Load Sheet · Balance · LIR) لرحلات السعودية، وبرقيات MVT لطيران ناس، ونموذج GACA لكل الرحلات، وإيميل الركاب المتعثرين لرحلات السعودية.</div>`+
+      <div class="bd-sec"><span>✈️ رحلات اليوم</span></div>`+bdDaysH()+`<div class="bd-h">اللودشيت اليدوي (Load Sheet · Balance · LIR) لرحلات السعودية، وبرقيات MVT لطيران ناس، ونموذج GACA وقسم DELAY لكل الرحلات، وإيميل الركاب المتعثرين لرحلات السعودية.</div>`+
       (list.length?list.map(f=>{const V=CSV[iso(d)+"_"+f.n]||{},sv=/^SV/i.test(f.n),nl=Object.keys(V).filter(k=>k.startsWith("lc.")).length,ng=fmN(V,"bsd");
         return`<div class="bf"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${escT(f.airline||"")}</small></div></div>
-          <div class="a">${dcAirOf(f)==="XY"?`<button class="p" data-mvt="${escT(f.n)}">✉︎ MVT ناس<small>${V.atd||V["act.push.s"]?"ARR · DEP جاهزة":hm(csData(f,d).ata)?"ARR جاهزة":"برقيات الوصول والمغادرة"}</small></button>`:`<button class="p" data-ls="${escT(f.n)}" ${sv?"":"disabled"}>⚖︎ Load Sheet<small>${sv?(nl?"✍︎ "+nl+" خانة":"Balance · LIR"):"للسعودية فقط"}</small></button>`}<button data-gaca="${escT(f.n)}">🛄 نموذج GACA<small>${ng?"✍︎ "+ng+" خانة":"Baggage Security"}</small></button>${sv?`<button data-gi="${escT(f.n)}" style="grid-column:1/-1">✉︎ ركاب متعثرين<small>Interrupted Guests · أوت لوك</small></button>`:""}</div></div>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);return}
+          <div class="a">${dcAirOf(f)==="XY"?`<button class="p" data-mvt="${escT(f.n)}">✉︎ MVT ناس<small>${V.atd||V["act.push.s"]?"ARR · DEP جاهزة":hm(csData(f,d).ata)?"ARR جاهزة":"برقيات الوصول والمغادرة"}</small></button>`:`<button class="p" data-ls="${escT(f.n)}" ${sv?"":"disabled"}>⚖︎ Load Sheet<small>${sv?(nl?"✍︎ "+nl+" خانة":"Balance · LIR"):"للسعودية فقط"}</small></button>`}<button data-gaca="${escT(f.n)}">🛄 نموذج GACA<small>${ng?"✍︎ "+ng+" خانة":"Baggage Security"}</small></button>${sv?`<button data-gi="${escT(f.n)}">✉︎ ركاب متعثرين<small>Interrupted Guests · أوت لوك</small></button>`:""}<button data-dlyf="${escT(f.n)}"${sv?"":' style="grid-column:1/-1"'}>⏱ DELAY<small>${/^SV/i.test(f.n)?"التأخير · رسالة DLY MSG":"التأخير وكوده"}</small></button></div></div>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);return}
   if(BOARD==="dr"){if(!drOwn()){B.innerHTML=`<div class="dc-lock"><i>🔒</i><b>غير مصرّح لك</b><p>التقرير اليومي خاص بالمشرف.</p></div>`;return}
     let r=$("drRoot");if(!r){B.innerHTML=`<div id="drRoot"><div class="bd-empty">جاري التحميل…</div></div>`;r=$("drRoot")}
     drLoad().then(()=>{const x=$("drRoot");if(x&&window.DR)DR.mount(x)}).catch(()=>{const x=$("drRoot");if(x)x.innerHTML=`<div class="bd-empty">تعذّر التحميل، تأكد من الإنترنت</div>`});return}
@@ -3959,6 +3985,7 @@ $("bdB").addEventListener("click",async e=>{const t=e.target.closest("button");i
   if(t.dataset.trc){const f=fOf(t.dataset.trc);if(f)openCS(f,d);return}
   if(t.dataset.mvt){const f=fOf(t.dataset.mvt);if(f)openMVT(f,d);return}
   if(t.dataset.gi){const f=fOf(t.dataset.gi);if(f)openGI(f,d);return}
+  if(t.dataset.dlyf){const f=fOf(t.dataset.dlyf);if(f)openDLY(f,d);return}
   if(t.dataset.ls){const f=fOf(t.dataset.ls);if(f){csCur={f,date:d};openLC()}return}
   if(t.dataset.gaca){const f=fOf(t.dataset.gaca);if(f){csCur={f,date:d};openForm("bsd")}return}
   });
