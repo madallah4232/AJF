@@ -139,6 +139,23 @@ function card(){
   $("tk6").textContent=d.ends[0];$("tk7").textContent=d.ends[1];
   $("tkK").innerHTML=d.kv.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");$("tkO").innerHTML=d.note||"";
   const w=$("tkP").clientWidth;if(!w)return;
+  /* 🛬 مسار الاقتراب (22 ديسمبر · تجربة لمدالله فقط): آخر 40 كم قبل الجوف بإشارة حية — خط الهبوط 3° وموقع الطائرة عليه */
+  const ap=d.mode==="live"&&typeof d.alt==="number"&&d.rem!=null&&d.rem<=40&&d.stops[d.stops.length-1].c==="AJF"&&typeof hOK==="function"&&hOK();
+  $("tkP").style.height=ap?"132px":"";$("tkP").setAttribute("aria-label",ap?"مسار الاقتراب: ارتفاع الطائرة مقارنة بخط الهبوط":"مقطع جانبي توضيحي لمراحل الرحلة");
+  if(ap){const H=132,EL=2261,agl=Math.max(0,d.alt-EL),ide=r=>Math.max(0,r-1.5)*172+50,X=r=>52+Math.min(40,r)/40*(w-78),Y=f=>H-26-Math.min(7600,f)/7600*(H-44);
+    const dev=agl-ide(d.rem),st=Math.abs(dev)<=350?["على المسار ✓","#30d158"]:dev>0?["أعلى من المسار","#ffd60a"]:["أقل من المسار","#ff9f0a"],px=X(d.rem),py=Y(agl);
+    const sl=Math.atan2(Y(ide(d.rem))-Y(ide(Math.max(0,d.rem-2))),X(d.rem)-X(Math.max(0,d.rem-2)))/R;
+    $("tkP").setAttribute("viewBox",`0 0 ${w} ${H}`);$("tkP").setAttribute("preserveAspectRatio","none");
+    $("tkP").innerHTML=`<rect x="0" y="0" width="${w}" height="${H}" rx="12" fill="#0b0d10"/>`
+      +[10,20,30,40].map(k=>`<line x1="${X(k)}" y1="${H-26}" x2="${X(k)}" y2="18" stroke="#2c2c2e" stroke-width="1"/><text x="${X(k)}" y="${H-10}" font-size="11" fill="#8e8e93" text-anchor="middle">${k} كم</text>`).join("")
+      +`<path d="M${X(0)} ${Y(ide(0)+350)}L${X(40)} ${Y(ide(40)+350)}L${X(40)} ${Y(Math.max(0,ide(40)-350))}L${X(0)} ${Y(0)}Z" fill="#30d158" fill-opacity=".12"/>`
+      +`<path d="M${X(0)} ${Y(50)}L${X(40)} ${Y(ide(40))}" stroke="#30d158" stroke-width="2" stroke-dasharray="6 5"/>`
+      +`<path d="M10 ${H-26}H${w-8}" stroke="#636366" stroke-width="2"/><rect x="12" y="${H-30}" width="40" height="5" rx="2" fill="#fff"/><text x="32" y="${H-10}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">AJF</text>`
+      +`<line x1="${px}" y1="${py}" x2="${px}" y2="${H-26}" stroke="${st[1]}" stroke-width="1" stroke-dasharray="2 3"/>`
+      +`<g transform="translate(${px} ${py}) rotate(${Math.max(-12,Math.min(12,sl))})"><path d="M-21 1C-19-3-15-4-11-4H11L17-12H21L18.5-3.5C17 1 12 3.5 4 3.5H-14C-18 3.5-20.5 3-21 1Z" fill="#fff" stroke="#1c1c1e" stroke-width="1.5"/><path d="M17-12H21L18.9-4.5L12.5-5.2Z" fill="${d.tail}"/></g>`
+      +`<text x="${w-12}" y="22" font-size="15" font-weight="800" fill="${st[1]}" text-anchor="start">${st[0]}</text>`
+      +`<text x="${w-12}" y="40" font-size="12" fill="#c7c7cc" text-anchor="start">${Math.round(agl/10)*10} قدم فوق المطار · خط الهبوط 3°</text>`;
+    return}
   const fx=q=>w-10-q*(w-20),fy=q=>54-lev(q)*32,cv=(a,b)=>"M"+[...Array(61)].map((_,i)=>{const q=a+(b-a)*i/60;return fx(q).toFixed(1)+" "+fy(q).toFixed(1)}).join("L");
   const ph=!fly?(p>=1?"وصلت":"على الأرض"):p<.2?"صعود":p<.73?"تحليق":"نزول",sl=p<=0||p>=1||!fly?0:Math.atan2(fy(Math.min(1,p+.01))-fy(Math.max(0,p-.01)),fx(p+.01)-fx(p-.01))/R;
   $("tkP").setAttribute("viewBox",`0 0 ${w} 62`);$("tkP").setAttribute("preserveAspectRatio","none");

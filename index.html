@@ -1794,7 +1794,7 @@ function etaLeft(d,gsKt,altFt){const g=(gsKt||0)*1.852,alt=+altFt||0,c=d>200&&al
 /* المسافة (كم) اللي يبقى عندها m دقيقة على الهبوط — لعلامات 10 و20 و30 على الخريطة */
 const etaKm=(m,rem,gs,alt)=>{let a=0,b=rem;for(let i=0;i<20;i++){const c=(a+b)/2;etaLeft(c,gs,alt)<m?a=c:b=c}return a};
 /* شاشة التتبع الجديدة (trk.js): تنزل أول ما تُفتح فقط. لو تعذّر تحميلها ترجع الخريطة السابقة تلقائياً */
-let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=3")).catch(e=>{trkP=null;throw e}));
+let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=4")).catch(e=>{trkP=null;throw e}));
 const TAILC={SV:"#0a8a55",F3:"#7a3ff2",XY:"#00a79d",SM:"#d9272e",NP:"#1b6fd0"};
 /* الفرق عن الموعد بالدقائق (يتحمل منتصف الليل) */
 const trkDiff=(eta,sta)=>{const d=((Math.round(eta)-toMin(sta)+2160)%1440)-720;return d<0?[`قبل الموعد بـ ${-d} د`,"#30d158"]:d?[`متأخرة ${d} د`,"#ff6961"]:["في الموعد","#30d158"]};
