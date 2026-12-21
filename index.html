@@ -683,6 +683,10 @@ html:has(#hub:not([hidden])),body:has(#hub:not([hidden])){overflow:hidden}
 .bf .n small{display:block;color:var(--muted);font-size:12px;direction:ltr;text-align:right;unicode-bidi:plaintext}
 .bf .st{flex:none;font-size:11.5px;padding:3px 9px;border-radius:9px;background:var(--raise);color:var(--muted)}
 .bf .st.g{color:var(--go)}.bf .st.x{color:var(--warn)}
+/* 📤 تم الترحيل في لوحة TRC تحت «أقلعت» مع اسم المشرف المناوب */
+.bf .h:has(.trh){flex-wrap:wrap}.bf .trh{flex:0 0 100%;display:flex;justify-content:flex-end;margin-top:-2px}
+.bf .trh b{font-size:13px;font-weight:800;padding:5px 11px;border-radius:10px;background:#0d3a1c;color:#30d158;border:1px solid #30d158;line-height:1.35;text-align:center}
+.bf .trh b small{display:block;font-size:11.5px;font-weight:600;color:#c9f7d6}
 .bf .a{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bf .a button{height:44px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:13.5px;padding:0 8px}
 .bf .a button.p{background:color-mix(in oklab,var(--c) 22%,var(--raise));border-color:color-mix(in oklab,var(--c) 50%,var(--line))}
@@ -3855,15 +3859,20 @@ function hubShow(anim){BOARD=null;const h=$("hub");h.hidden=false;h.classList.re
 /* ⚔️ تنبيه دعوة تحدي ← يفتح صفحة التحديات مباشرة */
 function duGo(){if(!window.AJF_DUEL_ON){try{history.replaceState(null,"",location.pathname)}catch(e){}return}try{if(/[?&]duel/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}if(!AUTH.tok)return;window.QZ_GO="duel";openBoard("qz")}
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const u=e.data&&e.data.ajfOpen;if(u&&/[?&]duel/.test(u))duGo();if(u&&/[?&]tvr=\d/.test(u))tvrGo(u);if(u&&/[?&]trh=/.test(u))trhGo(u)});
+/* 📤 علامة «تم الترحيل» محفوظة في شيت الرحلة (خانة trh = وقت التأكيد) فتظهر للكل في لوحة TRC مع اسم المشرف */
+function trhTag(V,N){const t=V&&V.trh;if(!t)return"";return`<div class="trh"><b>📤 تم الترحيل ${escT(hm(t)||"")}<small>${escT((N&&N.trh)||"")}</small></b></div>`}
 /* 📤 تنبيه ترحيل رحلات ناس وأديل ← نافذة «تم الترحيل» توقف تكرار التنبيه (ajf_cfg: trh_YYYY_MM_DD) — للمشرفين */
 function trhGo(u){const s=String(u||location.search),m=s.match(/[?&]trh=([A-Z0-9]{3,8})/),d=(s.match(/[?&]d=(\d{4}-\d{2}-\d{2})/)||[])[1];try{if(/[?&]trh=/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}
   if(!m||!d||DEMO||!AUTH.tok||!(AUTH.me&&AUTH.me.admin))return;const n=m[1],k="trh_"+d.replace(/-/g,"_");
+  /* التأكيد للمشرف المناوب على الرحلة فقط (w = أرقام المناوبين اللي أرسلهم التنبيه) — غيره يشوف النافذة بدون زر */
+  const w=(s.match(/[?&]w=([0-9A-Z,]*)/)||[])[1],me=String((AUTH.me&&AUTH.me.emp)||""),may=w==null||w.split(",").includes(me),cv=CSV[d+"_"+n]||{};
   let o=document.getElementById("trhDlg");if(o)o.remove();o=document.createElement("div");o.id="trhDlg";
   o.style.cssText="position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";
-  o.innerHTML=`<div style="background:#1a0b0b;border:2px solid #ff453a;border-radius:18px;padding:20px;max-width:340px;width:100%;text-align:center;font:600 16px/1.7 var(--body);color:#fff"><div style="font-size:40px">🔴</div><b style="font-size:20px;color:#ff453a">مطلوب ترحيل رحلة ${n}</b><p style="font-weight:400;font-size:14px;opacity:.8;margin:6px 0 16px">بعد ما ترحّل الرحلة اضغط «تم الترحيل» عشان يوقف التنبيه.</p><button data-ok style="width:100%;padding:16px;border:0;border-radius:12px;background:#30d158;color:#000;font:800 19px var(--body)">✅ تم الترحيل</button><button data-x style="width:100%;margin-top:8px;padding:10px;border:0;border-radius:12px;background:#222;color:#ccc;font:600 14px var(--body)">لاحقاً</button></div>`;
+  o.innerHTML=`<div style="background:#1a0b0b;border:2px solid #ff453a;border-radius:18px;padding:20px;max-width:340px;width:100%;text-align:center;font:600 16px/1.7 var(--body);color:#fff"><div style="font-size:40px">🔴</div><b style="font-size:20px;color:#ff453a">مطلوب ترحيل رحلة ${n}</b><p style="font-weight:400;font-size:14px;opacity:.8;margin:6px 0 16px">بعد ما ترحّل الرحلة اضغط «تم الترحيل» عشان يوقف التنبيه.</p>${cv.trh?`<p style="color:#30d158;font-weight:800;margin:0 0 8px">📤 تم الترحيل ${escT(hm(cv.trh)||"")} · ${escT(((CSN[d+"_"+n]||{}).trh)||"")}</p>`:may?`<button data-ok style="width:100%;padding:16px;border:0;border-radius:12px;background:#30d158;color:#000;font:800 19px var(--body)">✅ تم الترحيل</button>`:`<p style="background:#2a1a00;color:#ffd60a;border-radius:12px;padding:12px;margin:0;font-size:14px">تأكيد «تم الترحيل» للمشرف المناوب على الرحلة فقط</p>`}<button data-x style="width:100%;margin-top:8px;padding:10px;border:0;border-radius:12px;background:#222;color:#ccc;font:600 14px var(--body)">لاحقاً</button></div>`;
   o.querySelector("[data-x]").onclick=()=>o.remove();
-  o.querySelector("[data-ok]").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="جاري الحفظ…";
-    try{const g=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k});const v=g&&g.s==="ok"&&g.v&&typeof g.v==="object"?g.v:{};
+  const ok=o.querySelector("[data-ok]");if(ok)ok.onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="جاري الحفظ…";
+    try{const tm=fmt(NOW.mins),c=await rpc("ajf_cs_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_day:d,p_flight:n,p_k:"trh",p_v:tm});if(!c||c.s!=="ok")throw 0;
+      const ck=d+"_"+n;(CSV[ck]=CSV[ck]||{}).trh=tm;(CSN[ck]=CSN[ck]||{}).trh=String(c.name||AUTH.me.name||me);(CSE[ck]=CSE[ck]||{}).trh=me;csSave();if(BOARD==="trc"&&!$("bd").hidden)bdRender();const g=await rpc("ajf_cfg_get",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k});const v=g&&g.s==="ok"&&g.v&&typeof g.v==="object"?g.v:{};
       v[n]={by:String((AUTH.me&&(AUTH.me.name||AUTH.me.emp))||""),at:new Date().toISOString()};
       const r=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:k,p_v:v});if(!r||r.s!=="ok")throw 0;
       b.textContent="✅ تم — وقف التنبيه";setTimeout(()=>o.remove(),1200)}catch(x){b.disabled=false;b.textContent="ما انحفظ — حاول مرة ثانية"}};
@@ -3894,7 +3903,7 @@ function bdRender(){const B=$("bdB");
   if(BOARD==="trc"){const{d,list}=bdFlights();
     B.innerHTML=bdDaysH()+`<div class="bd-h">اختر الرحلة لفتح الـ Coordination Sheet ونماذجها: Loading Officer · TRC Turnaround · هندمة المقصورة · Ramp &amp; Load Control.</div>`+
       (list.length?list.map(f=>{const V=CSV[iso(d)+"_"+f.n]||{},cd=csData(f,d),n=Object.keys(V).length,dn=hm(cd.atd)||(cd.act.push&&hm(cd.act.push.s));
-        return`<button class="bf ${dn?"done":""}" data-trc="${escT(f.n)}"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${f.ino?escT(f.ino)+" "+f.iata+"→AJF · STA "+(f.ia||"—")+" · ":""}${escT(f.airline||"")}</small></div>${(LV(d).flights[f.n]||{}).s==="canceled"&&!dn?`<span class="st x">✕ ملغاة</span>`:`<span class="st ${dn?"g":""}">${dn?"✓ أقلعت":n?"✍︎ "+n:"جديدة"}</span>`}</div></button>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);{const o=B.querySelector(".bd-days.wk .on");if(o)o.scrollIntoView({block:"nearest",inline:"center"})}return}
+        return`<button class="bf ${dn?"done":""}" data-trc="${escT(f.n)}"><div class="h"><span class="t">${f.t}</span><div class="n"><b>${escT(f.n)} · ${escT(f.dest)}</b><small>${f.ino?escT(f.ino)+" "+f.iata+"→AJF · STA "+(f.ia||"—")+" · ":""}${escT(f.airline||"")}</small></div>${(LV(d).flights[f.n]||{}).s==="canceled"&&!dn?`<span class="st x">✕ ملغاة</span>`:`<span class="st ${dn?"g":""}">${dn?"✓ أقلعت":n?"✍︎ "+n:"جديدة"}</span>`}${trhTag(V,CSN[iso(d)+"_"+f.n])}</div></button>`}).join(""):`<div class="bd-empty">ما فيه رحلات بهذا اليوم</div>`);{const o=B.querySelector(".bd-days.wk .on");if(o)o.scrollIntoView({block:"nearest",inline:"center"})}return}
   if(BOARD==="lc"){const{d,list}=bdFlights();
     B.innerHTML=`<div class="bd-sec"><span>📋 أكواد التأخير</span></div><div class="dcg">${Object.entries(DC_AIRS).map(([k,v])=>`<button data-dcair="${k}"><b>${escT(v[1])}</b><small>${escT(k)} · ${escT(v[3]||"")}</small></button>`).join("")}</div>
       <div class="bd-sec"><span>✈️ رحلات اليوم</span></div>`+bdDaysH()+`<div class="bd-h">اللودشيت اليدوي (Load Sheet · Balance · LIR) لرحلات السعودية، وبرقيات MVT لطيران ناس، ونموذج GACA لكل الرحلات، وإيميل الركاب المتعثرين لرحلات السعودية.</div>`+

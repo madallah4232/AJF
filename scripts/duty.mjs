@@ -72,13 +72,19 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
   }
   async function trhDone(iso) {
     const r = await rest("ajf_cfg?select=v&k=eq.trh_" + iso.replace(/-/g, "_")).catch(() => null);
-    return (r && r[0] && r[0].v) || {};
+    const o = { ...((r && r[0] && r[0].v) || {}) };
+    // «تم الترحيل» المحفوظ في شيت الرحلة (يظهر في لوحة TRC) يوقف التنبيه كذلك
+    const c = await rest("ajf_cs?select=flight&k=eq.trh&day=eq." + iso).catch(() => null);
+    for (const x of c || []) o[x.flight] = o[x.flight] || { cs: true };
+    return o;
   }
   return async function dutyTick(st, N, F) {
     if (Date.now() - last < 50e3) return; last = Date.now();
     const D = cache = await aud.load(N.iso); if (!D) return;
     const duty = Object.fromEntries(D.sups.map((s) => [String(s.emp), D.duty[String(s.emp)]]).filter((x) => x[1])); // المشرفين على رأس العمل
     const sup = (nos, ...ms) => [...new Set([OWNER, ...D.sups.map((s) => String(s.emp))])].filter((e) => always(e) || (duty[e] && airlineOk(e, ...nos) && covers(duty[e], ...ms)));
+    // المناوبين فعلاً على الرحلة (بدون المستثنين اللي يوصلهم كل شي للمتابعة) — هم بس يقدرون يأكدون «تم الترحيل»
+    const onDuty = (nos, ...ms) => D.sups.map((s) => String(s.emp)).filter((e) => duty[e] && airlineOk(e, ...nos) && covers(duty[e], ...ms));
     const L = departures(F, N.iso, N.dow).map((f) => ({ f, w: windowOf(f, st) })).filter((x) => x.w);
 
     // 🔒 إقفال الكاونتر: قبل الإقلاع بـ60 دقيقة (أديل 45). لو الرحلة متأخرة بوصول مؤكد، من وقت الإقلاع الجديد
@@ -113,7 +119,7 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
         await sendT(N, "TRH" + f.n, String(k), sup([f.n], Math.min(N.mins, 1439)),
           red ? `🔴 لم تُرحَّل! رحلة ${f.n}` : `🟡 مطلوب ترحيل رحلة ${f.n}`,
           `${f.airline} ← ${f.dest} · ${red ? `مضى ${since} دقيقة على الإقلاع (${fmt(m)})` : `أقلعت ${fmt(m)}`}\nاضغط وأكّد «تم الترحيل»${last ? " · آخر تنبيه" : ""}`,
-          { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso, ri: true }, 300);
+          { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso + "&w=" + onDuty([f.n], Math.min(N.mins, 1439)).join(","), ri: true }, 300);
       }
     }
     // 📝 قبل نهاية الوردية بنصف ساعة: مراجعة التقرير اليومي (لمشرفي هالوردية اللي على رأس العمل)
