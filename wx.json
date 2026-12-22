@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-22T23:00:41Z",
+  "fetched": "2026-12-22T23:15:56Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-22T11:03:56.578Z",
-      "bulletinTime": "2026-12-22T11:00:00.000Z",
-      "issueTime": "2026-12-22T11:00:00.000Z",
-      "validTimeFrom": 1797940800,
-      "validTimeTo": 1798048800,
-      "rawTAF": "TAF OESK 221100Z 2212/2318 13008KT CAVOK BECMG 2216/2218 09008KT",
+      "dbPopTime": "2026-12-22T23:13:12.761Z",
+      "bulletinTime": "2026-12-22T23:00:00.000Z",
+      "issueTime": "2026-12-22T23:00:00.000Z",
+      "validTimeFrom": 1797984000,
+      "validTimeTo": 1798092000,
+      "rawTAF": "TAF OESK 222300Z 2300/2406 10008KT CAVOK",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,39 +86,12 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1797940800,
-          "timeTo": 1797955200,
+          "timeFrom": 1797984000,
+          "timeTo": 1798092000,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 130,
-          "wspd": 8,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": "6+",
-          "altim": null,
-          "vertVis": null,
-          "wxString": "NSW",
-          "notDecoded": null,
-          "clouds": [
-            {
-              "cover": "NSC",
-              "base": null,
-              "type": null
-            }
-          ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1797955200,
-          "timeTo": 1798048800,
-          "timeBec": 1797962400,
-          "fcstChange": "BECMG",
-          "probability": null,
-          "wdir": 90,
+          "wdir": 100,
           "wspd": 8,
           "wgst": null,
           "wshearHgt": null,
