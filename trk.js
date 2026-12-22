@@ -133,7 +133,7 @@ function near(pos){const nr=(mt,ex)=>{let b=null;for(const c of M.places){if(c[3
 function card(){
   const d=D,fly=d.mode==="live"||d.mode==="est",p=Math.max(0,Math.min(1,d.pct||0));
   $("tk").style.setProperty("--c",d.mode==="est"?"#ff9f0a":d.mode==="live"||p>=1?"#30d158":"#aeaeb2");
-  $("tkN").innerHTML=`<div>${fly?near(d.pos)||"في الجو":esc(d.where||"")}</div><em>${esc(d.badge)}</em>`;
+  $("tkN").innerHTML=`<div>${fly?near(d.pos)||"في الجو":esc(d.where||"")}</div><em class="${d.badge==="ملغاة"?"cx":d.badge==="متأخرة"?"dly":""}">${esc(d.badge)}</em>`;
   const B=d.big;$("tk1").textContent=B[0];$("tk2").innerHTML=esc(B[1])+(B[2]?`<small>${esc(B[2])}</small>`:"");$("tk2").className="tkb"+(/^[≈\s\d:]+$/.test(B[1])?"":" w");
   $("tk3").textContent=d.eta[0];$("tk4").textContent=d.eta[1];$("tk5").textContent=d.eta[2]||"";$("tk5").style.color=d.eta[3]||"#aeaeb2";
   $("tk6").textContent=d.ends[0];$("tk7").textContent=d.ends[1];

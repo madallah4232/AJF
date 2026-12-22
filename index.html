@@ -951,7 +951,7 @@ try{var f=+L.getItem("ajf_bootf")||0;if(L.getItem("ajf_bootp"))f++;
   L.setItem("ajf_bootf",String(f));L.setItem("ajf_bootp","1");
   document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){if(!window.__ajfBootErr){L.removeItem("ajf_bootp");L.removeItem("ajf_bootf")}},1500)});
 }catch(e){}})();</script>
-<script>/* الشكل الأسود الصافي معتمد للجميع (2026-11-23) */document.documentElement.classList.add("eco");try{localStorage.removeItem("ajf_eco")}catch(e){}</script>
+<script>/* الشكل الأسود الصافي معتمد للجميع (2026-11-23) */document.documentElement.classList.add("eco");/* 🔠 حجم النص (look.js) يطبّق قبل الرسم */try{const z=+localStorage.getItem("ajf_zoom");if(z>1&&z<1.3){const p=Math.round(z*100)+"%",s=document.documentElement.style;s.webkitTextSizeAdjust=p;s.textSizeAdjust=p}}catch(e){}try{localStorage.removeItem("ajf_eco")}catch(e){}</script>
 <script>/* 🍏 شكل الآيفون — معتمد للجميع (2026-12-03). ?ios=0 يرجّع الشكل القديم على هذا الجوال فقط، و ?ios=1 يرجّع شكل الآيفون */
 try{const q=location.search;if(/[?&]ios=0/.test(q))localStorage.setItem("ajf_ios","0");if(/[?&]ios=1/.test(q))localStorage.removeItem("ajf_ios");
 if(localStorage.getItem("ajf_ios")!=="0"){document.documentElement.classList.add("ios");document.write('<link rel="stylesheet" href="ios.css?v=1"><script src="ios.js?v=1" defer><\/script>')}}catch(e){}
@@ -1829,7 +1829,7 @@ function etaLeft(d,gsKt,altFt){const g=(gsKt||0)*1.852,alt=+altFt||0,c=d>200&&al
 /* المسافة (كم) اللي يبقى عندها m دقيقة على الهبوط — لعلامات 10 و20 و30 على الخريطة */
 const etaKm=(m,rem,gs,alt)=>{let a=0,b=rem;for(let i=0;i<20;i++){const c=(a+b)/2;etaLeft(c,gs,alt)<m?a=c:b=c}return a};
 /* شاشة التتبع الجديدة (trk.js): تنزل أول ما تُفتح فقط. لو تعذّر تحميلها ترجع الخريطة السابقة تلقائياً */
-let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=4")).catch(e=>{trkP=null;throw e}));
+let trkP=null,trkSeq=0;const trkLoad=()=>window.TRK?Promise.resolve():trkP||(trkP=ldJs("trkmap.js?v=1").then(()=>ldJs("trk.js?v=5")).catch(e=>{trkP=null;throw e}));
 const TAILC={SV:"#0a8a55",F3:"#7a3ff2",XY:"#00a79d",SM:"#d9272e",NP:"#1b6fd0"};
 /* الفرق عن الموعد بالدقائق (يتحمل منتصف الليل) */
 const trkDiff=(eta,sta)=>{const d=((Math.round(eta)-toMin(sta)+2160)%1440)-720;return d<0?[`قبل الموعد بـ ${-d} د`,"#30d158"]:d?[`متأخرة ${d} د`,"#ff6961"]:["في الموعد","#30d158"]};
@@ -3883,7 +3883,7 @@ function lndCheck(){if(document.hidden||!LND_ON()||(DEMO?!window.LND_TEST:!AUTH.
     LNDS[k]=1;for(const x in LNDS)if(x.slice(0,10)<iso(addDays(TODAY,-1)))delete LNDS[x];try{localStorage.setItem("ajf_lnd",JSON.stringify(LNDS))}catch(e){}
     lndShow(f,I.m);return}}
 function lndShow(f,m){if(document.getElementById("lnd"))return;
-  const d=((m-toMin(f.ia))%1440+2160)%1440-720,c=TAILC[f.ino.slice(0,2)]||"#30d158",w=Math.abs(d)>300?"":d<0?`قبل الموعد بـ ${-d} د`:d?`متأخرة ${d} د`:"في الموعد",wc=d>0?"#ff6961":"#30d158";
+  const d=((m-toMin(f.ia))%1440+2160)%1440-720,c=TAILC[f.ino.slice(0,2)]||"#30d158",w=Math.abs(d)>300?"":d<0?`قبل الموعد بـ ${-d} د`:d?`متأخرة ${d} د`:"في الموعد",wc=d>0?"#ffd60a":"#30d158";
   if(!document.getElementById("lndCss")){const s=document.createElement("style");s.id="lndCss";s.textContent=`
 #lnd{position:fixed;inset:0;z-index:99;pointer-events:none;display:flex;align-items:center;justify-content:center}
 #lnd .in{width:min(340px,88vw);background:rgba(10,10,12,.94);border-radius:24px;padding:18px 18px 16px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#fff;font-family:var(--body)}
@@ -3946,7 +3946,7 @@ function hubPaint(){
   try{localStorage.setItem("ajf_hub",JSON.stringify({h:$("hubHi").innerHTML,g:g.innerHTML}))}catch(e){}
 }
 function hubClock(){const e=$("hubClk");if(e)e.textContent=fmt(NOW.mins)}
-function hubShow(anim){BOARD=null;const h=$("hub");h.hidden=false;h.classList.remove("away");hubPaint();hubClock();circLoad();
+function hubShow(anim){BOARD=null;if(hOK()&&!window.LOOK)ldJs("look.js?v=1").catch(()=>{});const h=$("hub");h.hidden=false;h.classList.remove("away");hubPaint();hubClock();circLoad();
   if(anim&&!reduce){h.classList.remove("in");void h.offsetWidth;h.classList.add("in")}}
 /* ⚔️ تنبيه دعوة تحدي ← يفتح صفحة التحديات مباشرة */
 function duGo(){if(!window.AJF_DUEL_ON){try{history.replaceState(null,"",location.pathname)}catch(e){}return}try{if(/[?&]duel/.test(location.search))history.replaceState(null,"",location.pathname)}catch(e){}if(!AUTH.tok)return;window.QZ_GO="duel";openBoard("qz")}
