@@ -42,6 +42,42 @@ export function audit({ rows, J, now, sheet = new Set(), nowS = Date.now() / 100
   return P;
 }
 
+// 🛰️ شاشة التتبع نفسها (23 ديسمبر، F3253): كان الفاحص يقرأ اللوحة فقط، والخطأ كان داخل شاشة التتبع
+// trk = [{n, ino, no, txt}] النص المعروض في شاشة تتبع كل رحلة · no = الرحلة اللي تتابعها الشاشة (وصول أو مغادرة)
+export function auditTrk({ trk, J, now }) {
+  const P = [], fr = (J && J.fr) || {};
+  for (const x of trk || []) {
+    const add = (k, m) => P.push({ k: k + x.n, m });
+    if (x.err || !x.txt) { add("TRKX", `شاشة تتبع ${x.n} ما فتحت${x.err ? ": " + x.err : ""}`); continue; }
+    const inb = x.no === x.ino, e = fr[x.no], L = inb && (((J.rot || {})[x.no] || {}).legs || []).slice(-1)[0];
+    if (e && ["canceled", "diverted"].includes(e.s)) continue;
+    const flew = (e && ["departed", "landed"].includes(e.s)) || (inb && ((J.ata || {})[x.no] || (J.air || {})[x.no] || (L && L.no === x.no && L.rd)));
+    if (flew && /لم تقلع/.test(x.txt)) add("TRK", `شاشة تتبع ${x.no} تعرض «لم تقلع بعد» وهي أقلعت${e && e.dep ? " " + e.dep : ""}`);
+    if (!flew && e && e.s === "delayed" && /وصلت|هبطت/.test(x.txt)) add("TRKL", `شاشة تتبع ${x.no} تعرض وصولها وهي ما أقلعت لين الآن`);
+    const eta = inb && e && e.s === "departed" ? toMin(e.t) : null;
+    if (eta != null && df(now, eta) >= 20 && /باقي على الهبوط/.test(x.txt) && !/موقع مباشر/.test(x.txt)) add("TRKT", `شاشة تتبع ${x.no} تعرض وقتاً باقياً على الهبوط ووقت وصولها مضى`);
+  }
+  return P;
+}
+
+// يشتغل داخل الصفحة: يفتح شاشة تتبع كل رحلة اليوم ويقرأ المعروض فيها (يستخدمه tools/check.mjs بعد)
+export const readTrk = async () => {
+  const R = [];
+  for (const f of flightsOn(TODAY)) {
+    const o = { n: f.n, ino: f.ino };
+    try {
+      if (f.off || fidsRemark(f, TODAY)[0] === "cxl") continue;
+      openTrack(f, TODAY); const el = document.getElementById("tkN") || document.getElementById("trk"), all = document.getElementById("trk");
+      for (let i = 0; i < 50; i++) { await new Promise((r) => setTimeout(r, 400)); if (document.getElementById("tkK") && document.getElementById("tkK").textContent && !/جاري تحديد/.test(all.textContent)) break; }
+      o.txt = all.innerText.replace(/\s+/g, " "); if (/جاري تحديد/.test(el.textContent)) o.err = "بقيت على «جاري تحديد الموقع»";
+      o.no = (document.getElementById("trkT").textContent.match(/[A-Z0-9]{2}\d{2,4}/) || [""])[0];
+    } catch (e) { o.err = String(e.message || e).slice(0, 100); }
+    try { closeTrack(); } catch {}
+    R.push(o);
+  }
+  return R;
+};
+
 async function look(b) {
   const out = { errs: [], rows: null, J: null };
   const cx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", timezoneId: "Asia/Riyadh" }), pg = await cx.newPage();
@@ -52,6 +88,7 @@ async function look(b) {
       await loadSched(); const J = await loadRelay(); NOW = riyadhNow();
       return { J, now: NOW.mins, day: iso(TODAY), rows: flightsOn(TODAY).map((f) => { const [cls, h] = fidsRemark(f, TODAY); return { n: f.n, ino: f.ino, t: f.t, ia: f.ia, dur: f.dur, g: minGT(f), cls, txt: h.replace(/<[^>]*>/g, "") }; }) };
     }));
+    out.trk = await pg.evaluate(readTrk);
     out.ver = await pg.evaluate(async () => ((await (await fetch("sw.js?" + Date.now(), { cache: "no-store" })).text()).match(/ajf-v\d+/) || [""])[0]);
   } catch (e) { out.fail = String(e.message).slice(0, 160); }
   await cx.close(); return out;
@@ -85,7 +122,7 @@ async function main() {
       if (L.fail) P.push({ k: "OPEN", m: "التطبيق ما فتح أو توقف أثناء الفتح" });
       else {
         if (L.errs.length) P.push({ k: "JS", m: "خطأ برمجي في الصفحة: " + L.errs[0] });
-        P.push(...audit({ rows: L.rows, J: L.J, now: L.now, sheet: await sheetGone(L.day) }));
+        P.push(...audit({ rows: L.rows, J: L.J, now: L.now, sheet: await sheetGone(L.day) }), ...auditTrk({ trk: L.trk, J: L.J, now: L.now }));
         console.log(new Date().toISOString(), L.ver, L.rows.map((r) => `${r.n} ${r.txt}`).join(" · "), "|", P.length ? P.map((x) => x.k).join(",") : "✅ سليم");
       }
     } catch (e) { console.log("watch:", e.message); }

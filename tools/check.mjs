@@ -61,6 +61,32 @@ if (!process.argv.includes("--no-browser")) {
     else console.log(`✔︎ ${path} فتحت بدون أخطاء`);
     await ctx.close();
   }
+  // 🛰️ شاشة التتبع بموقف حقيقي (F3253 يوم 23 ديسمبر 23:40): أقلعت 21:17 و FR24 مسح وقت وصولها — لازم ما تظهر «لم تقلع بعد»
+  const { readTrk, auditTrk } = await import("../scripts/watch.mjs"), at = Date.parse("2026-12-23T20:40:00Z"), S = at / 1000;
+  const base = { updated: S, frAt: S, date: "2026-12-23", atd: {}, low: {}, ac: {}, reg: {}, eta: {}, rot: {}, ata: {}, air: {} };
+  const dep = { s: "departed", t: "", ft: "", dep: "21:17" }, late = { s: "delayed", t: "22:40" };
+  const CASES = [
+    ["هبوط تقديري بدون وقت FR24", { ...base, ata: { F3253: "~22:41" }, air: { F3253: 1 }, fr: { F3253: dep, F3254: late } }, /يُرجّح أنها وصلت.*أقلعت 21:17/],
+    ["في الجو وتصل بعد منتصف الليل", { ...base, fr: { F3253: { ...dep, t: "00:20", ft: "00:20", dep: "22:50" }, F3254: late } }, /باقي على الهبوط.*أقلعت 22:50/],
+    ["أقلعت بدون أي وقت", { ...base, fr: { F3253: dep, F3254: late } }, /أقلعت من الرياض/],
+    ["إقلاع من الرصد فقط والحالة متأخرة", { ...base, air: { F3253: 1 }, fr: { F3253: { s: "delayed", t: "23:55" }, F3254: late } }, /أقلعت من الرياض/],
+    ["ما أقلعت فعلاً", { ...base, fr: { F3253: { s: "delayed", t: "23:55" }, F3254: late } }, /لم تقلع من الرياض/],
+  ];
+  for (const [name, J, want] of CASES) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", timezoneId: "Asia/Riyadh" });
+    await ctx.route("**/*", (rt) => { const u = new URL(rt.request().url()); return u.hostname === "localhost" ? rt.continue() : u.pathname.endsWith("/adsb.json") ? rt.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(J) }) : rt.abort(); });
+    const pg = await ctx.newPage(); await pg.clock.setFixedTime(at);
+    try {
+      await pg.goto(`http://localhost:${port}/index.html`, { waitUntil: "load", timeout: 45000 });
+      const T = await pg.evaluate(`(async()=>{useSched({flights:[{airline:"فلاي أديل",no:"F3254",inNo:"F3253",inArr:"17:20",dest:"الرياض",iata:"RUH",time:"18:00",dur:100,days:[0,3,4,6],start:"2026-12-09",until:"2026-12-31",c:C.f3}]});setDepNo();await loadRelay();return(${readTrk})()})()`);
+      const x = T.find((t) => t.n === "F3254"), P = auditTrk({ trk: T, J, now: 1420 });
+      if (process.env.SHOW) console.log(name, "→", x && x.txt, x && x.err || "");
+      if (!x || !want.test(x.txt)) fail(`شاشة التتبع — ${name}: ظهر «${x && x.txt.slice(0, 120)}»`);
+      else if (P.length) fail(`شاشة التتبع — ${name}: ${P[0].m}`); else console.log(`✔︎ شاشة التتبع: ${name}`);
+      if (process.env.SHOT) { await pg.evaluate(() => openTrack(flightsOn(TODAY)[0], TODAY)); await pg.waitForTimeout(1500); await pg.screenshot({ path: `${process.env.SHOT}${CASES.findIndex((c) => c[0] === name)}.png` }); }
+    } catch (e) { fail(`شاشة التتبع — ${name}: ${String(e.message).slice(0, 300)}`); }
+    await ctx.close();
+  }
   await b.close(); srv.close();
 }
 if (bad) { console.log(`\n⛔ ${bad} مشكلة — ما راح ينشر، والنسخة الحالية تبقى شغالة`); process.exit(1); }
