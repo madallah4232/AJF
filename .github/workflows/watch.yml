@@ -1,0 +1,32 @@
+name: App watcher
+# 🩺 يفحص التطبيق المنشور كل 5 دقائق (scripts/watch.mjs) وينبّه مدالله فقط لو فيه خطأ.
+# يعيد تشغيل نفسه عند الانتهاء، والجدولة احتياط لو توقف. للإيقاف: Disable workflow أو حذف هذا الملف
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/watch.yml", "scripts/watch.mjs"]
+permissions:
+  contents: read
+  actions: write
+concurrency: { group: watch, cancel-in-progress: false }
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund && npm ci --prefix tools --ignore-scripts --no-audit --no-fund
+      - env:
+          RUN_MIN: "230"
+          GH_TOKEN: ${{ github.token }}
+          SB_SERVICE_KEY: ${{ secrets.SB_SERVICE_KEY }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+        run: node scripts/watch.mjs
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sleep 60; gh workflow run watch.yml --ref main -R "${{ github.repository }}" || true

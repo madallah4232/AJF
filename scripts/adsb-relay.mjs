@@ -199,6 +199,12 @@ while (Date.now() - t0 < RUN_MS) {
     const was = E.ok; review(E, e.ft, no); // ✅ بوابة المراجعة (gate.mjs): مؤكد أو لا
     if (!!was !== !!E.ok) console.log(`gate ${no} ${E.ok ? "✅ مؤكد" : "⛔ غير مؤكد"} حسابنا ${E.t} و FR24 ${e.ft || "—"}`);
     if (!off && Date.now() / 1000 - E.at <= 25 * 60) state.fr[no] = { ...e, t: E.t, src: "adsb" }; }
+  // (23 ديسمبر) FR24 يعطي رحلة المغادرة وقت أبكر من وصول طائرتها (F3254: 19:15 والطائرة تصل 20:55): نصححه إلى الوصول + الوقت الأرضي
+  for (const f of flightsOn(N.iso, N.dow)) {
+    const i = state.fr[f.ino], o = state.fr[f.n]; if (!i || !o || o.s !== "delayed" || !o.t || !i.t || !["delayed", "departed"].includes(i.s)) continue;
+    const door = toMin(i.t) + (/^(SV|XY|F3)/.test(f.n) ? 40 : 60);
+    if (((door - toMin(o.t)) % 1440 + 2160) % 1440 - 720 > 0) state.fr[f.n] = { ...o, t: fmt(door) };
+  }
   const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rad: state.rad && Date.now() / 1000 - state.rad.at < 600 ? state.rad : undefined, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {

@@ -27,6 +27,23 @@ export function trusted(no, state, nowS = Date.now() / 1000) {
   return e != null && (nowS - E.at <= FRESH || E.d <= NEAR_KM) ? e : null;
 }
 
+// 🛬 (23 ديسمبر، F3253/F3254) الطائرة القادمة ما أقلعت من محطتها لين الآن: أبكر وصول ممكن = الآن + مدة الطيران، وأبكر إقلاع من الجوف = بعده بالوقت الأرضي.
+// إذا هذا يتعدى STD فالتأخير حقيقة مو تقدير. يحتاج دليل صريح إنها على الأرض (FR24 يعرضها متأخرة، أو سلسلة رحلاتها بدون إقلاع).
+// يرجع {eta, dep, late, known} بالدقائق أو null. known = الشركة معلنة وقت، فيجوز عرضه بعلامة ≈. نفس المنطق في index.html (groundedLate)
+export function groundedLate(f, st, nowMin, nowS = Date.now() / 1000) {
+  const std = toMin(f.t), sta = toMin(f.ia), fr = (st.fr || {})[f.ino];
+  if (std == null || sta == null || !f.ino || !(f.dur > 0) || !st.frAt || nowS - st.frAt > 900) return null;
+  if ((st.ata || {})[f.ino] || (st.air || {})[f.ino] || (fr && fr.s !== "delayed")) return null;
+  const R = (st.rot || {})[f.ino], leg = R && nowS - R.at < 1200 && R.legs && R.legs[R.legs.length - 1];
+  if (!fr && !(leg && leg.no === f.ino && !leg.rd && !leg.ra)) return null;
+  const g = /^(SV|XY|F3)/.test(f.n || "") && !(f.iata && INTL.has(f.iata)) ? 40 : 60, floor = nowMin + Math.round(f.dur * 0.75);
+  if (floor + g - std < 5) return null;
+  const a = fr && toMin(fr.t), ann = a == null ? null : sta + diff(a, sta), known = ann != null && ann >= floor - 10;
+  const eta = known ? Math.max(ann, floor) : floor;
+  return { eta, dep: eta + g, late: eta + g - std, known };
+}
+const INTL = new Set(["CAI", "SHJ", "HMB"]);
+
 // 👥 مين يستلم التنبيه (19 ديسمبر، طلب المشرف): فقط الموظف اللي عنده دوام اليوم والرحلة في وقت شفته.
 // غير موجود في الجدول، راحة، إجازة/انتداب، أو مشال من توزيع اليوم = ما يوصله شي. لو تعذّرت قراءة الجدول ما ينرسل شي (إعادة المحاولة بالدورة الجاية).
 // ساعات الشفتات (جدول العمل ابتداءً من 22 ديسمبر 2026): A 05:00–13:00، B 13:00–21:00، C 16:00–00:00

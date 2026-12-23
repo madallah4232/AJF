@@ -1648,6 +1648,17 @@ function status(f,date){
   if(m-NOW.mins<=120)return["soon","بعد "+(m-NOW.mins)+"د"];
   return["sched","مجدولة"];
 }
+/* 🛬 الطائرة القادمة ما أقلعت من محطتها لين الآن: أبكر وصول = الآن + مدة الطيران. إذا ما تلحق STD فالتأخير مؤكد مو تقدير (23 ديسمبر، F3254).
+   نفس المنطق في scripts/gate.mjs (groundedLate) — أي تعديل هنا لازم ينعمل هناك */
+function groundedLate(f){
+  const J=RELAY,s=Date.now()/1000;if(!J||J.date!==iso(TODAY)||!J.frAt||s-J.frAt>900||!f.ino||!f.ia||!(f.dur>0))return null;
+  const r=(J.fr||{})[f.ino];if((J.ata||{})[f.ino]||(J.air||{})[f.ino]||LIVE_ETA[f.ino]!=null||manAt(ataKey(f,TODAY))||(r&&r.s!=="delayed"))return null;
+  const o=(J.rot||{})[f.ino],l=o&&s-o.at<1200&&Array.isArray(o.legs)&&o.legs[o.legs.length-1];
+  if(!r&&!(l&&l.no===f.ino&&!l.rd&&!l.ra))return null;
+  const std=toMin(f.t),sta=toMin(f.ia),g=minGT(f),floor=NOW.mins+Math.round(f.dur*.75);if(floor+g-std<5)return null;
+  const a=r&&/^\d{1,2}:\d{2}$/.test(r.t||"")?sta+((toMin(r.t)-sta)%1440+2160)%1440-720:null,known=a!=null&&a>=floor-10,eta=known?Math.max(a,floor):floor;
+  return{eta,dep:eta+g,late:eta+g-std,known};
+}
 /* ---------- لوحة FIDS: الحالة من الكوردنيتر شيت أولاً، وإذا ما تعبّأ تنتقل لـ Flightradar24 ---------- */
 /* التجربة: تظهر تلقائياً لحساب مدالله فقط، أو لأي جوال يفتح ?fids=1 · ?fids=0 يرجّع اللوحة الحالية */
 const FIDS_F=(()=>{try{const q=location.search;if(/[?&]fids=1/.test(q))localStorage.setItem("ajf_fids","1");else if(/[?&]fids=0/.test(q))localStorage.setItem("ajf_fids","0");return localStorage.getItem("ajf_fids")||""}catch(e){return""}})();
@@ -1676,6 +1687,7 @@ function fidsRemark(f,date){
       const flying=LIVE_ETA[f.ino]!=null||!!(LI&&LI.s==="departed");
       if(I&&I.kind!=="sched"&&!(I.kind==="eta"&&!flying)){etd=doorAt(f,I.m);sure=certI(I)||I.kind==="adsb"}}
   }
+  if(etd==null&&k===T){const G=groundedLate(f);if(G)return["dly",G.known?`تأخير إلى <span class="num">≈${fmt(G.dep%1440)}</span>`:"متأخرة"]}
   if(etd!=null&&etd-std>=5)return["dly",`تأخير إلى <span class="num">${sure?"":"≈"}${fmt((etd+1440)%1440)}</span>`];
   if(k<T)return["wait",LV(date).date?"—":"مضت"];
   if(NOW.mins>std)return["wait","بانتظار التحديث"];

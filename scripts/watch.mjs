@@ -1,0 +1,98 @@
+// 🩺 فاحص التطبيق (23 ديسمبر، طلب المشرف): يفتح التطبيق المنشور كل 5 دقائق ويقارن المعروض لكل رحلة بالواقع.
+// أي مشكلة تتكرر في فحصين ورا بعض ← تنبيه لمدالله فقط، مرة وحدة لكل مشكلة في اليوم. لو توقف وسيط التتبع يشغّله بنفسه.
+// قراءة فقط: ما يعدّل رحلة ولا وقت. تجربة بدون إرسال: DRY=1 URL=http://localhost:8080/ node scripts/watch.mjs
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { OWNER } from "./gate.mjs";
+const URL_ = process.env.URL || "https://madallah4232.github.io/AJF/", DRY = !!process.env.DRY, REPO = process.env.GITHUB_REPOSITORY || "madallah4232/AJF";
+const SB = "https://izhrblrbjdaujshzqqrp.supabase.co", KEY = process.env.SB_SERVICE_KEY, PRIV = process.env.VAPID_PRIVATE;
+const VAPID_PUBLIC = "BMomC-1J0x_63i0lye7d6qV8aAH5loPmXSaC_xGo7ktQWBpgdcuSsBTwjRb62gbG1VUQIHWTaScBS0QpvooTufI";
+const H = { apikey: KEY, ...(KEY && KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}), "Content-Type": "application/json" };
+const rest = async (p, o) => { const r = await fetch(SB + "/rest/v1/" + p, { headers: H, signal: AbortSignal.timeout(10000), ...o }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const rpc = (f, a) => rest("rpc/" + f, { method: "POST", body: JSON.stringify(a || {}) });
+const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const df = (a, b) => ((a - b) % 1440 + 2160) % 1440 - 720;
+
+// rows = المعروض في اللوحة [{n, ino, t, ia, dur, g, cls, txt}] · J = بيانات التتبع · sheet = الرحلات المسجّل إقلاعها في الكوردنيتر شيت
+export function audit({ rows, J, now, sheet = new Set(), nowS = Date.now() / 1000 }) {
+  const P = [], add = (k, m) => P.push({ k, m });
+  if (!J || !J.updated || nowS - J.updated > 900) { add("RELAY", "تتبع الرحلات متوقف من أكثر من 15 دقيقة — جاري تشغيله تلقائياً"); return P; }
+  if (!J.frAt || nowS - J.frAt > 1800) { add("FR24", "بيانات Flightradar24 ما تحدّثت من نصف ساعة"); return P; }
+  const fr = J.fr || {};
+  for (const f of rows) {
+    if (f.cls === "off" || f.cls === "cxl" || sheet.has(f.n)) continue;
+    const i = fr[f.ino], o = fr[f.n], std = toMin(f.t), shown = f.cls === "dly" ? toMin(f.txt) : null;
+    if (o && o.s === "canceled") { add("CXL" + f.n, `${f.n} ملغاة في Flightradar24 واللوحة تعرض «${f.txt}»`); continue; }
+    const gone = f.cls === "dep";
+    if (o && o.s === "departed" && !gone) add("DEP" + f.n, `${f.n} أقلعت واللوحة تعرض «${f.txt}»`);
+    if (gone || (o && o.s === "departed")) {
+      const a = toMin((J.ata || {})[f.ino]), d = o && toMin(o.t);
+      if (a != null && d != null && df(a, d) >= 0) add("ORD" + f.n, `${f.n}: وقت وصول طائرتها بعد وقت إقلاعها`);
+      continue;
+    }
+    const onWay = i && ["delayed", "departed"].includes(i.s) && !(J.ata || {})[f.ino], eta = onWay ? toMin(i.t) : null;
+    const flying = onWay && i.s === "departed", inLate = eta != null ? df(eta + f.g, std) : null;
+    // الطائرة ما تلحق الموعد مهما صار، واللوحة ما تعرض تأخير
+    const cant = onWay && (flying ? inLate >= 10 : df(now + f.dur * 0.75 + f.g, std) >= 10);
+    if (cant && f.cls !== "dly") add("LATE" + f.n, `${f.n} متأخرة (طائرتها ${flying ? "في الجو" : "ما أقلعت لين الآن"}) واللوحة تعرض «${f.txt}»`);
+    else if (cant && shown != null && inLate != null && Math.abs(df(shown, eta + f.g)) > 15) add("TIME" + f.n, `${f.n}: اللوحة تعرض «${f.txt}» والمتوقع حسب وصول طائرتها مختلف أكثر من 15 دقيقة`);
+    else if (!cant && f.cls === "wait" && df(now, std) >= 20) add("WAIT" + f.n, `${f.n} مضى على موعدها ${df(now, std)} دقيقة بدون أي تحديث — تحقق منها`);
+  }
+  return P;
+}
+
+async function look(b) {
+  const out = { errs: [], rows: null, J: null };
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", timezoneId: "Asia/Riyadh" }), pg = await cx.newPage();
+  pg.on("pageerror", (e) => out.errs.push(String(e.message || e).slice(0, 160)));
+  try {
+    await pg.goto(URL_ + "?w=" + Date.now(), { waitUntil: "load", timeout: 45000 });
+    Object.assign(out, await pg.evaluate(async () => {
+      await loadSched(); const J = await loadRelay(); NOW = riyadhNow();
+      return { J, now: NOW.mins, day: iso(TODAY), rows: flightsOn(TODAY).map((f) => { const [cls, h] = fidsRemark(f, TODAY); return { n: f.n, ino: f.ino, t: f.t, ia: f.ia, dur: f.dur, g: minGT(f), cls, txt: h.replace(/<[^>]*>/g, "") }; }) };
+    }));
+    out.ver = await pg.evaluate(async () => ((await (await fetch("sw.js?" + Date.now(), { cache: "no-store" })).text()).match(/ajf-v\d+/) || [""])[0]);
+  } catch (e) { out.fail = String(e.message).slice(0, 160); }
+  await cx.close(); return out;
+}
+async function sheetGone(day) { // المغادرة المسجّلة من الموظف تتقدّم: الفاحص ما يشوفها في الصفحة لأنه بدون دخول
+  if (!KEY) return new Set();
+  const r = await rest(`ajf_cs?select=flight,v&day=eq.${day}&k=in.(%22atd%22,%22act.push.s%22)`);
+  return new Set(r.filter((x) => toMin(x.v) != null).map((x) => x.flight));
+}
+let wp = null;
+async function tell(p) {
+  console.log(`🚨 ${p.k}: ${p.m}`); if (DRY || !KEY || !PRIV) return;
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  if (!(await rpc("ajf_push_claim", { p_day: day, p_flight: "AUDIT", p_stage: p.k }))) return;
+  if (!wp) { wp = (await import("web-push")).default; wp.setVapidDetails("https://madallah4232.github.io/AJF/", VAPID_PUBLIC, PRIV); }
+  const msg = JSON.stringify({ title: "🩺 فاحص التطبيق", body: p.m, tag: "ajf-aud-" + p.k, url: "./" });
+  for (const s of (await rpc("ajf_push_targets_emp")).filter((s) => String(s.emp) === OWNER))
+    await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: 3600, urgency: "high" }).catch((e) => console.log("send", e.statusCode || e.message));
+}
+const heal = (wf) => { if (DRY) return; try { execFileSync("gh", ["workflow", "run", wf, "--ref", "main", "-R", REPO], { stdio: "ignore" }); console.log("🔧 تشغيل", wf); } catch { console.log("ما قدرت أشغّل", wf); } };
+
+async function main() {
+  const { chromium } = createRequire(new URL("../tools/package.json", import.meta.url))("playwright-core");
+  const exe = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium"].find(existsSync), end = Date.now() + (+process.env.RUN_MIN || 0) * 60e3;
+  let prev = new Set();
+  do {
+    const t0 = Date.now(); let P = [];
+    try {
+      const b = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
+      const L = await look(b).finally(() => b.close());
+      if (L.fail) P.push({ k: "OPEN", m: "التطبيق ما فتح أو توقف أثناء الفتح" });
+      else {
+        if (L.errs.length) P.push({ k: "JS", m: "خطأ برمجي في الصفحة: " + L.errs[0] });
+        P.push(...audit({ rows: L.rows, J: L.J, now: L.now, sheet: await sheetGone(L.day) }));
+        console.log(new Date().toISOString(), L.ver, L.rows.map((r) => `${r.n} ${r.txt}`).join(" · "), "|", P.length ? P.map((x) => x.k).join(",") : "✅ سليم");
+      }
+    } catch (e) { console.log("watch:", e.message); }
+    for (const p of P) if (DRY || prev.has(p.k)) { if (p.k === "RELAY") heal("adsb.yml"); await tell(p).catch((e) => console.log("tell", e.message)); }
+    prev = new Set(P.map((p) => p.k));
+    if (Date.now() >= end) break;
+    await new Promise((r) => setTimeout(r, Math.max(5000, 5 * 60e3 - (Date.now() - t0))));
+  } while (Date.now() < end);
+}
+if (process.argv[1] && process.argv[1].endsWith("watch.mjs")) await main();
