@@ -4014,8 +4014,8 @@ const BOARDS=[
   {id:"wd",sup:1,t:"توزيع العمل اليومي",s:"توزيع الموظفين على المواقع وإرساله عبر Outlook",c:"#8fc49a",ic:'<circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>'},
   /* 📡 رادار الجوف: تجربة للمالك فقط */
   {id:"rad",own:1,t:"رادار الجوف",s:"كل الطائرات حول الجوف ورحلاتنا القادمة",c:"#30d158",ic:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="16" cy="9" r="1" fill="currentColor"/>'},
-  /* 🧳 إنهاء إجراءات السفر اليدوي (أديل عند تعطل GoNow): تجربة برحلة وهمية للمالك فقط */
-  {id:"ci",own:1,t:"إنهاء الإجراءات اليدوي",s:"تجربة برحلة وهمية · أديل عند تعطل GoNow",c:"#c9d62f",ic:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M9 14l2 2 4-4"/>'},
+  /* 🧳 إنهاء إجراءات السفر اليدوي (أديل عند تعطل GoNow): تجربة للمالك فقط */
+  {id:"ci",own:1,t:"إنهاء الإجراءات اليدوي",s:"ركاب وعفش وقارئ بوردنق · أديل عند تعطل GoNow",c:"#c9d62f",ic:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M9 14l2 2 4-4"/>'},
   {id:"dr",own:1,t:"التقرير اليومي",s:"تعبئة Local Station Flight SKD وإضافتها لملف الإكسل",c:"#7fa7d9",ic:'<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 9v11M15 9v11"/>'}];
 const drOwn=()=>!!(AUTH.me&&String(AUTH.me.emp)==="15024232");
 const wdOK=()=>!!(AUTH.me&&(AUTH.me.admin||drOwn()));/* توزيع العمل: المشرفين فقط */
@@ -4136,7 +4136,7 @@ const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab=
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let radP=null;const radLoad=()=>window.RAD?Promise.resolve():radP||(radP=ldJs("rad.js?v=1").catch(e=>{radP=null;throw e}));
-let ciP=null;const ciLoad=()=>window.CI?Promise.resolve():ciP||(ciP=ldJs("ci.js?v=1").catch(e=>{ciP=null;throw e}));
+let ciP=null;const ciLoad=()=>window.CI?Promise.resolve():ciP||(ciP=ldJs("ci.js?v=2").catch(e=>{ciP=null;throw e}));
 let oneP=null;const oneLoad=()=>oneP||(oneP=ldJs("one.js?v=2").catch(e=>{oneP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=19").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */
