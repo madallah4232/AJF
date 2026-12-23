@@ -1864,7 +1864,9 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
   const isToday=isToday0||yLive,off=yLive?1440:0,nowM=NOW.mins+off,wrap=m=>off&&m<720?m+1440:m;
   const LV=yLive?yF:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{};
   /* which leg to follow: the departure once it has left; before that, the inbound aircraft heading to AJF (and while it is still late on its way) */
-  const depL=LV[f.n],inL=f.ino&&LV[f.ino];
+  /* Push Back المسجّل في الشيت = غادرت، حتى لو Flightradar24 ما أكد الإقلاع بعد (إلا إذا أكد هبوطها في وجهتها أو تحويلها) */
+  const depRec=x=>isToday&&!(x&&["landed","diverted"].includes(x.s))&&hm((CSV[iso(date)+"_"+f.n]||{}).atd)?LVof(date).flights[f.n]||x:x;
+  const depL=depRec(LV[f.n]),inL=f.ino&&LV[f.ino];
   const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&(nowM<toMin(f.t)||!!(inL&&["delayed","departed"].includes(inL.s)));
   const from=useIn?(AP[f.iata]?f.iata:"AJF"):"AJF",to=useIn?"AJF":f.iata;
   const leg={no:useIn?f.ino:f.n,from,to,std:useIn?fmt(toMin(f.ia)-f.dur):f.t,sta:useIn?f.ia:arrival(f,date).ksa,
@@ -1872,7 +1874,9 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     get live(){const L=yLive?LVof(date).flights:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{},x=L[useIn?f.ino:f.n];
       if(useIn&&!yLive&&!(x&&["departed","landed","canceled","diverted"].includes(x.s))&&RELAY&&RELAY.date===iso(TODAY)){const r=RELAY.rot&&RELAY.rot[f.ino],l=r&&Array.isArray(r.legs)&&r.legs[r.legs.length-1];
         if(l&&l.to==="AJF"&&l.rd){const u=l.ra||r.eta||l.pa;if(u)return{s:l.ra?"landed":"departed",t:fmt(Math.floor(((u+10800)%86400)/60)),note:""}}}
-      return x}};
+      return useIn?x:depRec(x)}};
+  /* وصول مسجّل في الكوردنيتر شيت (Touchdown / Chocks On) أو معتمد من موظف = وصول مؤكد، يتقدّم على تقدير Flightradar24 */
+  const arrRec=()=>{if(!useIn)return null;const V=CSV[iso(date)+"_"+f.n]||{},td=hm(V["dm.td"])?V["dm.td"]:"",m=manAt(ataKey(f,date)),ata=hm(V.ata)?V.ata:hm(m)?m:"";return td||ata?{td,ata}:null};
   $("trkT").textContent=(useIn?"وصول ":"")+leg.no+" · "+(ORIGIN[from]||from)+" ← "+(ORIGIN[to]||to);
   $("trkS").textContent=f.airline+" · "+DAYS[date.getUTCDay()]+" "+dLabel(date);
   $("trkA").textContent=from;$("trkB").textContent=to;
@@ -1977,6 +1981,10 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     return true;
   };
   const update=async()=>{
+    const AR=arrRec();
+    if(AR&&!(leg.live&&leg.live.s==="canceled")){headBack();const t=AR.td||AR.ata,df=trkDiff(toMin(AR.ata||AR.td),leg.sta);
+      draw(B,bearing(A,B),"ground",{pct:1,at:to,bd:"وصول مؤكد",dep:"",where:"وصلت "+(ORIGIN[to]||to),big:[AR.td?"هبطت الساعة":"وصلت الساعة",t],eta:["الوصول المجدول",leg.sta,...df],arr:t,
+        kv2:[["الهبوط",AR.td||"—"],["التشوكات · ATA",AR.ata||"—"],["رقم النداء",callsign(leg.no)]],kv:[["الحالة","وصلت ✓"],["الهبوط",AR.td||"—"],["التشوكات · ATA",AR.ata||"—"]],note:"وصلت الطائرة إلى "+(ORIGIN[to]||to)});return}
     let live=isToday?await adsb(callsign(leg.no)):null;
     /* إشارة «على الأرض» بعيدة عن الوجهة بعد تأكيد الإقلاع = إشارة قديمة من مطار الإقلاع: نتجاهلها (وقت Off-block المعتمد @ مو إقلاع، فيبقى التدرّج ظاهر) */
     if(live&&live.alt_baro==="ground"&&distKm([live.lat,live.lon],B)>=15){const s0=leg.live;if(s0&&s0.s==="departed"&&(useIn||!String(s0.t||"").startsWith("@")))live=null}
