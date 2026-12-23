@@ -78,6 +78,12 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
     for (const x of c || []) o[x.flight] = o[x.flight] || { cs: true };
     return o;
   }
+  // وقت المغادرة المؤكد = اللي سجّله الموظف في الكوردنيتر شيت فقط (ATD، وإلا Push Back). غير كذا null = ما ينكتب وقت (23 ديسمبر)
+  async function sheetAtd(iso, no) {
+    const r = await rest(`ajf_cs?select=k,v&day=eq.${iso}&flight=eq.${encodeURIComponent(no)}&k=in.(%22atd%22,%22act.push.s%22)`).catch(() => null);
+    const v = Object.fromEntries((r || []).map((x) => [x.k, toMin(x.v)]));
+    return v.atd ?? v["act.push.s"] ?? null;
+  }
   return async function dutyTick(st, N, F) {
     if (Date.now() - last < 50e3) return; last = Date.now();
     const D = cache = await aud.load(N.iso); if (!D) return;
@@ -116,9 +122,10 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
         if (done[f.n]) continue;
         const k = Math.min(Math.floor((since - 5) / 5), 5);              // 0..5 = ست مرات؛ المتأخر يأخذ رقم الأخير فيروح مرة وحدة
         const red = since >= 20, last = k === 5;
+        const at = await sheetAtd(N.iso, f.n), gone = at == null ? "أقلعت" : `أقلعت ${fmt(at)}`; // وقت FR24 تقديري: يشغّل التنبيه بس وما ينكتب فيه
         await sendT(N, "TRH" + f.n, String(k), sup([f.n], Math.min(N.mins, 1439)),
           red ? `🔴 لم تُرحَّل! رحلة ${f.n}` : `🟡 مطلوب ترحيل رحلة ${f.n}`,
-          `${f.airline} ← ${f.dest} · ${red ? `مضى ${since} دقيقة على الإقلاع (${fmt(m)})` : `أقلعت ${fmt(m)}`}\nاضغط وأكّد «تم الترحيل»${last ? " · آخر تنبيه" : ""}`,
+          `${f.airline} ← ${f.dest} · ${gone}${red && at != null ? ` · مضى ${wrap(N.mins - at)} دقيقة` : ""}\nاضغط وأكّد «تم الترحيل»${last ? " · آخر تنبيه" : ""}`,
           { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso + "&w=" + onDuty([f.n], Math.min(N.mins, 1439)).join(","), ri: true }, 300);
       }
     }
