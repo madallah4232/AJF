@@ -221,39 +221,46 @@ function paxV(){const p=P();if(D.step==="pass")return passV();
     (D.cx?`<div class="cd"><p>${p.st==="mn"?`الرقم ${p.seq} ينلغي وما يُعاد، والمقعد يرجع متاحًا.`:"ينحذف من القائمة فقط، والبوردنق نفسه يبقى صالحًا في GoNow."}</p>${p.bags.length?`<label class="ck"><input type="checkbox" data-bout><span>سُحب عفش الراكب (${p.bags.length})</span></label>`:""}${btn("data-cxok","احذف الراكب","rd")}</div>`:btn("data-cx","حذف الراكب","rd")))}
 
 /* قارئ البوردنق */
-const scanV=()=>`<div class="cam"><video id="ciCam" playsinline muted autoplay></video><i></i></div><p class="hn" id="ciCs" role="status">جاري تشغيل الكاميرا…</p>
-  ${btn("data-hand","الباركود ما ينقرأ؟ اكتبه يدويًا")}<label class="bt fl">اقرأ من صورة محفوظة<input type="file" accept="image/*" id="ciFile" hidden></label>
+const scanV=()=>`<div class="cam" id="ciCw"><video id="ciCam" playsinline muted autoplay></video><i></i></div><p class="hn" id="ciCs" role="status">جاري تشغيل الكاميرا…</p>
+  <label class="bt fl go bl">📷 صوّر البوردنق<input type="file" accept="image/*" capture="environment" data-pic class="vh"></label>
+  <div id="ciRt" hidden>${btn("data-cam","أعد تشغيل القارئ المباشر")}</div>${btn("data-hand","الباركود ما ينقرأ؟ اكتبه يدويًا")}<label class="bt fl">اقرأ من صورة محفوظة<input type="file" accept="image/*" id="ciFile" data-pic class="vh"></label>
   <details class="sim"><summary>قارئ باركود USB على الكمبيوتر</summary><div class="sr">${inp('id="ciUsb"',"اضغط هنا ثم امسح البوردنق")}</div></details>`;
 function prevV(){const b=D.bp,l=b.leg;return`<h3>${b.isInf?"بوردنق رضيع":"انقرأ البوردنق"}</h3><div class="bp"><div class="w"><small>الاسم</small><b dir="ltr">${E(b.name)}</b></div><div><small>الرحلة</small><b dir="ltr">F3 ${E(l.num)}</b></div><div><small>القطاع</small><b dir="ltr">${E(l.from)}–${E(l.to)}</b></div>${b.isInf?"":`<div><small>المقعد</small><b class="x" dir="ltr">${E(l.seat)}</b></div><div><small>السكوينس</small><b class="x" dir="ltr">${E(l.seq)}</b></div><div><small>الزون</small><b>${zoneOf(l.seat)}</b></div>`}<div><small>الحجز</small><b dir="ltr">${E(l.pnr||"—")}</b></div></div>
   ${b.isInf?"":`${b.ty?"":`<div class="wn">⚠️ الباركود ما يوضح النوع. حدده من الهوية.</div>`}${tyB(D.ty,"data-kt")}${infC(D.inf,"data-kn",D.ty)}`}${btn("data-svb","احفظ وأضف العفش","go")}${b.isInf?"":btn("data-svn","احفظ وامسح التالي","go bl")}${btn("data-scan","تجاهله وأعد المسح")}`}
 const handV=()=>`<h3>اكتب من البوردنق الجاهز</h3><p class="hn">للبوردنق اللي طالع من GoNow أو الأونلاين وباركوده ما ينقرأ.</p><div class="g2">${inp('id="ciHl"',"العائلة",D.h.l,'autocapitalize="characters"')}${inp('id="ciHf"',"الاسم",D.h.f,'autocapitalize="characters"')}${inp('id="ciHs"',"المقعد",D.h.s,'maxlength="3" autocapitalize="characters"')}${inp('id="ciHn"',"السكوينس",D.h.n,'inputmode="numeric" maxlength="4"')}</div><div class="sr">${inp('id="ciHp"',"رقم الحجز",D.h.p,'maxlength="7" autocapitalize="characters"')}</div><label class="ck"><input type="checkbox" id="ciHc" ${D.h.c?"checked":""}><span>طابقت رقم الرحلة والتاريخ على البوردنق</span></label>${btn("data-hok","التالي","go")}`;
-let zxP=null,st=null,tm=0,run1=0;
+let zxP=null,st=null,tm=0,run1=0,hold=null,asking=false,badT="";
 /* المكتبة محلية في التطبيق (lib/zxing) وتشتغل بدون نت بعد أول فتحة */
 const zx=()=>zxP||(zxP=(async()=>{if(!G.ZXingWASM)await ldJs("lib/zxing/zxing-reader.js?v=319");await G.ZXingWASM.prepareZXingModule({overrides:{locateFile:f=>"lib/zxing/"+f},fireImmediately:true});return G.ZXingWASM})().catch(e=>{zxP=null;throw e}));
 const read=async src=>{const z=await zx(),R=await z.readBarcodes(src,{formats:["PDF417"],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:1});return R.length&&R[0].isValid?R[0].text:""};
 /* بوردنق مائل أو طباعته باهتة: [الميلان، سماكة تغميق الخطوط، حد الأبيض والأسود] */
 const FIXES=[[0,1,0],[-3,1,190],[3,1,190],[0,1,190],[-2,1,0],[2,1,0],[-4,2,190],[4,2,190],[-1,2,0],[1,2,0],[-6,1,190],[6,1,190],[-3,2,0],[3,2,0]];
+/* صور الجوال: الجولة الأولى سريعة لتعديل الميلان فقط، والثانية للطباعة الباهتة */
+const TILT=[0,-4,4,-8,8,-12,12,-16,16].map(a=>[a,0,0]);
 function fix(src,sx,sy,sw,sh,k,[a,e,t]){const c=document.createElement("canvas");c.width=Math.round(sw*k);c.height=Math.round(sh*k);const x=c.getContext("2d",{willReadFrequently:true});
   x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(-a*Math.PI/180);x.imageSmoothingQuality="high";x.globalCompositeOperation="darken";
   for(let o=-e;o<=e;o++)x.drawImage(src,sx,sy,sw,sh,-c.width/2+o,-c.height/2,c.width,c.height);
   const I=x.getImageData(0,0,c.width,c.height);if(t){const d=I.data;for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=(d[i]*77+d[i+1]*150+d[i+2]*29>>8)>t?255:0}return I}
-async function readFile(f){const good=t=>t&&!parse(t).e;let t=await read(f);if(good(t))return t;
-  const b=await createImageBitmap(f),k=Math.min(2,2400/Math.min(b.width,b.height));
-  try{for(let i=0;i<FIXES.length;i++){if(V!=="scan")return"";say(`الباركود باهت، جاري توضيحه ${i+1} من ${FIXES.length}…`);await new Promise(r=>setTimeout(r,0));t=await read(fix(b,0,0,b.width,b.height,k,FIXES[i]));if(good(t))return t}}finally{b.close()}return""}
+async function readFile(f){const good=t=>t&&!parse(t).e;let t="";try{t=await read(f)}catch(e){}if(good(t))return t;
+  const b=await createImageBitmap(f),k=Math.min(2,2400/Math.min(b.width,b.height)),k1=Math.min(1.5,1700/Math.min(b.width,b.height)),L=TILT.concat(FIXES);
+  try{for(let i=0;i<L.length;i++){if(V!=="scan")return"";say(`جاري توضيح الصورة ${i+1} من ${L.length}…`);await new Promise(r=>setTimeout(r,0));t=await read(fix(b,0,0,b.width,b.height,i<TILT.length?k1:k,L[i]));if(good(t))return t}}finally{b.close()}return""}
 function camOff(){run1++;clearTimeout(tm);if(st){st.getTracks().forEach(t=>t.stop());st=null}}
 const say=t=>{const x=el.querySelector("#ciCs");if(x)x.textContent=t};
-async function camOn(){camOff();const my=run1;
-  try{await zx()}catch(e){if(my===run1)say("ما تحمّل القارئ. اتصل بالنت مرة واحدة ثم أعد المحاولة.");return}
-  if(my!==run1)return;let s;
-  try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}
-  catch(e){if(my===run1)say(e&&e.name==="NotAllowedError"?"الكاميرا غير مسموحة. اسمح بها من إعدادات الجوال، أو اكتب البوردنق يدويًا.":"ما فتحت الكاميرا. اكتب البوردنق يدويًا أو اقرأه من صورة.");return}
+const camBad=t=>{say(t);const w=el.querySelector("#ciCw"),b=el.querySelector("#ciRt");if(w)w.hidden=true;if(b)b.hidden=false};
+/* طلب الكاميرا أول شيء ومع الضغطة نفسها: آيفون بعد أول رفض ما يعيد السؤال إلا لطلب جاء مباشرة من ضغطة */
+async function camOn(){const keep=hold;hold=null;camOff();const my=run1;let s,ask;
+  try{ask=keep&&keep.active?Promise.resolve(keep):navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}catch(e){camBad("القارئ المباشر غير متاح هنا. استخدم «صوّر البوردنق».");return}
+  zx().catch(()=>{});asking=true;
+  try{s=await ask}catch(e){if(my===run1)camBad(e&&e.name==="NotAllowedError"?"القارئ المباشر غير مسموح. استخدم «صوّر البوردنق»، ما يحتاج إذن.":`ما اشتغل القارئ المباشر (${e&&e.name||"خطأ"}). استخدم «صوّر البوردنق».`);return}finally{asking=false}
+  if(my!==run1){s.getTracks().forEach(t=>t.stop());return}st=s;
+  try{await zx()}catch(e){if(my===run1){camOff();camBad("ما تحمّل القارئ. اتصل بالنت مرة واحدة ثم أعد المحاولة.")}return}
+  if(my!==run1)return;
   const v=el.querySelector("#ciCam");if(my!==run1||!v){s.getTracks().forEach(t=>t.stop());return}st=s;v.srcObject=s;try{await v.play()}catch(e){}
   say("وجّه الكاميرا على الباركود كاملًا.");const c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true});
   let fi=0;const tick=async()=>{if(my!==run1)return;try{if(v.videoWidth&&!document.hidden){const k=Math.min(1,1600/v.videoWidth);c.width=v.videoWidth*k;c.height=v.videoHeight*k;x.drawImage(v,0,0,c.width,c.height);let t=await read(x.getImageData(0,0,c.width,c.height));if(my!==run1)return;
     /* ما انقرأ: محاولة واحدة على الوسط مع توضيح مختلف كل مرة */
-    if(!t){const w=v.videoWidth*.9,h=v.videoHeight*.5;t=await read(fix(v,v.videoWidth*.05,v.videoHeight*.25,w,h,Math.min(2,1800/w),FIXES[fi++%FIXES.length]));if(my!==run1)return;if(t&&parse(t).e)t=""}if(t){got(t);return}}}catch(e){}tm=setTimeout(tick,180)};tick()}
-function got(raw){const b=parse(raw),e=match(S,b);try{navigator.vibrate&&navigator.vibrate(60)}catch(x){}
-  if(e){ERR=e;OKM="";go("scan");return}ERR=OKM="";camOff();V="prev";D={bp:b,ty:b.ty,inf:b.inf};draw(true)}
+    if(!t){const w=v.videoWidth*.9,h=v.videoHeight*.5;t=await read(fix(v,v.videoWidth*.05,v.videoHeight*.25,w,h,Math.min(2,1800/w),(fi++%2?FIXES[(fi>>1)%FIXES.length]:TILT[1+(fi>>1)%(TILT.length-1)])));if(my!==run1)return;if(t&&parse(t).e)t=""}if(t&&t!==badT){got(t,1);return}}}catch(e){}tm=setTimeout(tick,180)};tick()}
+function got(raw,live){const b=parse(raw),e=match(S,b);try{navigator.vibrate&&navigator.vibrate(60)}catch(x){}
+  if(e){ERR=e;OKM="";badT=raw;if(live){hold=st;st=null}go("scan");return}ERR=OKM="";camOff();V="prev";D={bp:b,ty:b.ty,inf:b.inf};draw(true)}
 
 function sumV(){const{Z,T}=totals(S),B=blockers(S),n=S.pax.length,r=(t,z)=>`<tr><th>${t}</th><td>${z.M}</td><td>${z.F}</td><td>${z.C}</td><td><b>${z.M+z.F+z.C}</b></td><td>${z.I}</td><td>${z.pc}</td><td>${z.kg}</td></tr>`;
   return`<div class="k2"><div><b>${T.all}</b><small>راكب${T.I?` + ${T.I} رضيع`:""}</small></div><div><b>${T.pc}</b><small>شنطة · ${T.kg} كيلو</small></div></div><h3>حسب الزون</h3><table dir="ltr" class="zt"><tr><th>ZONE</th><th>M</th><th>F</th><th>C</th><th>TOTAL</th><th>INF</th><th>PCS</th><th>KG</th></tr>${r("1 (1–11)",Z[1])}${r("2 (12–22)",Z[2])}${r("3 (23–32)",Z[3])}${r("TOTAL",T)}</table>
@@ -281,7 +288,7 @@ function saveB(next){const b=D.bp;if(!run("scan",{bp:b,ty:D.ty,inf:D.inf,hand:D.
   if(b.isInf||next){go(b.isInf?"home":"scan");OKM=m;if(V==="scan"){el.querySelector("#ciB").insertAdjacentHTML("afterbegin",msg())}else draw(true);return}
   openP(S.pax[S.pax.length-1].id,"bags");D.nx=1;OKM=m;draw(true)}
 function click(e){const b=e.target.closest("button");if(!b||!el.contains(b))return;const d=b.dataset,h=k=>d[k]!=null;
-  if(h("x")){back();return}if(b.classList.contains("off"))return;
+  badT="";if(h("x")){back();return}if(h("cam")){ERR=OKM="";go("scan");return}if(b.classList.contains("off"))return;
   if(h("fl")){start({num:d.fl,from:"AJF",to:d.to,date:d.dt});return}if(h("any")){start();return}
   if(h("cust")){const g=i=>el.querySelector(i).value;const n=g("#ciFn");if(!n){ERR="اكتب رقم الرحلة";draw();return}start({num:n,from:"AJF",to:up(g("#ciFt")),date:g("#ciFd")});return}
   if(h("add")){ERR=OKM="";D={grp:[{l:"",f:"",ty:"",inf:0,seat:null}],pnr:"",bags:[],step:"names",cur:0};go("grp");return}
@@ -354,7 +361,7 @@ function css(){if(document.getElementById("ciCss"))return;const s=document.creat
 #ci .ty{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#ci .ty button{min-height:46px;border:0;border-radius:12px;background:#3a3a3c;color:#fff;font-size:16px;font-weight:600}#ci .ty [aria-pressed=true],#ci .ch [aria-pressed=true]{background:#fff;color:#000}
 #ci .ch{display:flex;flex-wrap:wrap;gap:6px}#ci .ch button{min-height:44px;border:0;border-radius:22px;padding:0 14px;background:#2c2c2e;color:#fff;font-size:15px;font-weight:600}
 #ci .cam{position:relative;border-radius:18px;overflow:hidden;background:#111113;aspect-ratio:4/3}#ci .cam video{width:100%;height:100%;object-fit:cover;display:block}#ci .cam i{position:absolute;inset:30% 6%;border:3px solid #30d158;border-radius:14px}
-#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}#ci .zt th,#ci .zt td{padding:10px 2px;white-space:nowrap}#ci .zt :is(th,td):nth-child(n+7){color:#64b5ff}#ci .zt th{font-size:12.5px}`;document.head.appendChild(s)}
+#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}#ci .vh{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important}#ci .fl{position:relative}#ci .fl:focus-within{outline:2px solid #0a84ff;outline-offset:2px}#ci .zt th,#ci .zt td{padding:10px 2px;white-space:nowrap}#ci .zt :is(th,td):nth-child(n+7){color:#64b5ff}#ci .zt th{font-size:12.5px}`;document.head.appendChild(s)}
 function build(){css();el=document.createElement("div");el.id="ci";el.setAttribute("role","dialog");el.setAttribute("aria-label","إنهاء إجراءات السفر اليدوي");
   el.innerHTML=`<div class="tp"><button type="button" data-x><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>رجوع</button><b id="ciT"></b><span class="ts" id="ciFl" dir="ltr"></span></div><div id="ciB"></div>`;
   document.body.appendChild(el);el.addEventListener("click",click);
@@ -363,9 +370,9 @@ function build(){css();el=document.createElement("div");el.id="ci";el.setAttribu
     else if(d.bt!=null||d.bk!=null){if(d.bt!=null)D.bags[+d.bt].t=t.value;else D.bags[+d.bk].kg=t.value;el.querySelector("#ciBT").textContent=bagT()}});
   el.addEventListener("change",async e=>{const t=e.target,d=t.dataset;if(d.mn!=null)D.grp[+d.mn].inf=t.checked?1:0;else if(d.kn!=null)D.inf=t.checked?1:0;
     else if(d.gn!=null){const y=el.scrollTop;run("gonow",{id:+d.gn,on:t.checked});draw();if(!ERR)el.scrollTop=y}
-    else if(t.id==="ciFile"&&t.files[0]){const f=t.files[0];camOff();say("جاري قراءة الصورة…");let r="";try{r=await readFile(f)}catch(x){}if(V!=="scan")return;if(r)got(r);else{ERR="ما لقيت باركود واضح في الصورة. قرّب التصوير";go("scan")}}});
+    else if(d.pic!=null&&t.files[0]){const f=t.files[0];camOff();const w=el.querySelector("#ciCw");if(w)w.hidden=true;say("جاري قراءة الصورة…");let r="";try{r=await readFile(f)}catch(x){}if(V!=="scan")return;if(r)got(r);else{ERR="ما انقرأ الباركود من الصورة. صوّره من قريب ومستقيم وبدون ظل";go("scan")}}});
   el.addEventListener("keydown",e=>{if(e.target.id==="ciUsb"&&e.key==="Enter"){e.preventDefault();got(e.target.value)}});
-  document.addEventListener("visibilitychange",()=>{if(!el||el.hidden||V!=="scan")return;if(document.hidden)camOff();else camOn()})}
+  document.addEventListener("visibilitychange",()=>{if(!el||el.hidden||V!=="scan"||asking)return;if(document.hidden&&st){camOff();camBad("توقف القارئ المباشر.")}})}
 function open(){if(!own())return;if(!el)build();el.hidden=false;ERR=OKM=Q="";S=load();go(S?"home":"setup");zx().catch(()=>{})}
 function close(){camOff();if(el)el.hidden=true}
 G.CI={open,close};

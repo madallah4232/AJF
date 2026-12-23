@@ -4136,7 +4136,7 @@ const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab=
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let radP=null;const radLoad=()=>window.RAD?Promise.resolve():radP||(radP=ldJs("rad.js?v=1").catch(e=>{radP=null;throw e}));
-let ciP=null;const ciLoad=()=>window.CI?Promise.resolve():ciP||(ciP=ldJs("ci.js?v=3").catch(e=>{ciP=null;throw e}));
+let ciP=null;const ciLoad=()=>window.CI?Promise.resolve():ciP||(ciP=ldJs("ci.js?v=4").catch(e=>{ciP=null;throw e}));
 let oneP=null;const oneLoad=()=>oneP||(oneP=ldJs("one.js?v=2").catch(e=>{oneP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=19").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */
