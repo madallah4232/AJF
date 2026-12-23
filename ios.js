@@ -7,7 +7,7 @@
   const FULL=".bd,.cs,.fm,.trk,.dlyc,#adm";/* الشاشات الكاملة اللي تنفتح فوق الرئيسية */
 
   /* ---------- الرئيسية: شبكة أيقونات + شريط سفلي، وترتيبها بالضغط المطول مثل الآيفون ---------- */
-  const SHORT={flt:"الرحلات",trc:"TRC",lc:"Load Control",tim:"الاشتراطات",qz:"اختبر معلوماتك",wd:"توزيع العمل",dr:"التقرير اليومي"};
+  const SHORT={flt:"الرحلات",trc:"TRC",lc:"Load Control",tim:"الاشتراطات",qz:"اختبر معلوماتك",wd:"توزيع العمل",dr:"التقرير اليومي",ci:"إنهاء الإجراءات"};
   const DEF_DOCK=["flt","trc","lc","tim"],DOCK_MAX=4,OKEY="ajf_ios_order";
   /* اللوحات المسموحة لهذا الموظف = نفس اللي ترسمها الرئيسية الأصلية (الصلاحيات ما تتغير) */
   const avail=()=>[...document.querySelectorAll("#hubG [data-b]")].map(c=>c.dataset.b);

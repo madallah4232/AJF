@@ -41,7 +41,7 @@ html.lk.lkb .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 document.head.appendChild(css);
 
 /* ---- 1) الشريط: نفس لوحات شريط الرئيسية وبنفس ترتيب الموظف ---- */
-const SHORT={flt:"الرحلات",trc:"TRC",lc:"Load Control",tim:"الاشتراطات",qz:"اختبر معلوماتك",wd:"توزيع العمل",dr:"التقرير اليومي",rad:"الرادار"};
+const SHORT={flt:"الرحلات",trc:"TRC",lc:"Load Control",tim:"الاشتراطات",qz:"اختبر معلوماتك",wd:"توزيع العمل",dr:"التقرير اليومي",ci:"إنهاء الإجراءات",rad:"الرادار"};
 function ids(){const A=[...document.querySelectorAll("#hubG [data-b]")].map(c=>c.dataset.b);let d=null;
   try{d=(JSON.parse(localStorage.getItem("ajf_ios_order")||"null")||{}).d}catch(e){}
   d=(Array.isArray(d)&&d.length?d:["flt","trc","lc","tim"]).filter(i=>A.includes(i)).slice(0,4);
