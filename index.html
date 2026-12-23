@@ -1212,7 +1212,7 @@ function joinAlert(n){if(!(AUTH.me&&AUTH.me.admin))return;n=+n||0;
 function acctPaint(n){if(n>0||n===0&&arguments.length>1)joinAlert(n);$("acctBtn").hidden=!AUTH.tok;const i=$("acctN");if(AUTH.me&&AUTH.me.admin&&n>0){i.hidden=false;i.textContent=n}else i.hidden=true}
 async function authCheck(){if(!AUTH.tok)return;try{const j=await rpc("ajf_me",{p_token:AUTH.tok,p_device:AUTH.dev});
   if(j.s==="out"){authOut("طلعت من هذا الجوال (يمكن دخلت بحسابك من جوال ثاني). ادخل برقمك السري مرة ثانية.");return}
-  AUTH.me={emp:j.emp,name:j.name,title:j.title||"",admin:j.admin};authSave();try{if(!$("hub").hidden)hubPaint()}catch(e){}acctPaint(j.pending||0,1);pushResync();if(LCK_IN&&j.admin)lckSave();if(HWK_IN&&j.admin)hwkSave();if(HWG_IN&&j.admin)hwgSave();if(SMK_IN&&j.admin)smkSave();if(BWK_IN&&j.admin)bwkSave()}catch(e){/* بدون اتصال: نكمل بالجلسة المحفوظة */}}
+  AUTH.me={emp:j.emp,name:j.name,title:j.title||"",admin:j.admin};authSave();try{if(!$("hub").hidden)hubPaint()}catch(e){}acctPaint(j.pending||0,1);pushResync();if(LCK_IN&&j.admin)lckSave();if(HWK_IN&&j.admin)hwkSave();if(HWG_IN&&j.admin)hwgSave();if(SMK_IN&&j.admin)smkSave();if(BWK_IN&&j.admin)bwkSave();if(DSK_IN&&j.admin)dskSave()}catch(e){/* بدون اتصال: نكمل بالجلسة المحفوظة */}}
 /* تفعيل نماذج A321 (مفتاحها): المشرف يفتح رابط التفعيل مرة وحدة، والمفتاح ينحفظ في الإعدادات المحمية (للموظفين المسجّلين فقط) */
 let LCK_IN=(location.hash.match(/lck=([\w-]{40,})/)||[])[1]||null;if(LCK_IN)try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
 async function lckSave(){const k=LCK_IN;LCK_IN=null;try{const j=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:"lc_k2",p_v:{k}});
@@ -1233,6 +1233,10 @@ async function smkSave(){const k=SMK_IN;SMK_IN=null;try{const j=await rpc("ajf_c
 let BWK_IN=(location.hash.match(/bwk=([\w-]{40,})/)||[])[1]||null;if(BWK_IN)try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
 async function bwkSave(){const k=BWK_IN;BWK_IN=null;try{const j=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:"bw_k",p_v:{k}});
   alert(j.s==="ok"?"✓ تم تفعيل نموذج فحص التغليف الآمن":"تعذّر التفعيل: "+j.s)}catch(e){alert("تعذّر التفعيل — تأكد من الاتصال وافتح الرابط مرة ثانية")}}
+/* تفعيل دليل أكواد السعودية الجديد (2027): نفس الطريقة — المشرف يفتح رابط التفعيل مرة وحدة */
+let DSK_IN=(location.hash.match(/dsk=([\w-]{40,})/)||[])[1]||null;if(DSK_IN)try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+async function dskSave(){const k=DSK_IN;DSK_IN=null;try{const j=await rpc("ajf_cfg_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_k:"dsv_k",p_v:{k}});
+  alert(j.s==="ok"?"✓ تم تفعيل دليل أكواد التأخير الجديد (السعودية)":"تعذّر التفعيل: "+j.s)}catch(e){alert("تعذّر التفعيل — تأكد من الاتصال وافتح الرابط مرة ثانية")}}
 /* ---------- تنبيهات وصول الرحلات على الجوال (Web Push) ----------
    الخادم (وسيط ADS-B) يرسل: قبل الوصول بـ10 دقائق ← قبل 5 دقائق ← هبطت. الآيفون يحتاج فتح التطبيق من الشاشة الرئيسية. */
 const VAPID_PUB="BMomC-1J0x_63i0lye7d6qV8aAH5loPmXSaC_xGo7ktQWBpgdcuSsBTwjRb62gbG1VUQIHWTaScBS0QpvooTufI";
@@ -3294,9 +3298,11 @@ sheet.addEventListener("pointerup",endDrag);sheet.addEventListener("pointercance
 /* ---------- DLY MSG (Saudia format) ----------
    الجزء التبعي = كود تأخير الرحلة القادمة + T · الباقي = السبب المحلي · الأوقات UTC */
 const DMQ=[["15-A","تأخر صعود الركاب","DUE TO LATE BOARDING"],["15-B","راكب ما حضر · تنزيل عفشه","DUE TO MISSING CHKD-IN PAX (NO SHOW) AND OFFLOADING HIS BAGGAGE"],["11-A","تأخر إنهاء الإجراءات","DUE TO ACCEPTANCE AFTER DEADLINE"],["18-A","تأخر فرز العفش","DUE TO BAGGAGE HANDLING AND SORTING"],["32-A","تأخر التحميل على الطائرة","DUE TO LATE AIRCRAFT LOADING/OFFLOADING"],["33-A","نقص أو تعطل معدات","DUE TO LACK OR BREAKDOWN OF GSE"],["35-A","تأخر التنظيف","DUE TO LATE AIRCRAFT CLEANING"],["54-A","تأخر مشغّل الكرسي المتحرك","DUE TO LATE ARRIVAL OF WHEELCHAIR OPERATOR"],["54-B","نقص الكراسي المتحركة","DUE TO SHORTAGE OF WHEELCHAIR OR OPERATOR"],["68-A","تأخر طاقم الضيافة","DUE TO CABIN CREW ARRIVED LATE TO AIRCRAFT"],["67-A","تأخر أو عدم توفر الطيارين","DUE TO LATE OR NON-AVAILABILITY OF COCKPIT CREW"],["41-A","عطل فني","DUE TO TECHNICAL PROBLEM"],["84-I","تأخر موظفي الجوازات أو الأمن","DUE TO LATE SHOW UP OF GOVERNMENT PERSONNEL"],["82-C","تفتيش أمني استثنائي","DUE TO EXTRAORDINARY SECURITY CHECKS BY AIRPORT SECURITY"],["77-A","طقس يعيق المناولة","DUE TO ADVERSE WEATHER CONDITION ON APRON"],["89-A","المراقبة الجوية ATC","DUE TO ATC"],["52-B","انتظار ركاب بقرار الناقل","FLIGHT HELD BY SV TO ACCOMMODATE PASSENGER"]];
+/* أكواد السعودية الجديدة تبدأ 1 يناير 2027 الساعة 00:01 GMT (03:01 بتوقيت السعودية): الكرسي المتحرك انتقل من 54 إلى 33 */
+const DC27=()=>Date.now()>=Date.UTC(2027,0,1,0,1),DMQ27={"54-A":"33-D","54-B":"33-E"},dmQ=()=>DC27()?DMQ.map(q=>DMQ27[q[0]]?[DMQ27[q[0]],q[1],q[2]]:q):DMQ;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const utc=m=>fmt(((m-180)%1440+1440)%1440),hhmm=m=>pad(Math.floor(m/60))+":"+pad(m%60);
-const dmCode=v=>String(v||"").toUpperCase().replace(/\s/g,"").replace(/T$/,"").match(/^\d{2}-[A-Z]{1,2}$/)?String(v).toUpperCase().replace(/\s/g,"").replace(/T$/,""):"";
+const dmCode=v=>{const m=String(v||"").toUpperCase().replace(/\s/g,"").match(/^(\d{2})-([A-Z])T?$/);return m?m[1]+"-"+m[2]:""};/* 84-T كود أصلي، وتبعيّه 84-TT */
 function dmBuild(f,date,X,d){
   const m=d.dm||{},I=f.ia?inboundInfo(f,date):null,ata=hm(d.ata)?toMin(d.ata):isActual(I)?I.m:null;
   const std=tm(f.t),dd=new Date(date.getTime()+(std-180)*60e3);
@@ -3307,7 +3313,7 @@ function dmBuild(f,date,X,d){
   if(react>0){const c=dmCode(m.inb);if(!c)W.push(`اكتب كود تأخير الرحلة القادمة ${f.ino||""}`);
     L.push({k:String.fromCharCode(ab++),min:react,code:(c||"??-?")+"T",txt:m.t1||`LATE ARRIVAL OF INBOUND ${f.ino||""}${c?" DLY "+c:""}`})}
   if(other>0){const c=dmCode(m.loc);if(!c)W.push(`اختر سبب الـ ${other} دقائق الباقية`);
-    L.push({k:String.fromCharCode(ab++),min:other,code:c||"??-?",txt:m.t2||(DMQ.find(q=>q[0]===c)||[])[2]||""})}
+    L.push({k:String.fromCharCode(ab++),min:other,code:c||"??-?",txt:m.t2||(dmQ().find(q=>q[0]===c)||[])[2]||""})}
   if(ata==null)W.push("أدخل ATA عشان ينحسب جزء تأخر الوصول");
   const n=v=>String(v??"").trim(),p2=v=>pad(+n(v)||0);
   const pd=d.pd||{},fc=n(m.fc)||n(pd.F),jc=n(m.jc)||n(pd.J),yc=n(m.yc)||n(pd.Y);
@@ -3327,7 +3333,7 @@ function dmCard(f,date,X,d){
      <div class="cs-g two">${fl("كود الرحلة القادمة (من MVT)","inb","41-A","l")}<label class="cs-f"><span>&nbsp;</span><button class="dc-pick" data-dmpick="inb">📋 من الدليل</button></label></div>
      ${fl("سطر 6 · A","t1",`LATE ARRIVAL OF INBOUND ${f.ino||""}`,"l")}`:""}
    ${B.other>0?`<div class="dm-h">${B.react>0?"٢) ":""}وش سبب الـ ${B.other} د${B.react>0?" الباقية":""}؟</div>
-     <div class="dm-q">${DMQ.map(q=>`<button data-dmq="${q[0]}" aria-pressed="${lc===q[0]}">${q[1]}<small>${q[0]}</small></button>`).join("")}<button data-dmpick="loc" aria-pressed="${!!lc&&!DMQ.some(q=>q[0]===lc)}">غير ذلك · بحث في الدليل<small>${lc&&!DMQ.some(q=>q[0]===lc)?lc:"…"}</small></button></div>
+     <div class="dm-q">${dmQ().map(q=>`<button data-dmq="${q[0]}" aria-pressed="${lc===q[0]}">${q[1]}<small>${q[0]}</small></button>`).join("")}<button data-dmpick="loc" aria-pressed="${!!lc&&!dmQ().some(q=>q[0]===lc)}">غير ذلك · بحث في الدليل<small>${lc&&!dmQ().some(q=>q[0]===lc)?lc:"…"}</small></button></div>
      ${fl(`سطر 6 · ${B.react>0?"B":"A"}`,"t2","DUE TO …","l")}`:""}
    <div class="cs-g">${fl("FC","fc",(d.pd||{}).F||"0")}${fl("JC","jc",(d.pd||{}).J||"0")}${fl("WC","wc","0")}</div>
    <div class="cs-g two">${fl("YC","yc",(d.pd||{}).Y||"0")}${fl("LOST PAX","lost","0")}</div>
@@ -3338,8 +3344,8 @@ function dmCard(f,date,X,d){
 $("dlyBody").addEventListener("click",e=>{
   const q=e.target.closest("[data-dmq]"),pk=e.target.closest("[data-dmpick]"),cp=e.target.closest("[data-dmcopy]");if(!q&&!pk&&!cp)return;
   const{f,date}=csCur,d=csData(f,date);
-  if(q){const Q=DMQ.find(x=>x[0]===q.dataset.dmq);csSet("dm.loc",Q[0]);csSet("dm.t2",Q[2]);dlyRender()}
-  if(pk){const w=pk.dataset.dmpick;openDC(val=>{const c=val.split(" ")[0].replace(/T$/,""),desc=val.slice(val.indexOf(" ")+1);
+  if(q){const Q=dmQ().find(x=>x[0]===q.dataset.dmq);csSet("dm.loc",Q[0]);csSet("dm.t2",Q[2]);dlyRender()}
+  if(pk){const w=pk.dataset.dmpick;openDC(val=>{const c=dmCode(val.split(" ")[0]),desc=val.slice(val.indexOf(" ")+1);
     if(w==="inb"){csSet("dm.inb",c)}else{csSet("dm.loc",c);csSet("dm.t2","DUE TO "+desc)}dlyRender()})}
   if(cp){const t=$("dmOut").textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{cp.textContent="✓ انسخت";setTimeout(()=>cp.textContent="📋 نسخ الرسالة",1500)}).catch(()=>{const r=document.createRange();r.selectNodeContents($("dmOut"));const sl=getSelection();sl.removeAllRanges();sl.addRange(r)})}
 });
@@ -3569,9 +3575,15 @@ const dcAirOf=f=>{const p=String(f.n||"").slice(0,2).toUpperCase();return DC_AIR
 /* G = دليل عام (أي شركة غير السعودية وناس): الكود = رئيسي + فرعي (مثل 34e)، subs=[فرعي, وصف, المسؤول, على المحطة/المناولة 1/0, كود صريح اختياري]
    react: الدليل فيه أكواد تبعية (r) — c.rs = الصفوف اللي لها كود تبعي */
 const dcG=()=>dcAir!=="SV"&&dcAir!=="XY";const dcR=()=>dcG()&&dcT&&!!(DC&&DC.react);const dcRok=(c,x)=>!dcR()||(c.rs||[]).includes(x[0]);
-function loadDC(air){air=air||dcAir;if(DCS[air])return Promise.resolve(DC=DCS[air]);
-  const g=DC_DB.has(air)?rpc("ajf_dcg_get",{p_token:AUTH.tok||"",p_device:AUTH.dev,p_k:air.toLowerCase()}).then(j=>{if(j.s==="out"){authOut();throw new Error("out")}if(j.s!=="ok"||!j.v)throw new Error(j.s||"none");return j.v}):getDoc("delay-"+air.toLowerCase()+".json").then(b=>JSON.parse(new TextDecoder().decode(b)));
-  return g.then(j=>DC=DCS[air]=j)}
+/* دليل السعودية الجديد (مشفّر forms/dsv-1.bin ومفتاحه dsv_k): لكل الموظفين من 1 يناير 2027، وقبلها يظهر لمدالله فقط عند التصفح — واختيار كود لرحلة فعلية يبقى من الدليل الساري */
+const dcNew=()=>DC27()||hOK()&&!dcCb;
+async function dcSV27(){const j=await rpc("ajf_cfg_get",{p_token:AUTH.tok||"",p_device:AUTH.dev,p_k:"dsv_k"});if(j.s==="out"){authOut();throw new Error("out")}
+  const s=j.v&&j.v.k;if(!s)throw new Error("nodsk");const r=atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),
+    key=await crypto.subtle.importKey("raw",Uint8Array.from(r,c=>c.charCodeAt(0)),"AES-GCM",false,["decrypt"]),b=new Uint8Array(await (await fetch("forms/dsv-1.bin",{cache:"no-cache"})).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12))))}
+function loadDC(air){air=air||dcAir;const n27=air==="SV"&&dcNew(),ck=n27?"SV27":air;if(DCS[ck])return Promise.resolve(DC=DCS[ck]);
+  const g=n27?dcSV27():DC_DB.has(air)?rpc("ajf_dcg_get",{p_token:AUTH.tok||"",p_device:AUTH.dev,p_k:air.toLowerCase()}).then(j=>{if(j.s==="out"){authOut();throw new Error("out")}if(j.s!=="ok"||!j.v)throw new Error(j.s||"none");return j.v}):getDoc("delay-"+air.toLowerCase()+".json").then(b=>JSON.parse(new TextDecoder().decode(b)));
+  return g.then(j=>DC=DCS[ck]=j)}
 /* بحث ذكي: يفهم الوصف بالعربي العامي ويرتّب الأكواد حسب التطابق */
 const dcDn=t=>String(t||"").toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[إأآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^؀-ۿa-z0-9\s-]/g," ");
 const dcStem=w=>{w=w.replace(/^(وال|بال|فال|كال|لل|ال)(?=..)/,"");if(w.length>4)w=w.replace(/^[وب](?=...)/,"");if(w.length>4)w=w.replace(/(ات|ين|ون|يه|ها)$/,"");return w};
@@ -3677,15 +3689,18 @@ function renderDC(){
   if(G&&DC.note&&!raw)h+=`<div class="tu-n">${escT(DC.note)}</div>`;
   for(const c of DC.codes){
     if(dcSgs&&!G&&(XY?c.cat!=="GOPS":c.sec!==1))continue;
-    const subs=c.subs.filter(x=>(!codeQ||c.c.replace(/^0/,"")===codeQ[1].replace(/^0/,"")&&(!codeQ[2]||x[0].toUpperCase()===(G?codeQ[2]:codeQ[2].replace(/T$/,""))))&&(!dcSgs||!XY||x[4]==="GOPS")&&(!dcSgs||!G||x[3]===1)&&dcRok(c,x));if(!subs.length)continue;
+    const subs=c.subs.filter(x=>(!codeQ||c.c.replace(/^0/,"")===codeQ[1].replace(/^0/,"")&&(!codeQ[2]||(x[0].toUpperCase()===codeQ[2]||!G&&x[0].toUpperCase()===codeQ[2].replace(/T$/,""))))&&(!dcSgs||!XY||x[4]==="GOPS")&&(!dcSgs||!G||x[3]===1)&&dcRok(c,x));if(!subs.length)continue;
     if(!XY&&c.sec!==last){h+=`<div class="dc-sec">${escT(DC.secs[c.sec].ar)}</div>`;last=c.sec}
     h+=`<div class="dc-c"><b><i>${c.c}</i><span>${escT(c.ar)}<small>${(XY||G)&&c.a?escT(c.a)+" · ":""}${escT(c.en)}</small></span>${dcBadge(c)}</b>`+subs.map(x=>dcRow(c,x)).join("")+(c.copy?`<div class="dc-cp">COPY: ${escT(c.copy)}</div>`:"")+`</div>`;
   }
   $("dcB").innerHTML=h||'<div class="tu-n" style="text-align:center">ما فيه نتائج. جرّب كلمة ثانية أو رقم الكود.</div>';
 }
-function openDC(cb,air){dcCb=cb||null;dcAir=air||"SV";ajfAct("dc",dcAir);$("dcS").textContent=cb?"اختر الكود لإضافته لسبب التأخير":DC_NAME[dcAir];
+function openDC(cb,air){dcCb=cb||null;dcAir=air||"SV";ajfAct("dc",dcAir);const n27=dcAir==="SV"&&dcNew();$("dcS").textContent=cb?"اختر الكود لإضافته لسبب التأخير":n27&&!DC27()?"السعودية · الدليل الجديد (يبدأ 1 يناير) — معاينة لك وحدك":DC_NAME[dcAir];
+  /* محادثة المساعد القديمة فيها أكواد قديمة: تنمسح عند تغيّر الدليل */
+  if(dcAir==="SV")try{const v=n27?"27":"";if((localStorage.getItem("ajf_dcv")||"")!==v){DCAI.SV=[];dcaiSave("SV");localStorage.setItem("ajf_dcv",v)}}catch(e){}
+  DC=null;
   $("dcSgs").textContent=DC_AIRS[dcAir][3];$("dcT2").hidden=true;$("dcT2").textContent=dcAir==="SV"?"تأخير تبعي (T)":"تأخير تبعي (r)";if(dcT&&dcAir!==openDC.last){dcT=false;$("dcT2").setAttribute("aria-pressed",false)}openDC.last=dcAir;
-  $("dc").hidden=false;$("dcB").innerHTML='<div class="tu-n" style="text-align:center">…</div>';loadDC(dcAir).then(()=>{$("dcT2").hidden=!(dcAir==="SV"||dcG()&&DC.react);renderDC()}).catch(e=>{$("dcB").innerHTML=DC_DB.has(dcAir)&&/rpc 404|none/.test(String(e&&e.message))?'<div class="tu-n">دليل '+escT(DC_LONG[dcAir])+' ما تفعّل للحين. يتفعّل بعد ما يشغّل المشرف ملف delay_guides.sql في Supabase.</div>':'<div class="tu-n">تعذّر تحميل الأكواد، تأكد من الاتصال.</div>'})}
+  $("dc").hidden=false;$("dcB").innerHTML='<div class="tu-n" style="text-align:center">…</div>';loadDC(dcAir).then(()=>{$("dcT2").hidden=!(dcAir==="SV"||dcG()&&DC.react);renderDC()}).catch(e=>{$("dcB").innerHTML=/nodsk/.test(String(e&&e.message))?'<div class="tu-n">دليل السعودية الجديد يحتاج تفعيل مرة وحدة من رابط التفعيل.</div>':DC_DB.has(dcAir)&&/rpc 404|none/.test(String(e&&e.message))?'<div class="tu-n">دليل '+escT(DC_LONG[dcAir])+' ما تفعّل للحين. يتفعّل بعد ما يشغّل المشرف ملف delay_guides.sql في Supabase.</div>':'<div class="tu-n">تعذّر تحميل الأكواد، تأكد من الاتصال.</div>'})}
 $("dcBack").onclick=()=>{$("dc").hidden=true};
 $("dcQ").addEventListener("input",()=>DC&&renderDC());
 $("dcSgs").onclick=e=>{dcSgs=!dcSgs;e.currentTarget.setAttribute("aria-pressed",dcSgs);DC&&renderDC()};
