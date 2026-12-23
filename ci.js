@@ -77,9 +77,9 @@ function audit(d){
   }
   return E}
 function totals(d){
-  const z=()=>({M:0,F:0,C:0,I:0}),Z={1:z(),2:z(),3:z()},T={M:0,F:0,C:0,I:0,on:0,mn:0,pc:0,kg:0,mv:0,uv:0};
+  const z=()=>({M:0,F:0,C:0,I:0,pc:0,kg:0}),Z={1:z(),2:z(),3:z()},T={M:0,F:0,C:0,I:0,on:0,mn:0,pc:0,kg:0,mv:0,uv:0};
   for(const p of d.pax){T[p.st]++;T[p.ty]++;T.I+=p.inf;T.pc+=p.bags.length;T.kg+=kg(p.bags);if(p.mv)T.mv++;else if(p.st==="mn"&&!p.vf)T.uv++;
-    if(p.seat){const q=Z[zoneOf(p.seat)];q[p.ty]++;q.I+=p.inf}}
+    if(p.seat){const q=Z[zoneOf(p.seat)];q[p.ty]++;q.I+=p.inf;q.pc+=p.bags.length;q.kg=Math.round((q.kg+kg(p.bags))*10)/10}}
   T.kg=Math.round(T.kg*10)/10;T.all=T.M+T.F+T.C;return{Z,T}}
 function give(d){const n=nextSeq(d);if(n<1||n<=onMax(d))stop("وصلت الأرقام اليدوية لأرقام البوردنق الجاهز. أوقف القبول وراجع المشرف");
   if(d.pax.some(p=>p.seq===n)){d.low=n;return give(d)}d.low=n;return n}
@@ -255,9 +255,9 @@ async function camOn(){camOff();const my=run1;
 function got(raw){const b=parse(raw),e=match(S,b);try{navigator.vibrate&&navigator.vibrate(60)}catch(x){}
   if(e){ERR=e;OKM="";go("scan");return}ERR=OKM="";camOff();V="prev";D={bp:b,ty:b.ty,inf:b.inf};draw(true)}
 
-function sumV(){const{Z,T}=totals(S),B=blockers(S),n=S.pax.length,r=(t,z)=>`<tr><th>${t}</th><td>${z.M}</td><td>${z.F}</td><td>${z.C}</td><td><b>${z.M+z.F+z.C}</b></td><td>${z.I}</td></tr>`;
-  return`<div class="k2"><div><b>${T.all}</b><small>راكب${T.I?` + ${T.I} رضيع`:""}</small></div><div><b>${T.pc}</b><small>شنطة · ${T.kg} كيلو</small></div></div><h3>حسب الزون</h3><table dir="ltr"><tr><th>ZONE</th><th>M</th><th>F</th><th>C</th><th>TOTAL</th><th>INF</th></tr>${r("1 (1–11)",Z[1])}${r("2 (12–22)",Z[2])}${r("3 (23–32)",Z[3])}${r("TOTAL",T)}</table>
-  <h3>المطابقة</h3><div class="cd">${[["الركاب",n],["أرقام السكوينس",new Set(S.pax.map(p=>p.seq)).size],["المقاعد",new Set(S.pax.filter(p=>p.seat).map(p=>p.seat)).size]].map(x=>`<p class="ln"><span>${x[0]}</span><b>${x[1]}</b></p>`).join("")}${S.burn.length?`<p class="ln"><span>أرقام ملغاة</span><b dir="ltr">${S.burn.join(", ")}</b></p>`:""}</div>
+function sumV(){const{Z,T}=totals(S),B=blockers(S),n=S.pax.length,r=(t,z)=>`<tr><th>${t}</th><td>${z.M}</td><td>${z.F}</td><td>${z.C}</td><td><b>${z.M+z.F+z.C}</b></td><td>${z.I}</td><td>${z.pc}</td><td>${z.kg}</td></tr>`;
+  return`<div class="k2"><div><b>${T.all}</b><small>راكب${T.I?` + ${T.I} رضيع`:""}</small></div><div><b>${T.pc}</b><small>شنطة · ${T.kg} كيلو</small></div></div><h3>حسب الزون</h3><table dir="ltr" class="zt"><tr><th>ZONE</th><th>M</th><th>F</th><th>C</th><th>TOTAL</th><th>INF</th><th>PCS</th><th>KG</th></tr>${r("1 (1–11)",Z[1])}${r("2 (12–22)",Z[2])}${r("3 (23–32)",Z[3])}${r("TOTAL",T)}</table>
+  <h3>المطابقة</h3><div class="cd">${[["الركاب",n],["أرقام السكوينس",new Set(S.pax.map(p=>p.seq)).size],["المقاعد",new Set(S.pax.filter(p=>p.seat).map(p=>p.seat)).size],["عدد القطع",T.pc],["الوزن",T.kg+" كيلو"]].map(x=>`<p class="ln"><span>${x[0]}</span><b>${x[1]}</b></p>`).join("")}${S.burn.length?`<p class="ln"><span>أرقام ملغاة</span><b dir="ltr">${S.burn.join(", ")}</b></p>`:""}</div>
   ${S.closed?`<div class="okm">🔒 القبول مقفل والأعداد متطابقة.</div>${btn("data-op","أعد فتح القبول")}`:B.length?B.map(b=>`<div class="er">⛔ ${E(b)}</div>`).join("")+btn("","الإقفال موقوف","go off"):btn("data-cl","أقفل القبول","go")}`}
 function backV(){const L=S.pax.filter(p=>p.st==="mn"||p.bags.length).sort((a,b)=>a.id-b.id),dn=L.filter(p=>p.gn).length;
   return`<h3>أدخل هؤلاء في GoNow</h3><p class="hn">أوقف القبول اليدوي أولًا. ثبّت نفس المقعد، وإذا أعطى GoNow رقمًا مختلفًا صحّحه على البوردنق.</p><div class="bt0">تم ${dn} من ${L.length}</div>${L.map(p=>`<label class="p gn"><span><b dir="ltr">${E(p.name)}</b><small>${p.pnr?`<bdi>${E(p.pnr)}</bdi> · `:""}مقعد <bdi>${p.seat||"—"}</bdi> · رقم ${p.seq}${p.st==="on"?" · العفش فقط":""}${p.bags.length?` · ${p.bags.map(b=>`<bdi>${E(b.t)}</bdi> (${b.kg})`).join("، ")}`:" · بدون عفش"}</small></span><input type="checkbox" data-gn="${p.id}" ${p.gn?"checked":""} aria-label="أُدخل في GoNow"></label>`).join("")||`<p class="hn">ما فيه أحد يحتاج إدخال.</p>`}`}
@@ -354,7 +354,7 @@ function css(){if(document.getElementById("ciCss"))return;const s=document.creat
 #ci .ty{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#ci .ty button{min-height:46px;border:0;border-radius:12px;background:#3a3a3c;color:#fff;font-size:16px;font-weight:600}#ci .ty [aria-pressed=true],#ci .ch [aria-pressed=true]{background:#fff;color:#000}
 #ci .ch{display:flex;flex-wrap:wrap;gap:6px}#ci .ch button{min-height:44px;border:0;border-radius:22px;padding:0 14px;background:#2c2c2e;color:#fff;font-size:15px;font-weight:600}
 #ci .cam{position:relative;border-radius:18px;overflow:hidden;background:#111113;aspect-ratio:4/3}#ci .cam video{width:100%;height:100%;object-fit:cover;display:block}#ci .cam i{position:absolute;inset:30% 6%;border:3px solid #30d158;border-radius:14px}
-#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}`;document.head.appendChild(s)}
+#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}#ci .zt th,#ci .zt td{padding:10px 2px;white-space:nowrap}#ci .zt :is(th,td):nth-child(n+7){color:#64b5ff}#ci .zt th{font-size:12.5px}`;document.head.appendChild(s)}
 function build(){css();el=document.createElement("div");el.id="ci";el.setAttribute("role","dialog");el.setAttribute("aria-label","إنهاء إجراءات السفر اليدوي");
   el.innerHTML=`<div class="tp"><button type="button" data-x><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>رجوع</button><b id="ciT"></b><span class="ts" id="ciFl" dir="ltr"></span></div><div id="ciB"></div>`;
   document.body.appendChild(el);el.addEventListener("click",click);
