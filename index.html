@@ -1329,7 +1329,7 @@ const H_BN={tim:"اشتراطات السفر والتعاميم",flt:"لوحة �
 function hTxt(ev,d){d=d||"";const a=d?" · "+escT(d):"";return({err:"⚠️ خطأ برمجي في التطبيق"+a,heal:"🩹 إصلاح ذاتي: انمسحت النسخة القديمة من الجوال",login:"🔑 سجّل دخول"+a,open:"📲 فتح التطبيق",fg:"↩️ رجع للتطبيق"+(d?" بعد "+escT(d)+" د":""),bg:"💤 طلع من التطبيق",logout:"🚪 سجّل خروج",
   board:"🧭 دخل "+escT(H_BN[d]||d),home:"🏠 رجع للرئيسية",ttab:d==="tv"?"🛂 فتح اشتراطات السفر":"📢 فتح تبويب التعاميم",cs:"📋 فتح Coordination Sheet"+a,form:"📝 فتح نموذج"+a,
   ls:"⚖︎ فتح Load Sheet"+a,dc:"🔢 فتح أكواد التأخير"+(d?" · "+escT((typeof DC_NAME!=="undefined"&&DC_NAME[d])||d):""),trk:"✈️ فتح تتبع رحلة"+a,acct:"👤 فتح صفحة الحساب",
-  radio:"📻 فتح الراديو",talk:"🎙️ تكلّم بالراديو"+(d?" "+escT(d)+" ث":""),bcsend:"📣 أرسل تنبيه مكتوب "+escT(d),qzgo:"🏆 بدأ أسئلة التحدي",tvr_send:"📨 حوّل حالة سفر للمشرف"+a,tvr_open:"📥 فتح طلب مراجعة"+a,tvr_see:"📤 فتح رد المشرف"+a,tvr_dec:"🖊️ حكم على طلب مراجعة"+a})[ev]||escT(ev)+a}
+  radio:"📻 فتح الراديو",talk:"🎙️ تكلّم بالراديو"+(d?" "+escT(d)+" ث":""),bcsend:"📣 أرسل تنبيه مكتوب "+escT(d),qzgo:"🏆 بدأ أسئلة التحدي",qzmine:"📚 فتح أسئلتي (مراجعة إجاباته)",tvr_send:"📨 حوّل حالة سفر للمشرف"+a,tvr_open:"📥 فتح طلب مراجعة"+a,tvr_see:"📤 فتح رد المشرف"+a,tvr_dec:"🖊️ حكم على طلب مراجعة"+a})[ev]||escT(ev)+a}
 const hDay=t=>new Date(t).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory",{timeZone:"Asia/Riyadh",weekday:"long",day:"numeric",month:"long"});
 const hTm=t=>new Date(t).toLocaleTimeString("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",hour12:false});
 function hHtml(){const emps=((ADM&&ADM.emps)||[]).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
