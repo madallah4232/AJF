@@ -1,6 +1,28 @@
 {
-  "fetched": "2026-12-23T15:57:25Z",
+  "fetched": "2026-12-23T16:02:29Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-23T16:00:19.162Z",
+      "obsTime": 1798041600,
+      "reportTime": "2026-12-23T16:00:00.000Z",
+      "temp": 16,
+      "dewp": -2,
+      "wdir": 40,
+      "wspd": 5,
+      "visib": "6+",
+      "altim": 1026,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 231600Z 04005KT CAVOK 16/M02 Q1026 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CAVOK",
+      "clouds": [],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-23T15:00:20.012Z",
@@ -44,29 +66,53 @@
       "cover": "CAVOK",
       "clouds": [],
       "fltCat": "VFR"
-    },
+    }
+  ],
+  "taf": [
     {
       "icaoId": "OESK",
-      "receiptTime": "2026-12-23T13:00:29.301Z",
-      "obsTime": 1798030800,
-      "reportTime": "2026-12-23T13:00:00.000Z",
-      "temp": 19,
-      "dewp": -2,
-      "wdir": 50,
-      "wspd": 7,
-      "visib": "6+",
-      "altim": 1025,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 231300Z 05007KT CAVOK 19/M02 Q1025 NOSIG",
+      "dbPopTime": "2026-12-23T11:02:55.606Z",
+      "bulletinTime": "2026-12-23T11:00:00.000Z",
+      "issueTime": "2026-12-23T11:00:00.000Z",
+      "validTimeFrom": 1798027200,
+      "validTimeTo": 1798135200,
+      "rawTAF": "TAF OESK 231100Z 2312/2418 10008KT CAVOK",
+      "mostRecent": 1,
+      "remarks": "",
       "lat": 29.785,
       "lon": 40.1,
       "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "CAVOK",
-      "clouds": [],
-      "fltCat": "VFR"
+      "prior": 1,
+      "name": "Al-Jouf Arpt",
+      "fcsts": [
+        {
+          "timeFrom": 1798027200,
+          "timeTo": 1798135200,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 100,
+          "wspd": 8,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": "6+",
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        }
+      ]
     }
-  ],
-  "taf": []
+  ]
 }
