@@ -21,9 +21,12 @@ export function audit({ rows, J, now, sheet = new Set(), nowS = Date.now() / 100
   if (!J.frAt || nowS - J.frAt > 1800) { add("FR24", "بيانات Flightradar24 ما تحدّثت من نصف ساعة"); return P; }
   const fr = J.fr || {};
   for (const f of rows) {
+    // 🔒 الإلغاء بموافقة المشرف فقط (حقل cxl في الجدول، والرحلة تختفي): أي «ألغيت» على اللوحة = خطأ
+    if (/ألغيت/.test(f.txt)) { add("CXB" + f.n, `اللوحة تعرض ${f.n} «ألغيت» بدون موافقتك`); continue; }
     if (f.cls === "off" || f.cls === "cxl" || sheet.has(f.n)) continue;
     const i = fr[f.ino], o = fr[f.n], std = toMin(f.t), shown = f.cls === "dly" ? toMin(f.txt) : null;
-    if (o && o.s === "canceled") { add("CXL" + f.n, `${f.n} ملغاة في Flightradar24 واللوحة تعرض «${f.txt}»`); continue; }
+    const q = (e) => e && (e.cxq || e.s === "canceled"), up = i && ["departed", "landed"].includes(i.s);
+    if ((q(o) || q(i)) && f.cls !== "dep") add("CXL" + f.n, `Flightradar24 يعرض ${q(o) ? f.n : f.ino} ملغاة${up ? ` لكن طائرتها ${i.s === "landed" ? "وصلت الجوف" : "في الجو للجوف"}` : ""}. ما ألغيناها في التطبيق — تأكد من Amadeus، ولو ملغاة فعلاً أعطني موافقتك`);
     const gone = f.cls === "dep";
     if (o && o.s === "departed" && !gone) add("DEP" + f.n, `${f.n} أقلعت واللوحة تعرض «${f.txt}»`);
     if (gone || (o && o.s === "departed")) {

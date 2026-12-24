@@ -1796,7 +1796,7 @@ function loadRelay(){
   if(Date.now()-relayAt<6000&&RELAY)return Promise.resolve(RELAY);
   if(relayP)return relayP;
   relayP=fetch("https://raw.githubusercontent.com/madallah4232/AJF/live/adsb.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)
-    .then(j=>{relayP=null;if(j&&j.date){RELAY=j;relayAt=Date.now();applyRelayATA();try{applyRelayREG()}catch(e){}if(mergeRelay()||(j.frx&&j.frx.cxl&&j.frx.cxl.length)){if(!open)render();renderSync()}}return RELAY});
+    .then(j=>{relayP=null;if(j&&j.date){RELAY=j;relayAt=Date.now();applyRelayATA();try{applyRelayREG()}catch(e){}if(mergeRelay()){if(!open)render();renderSync()}}return RELAY});
   return relayP;
 }
 /* حالة الرحلات المباشرة من وسيط GitHub (جدول FR24 لمطار الجوف كل دقيقة): تتقدّم على تحديث الجدول كل ساعة، والتصحيح اليدوي (@ / عمود F) يتقدّم على الكل */
@@ -1812,7 +1812,7 @@ function mergeRelay(){
   if(!LIVE.date||R.date>LIVE.date){LIVE.date=R.date;LIVE.updated="";LIVE.flights={};LIVE.dly={}}
   if(R.date!==LIVE.date)return false;
   let hit=false;
-  for(const[k,v]of Object.entries(R.fr)){
+  for(const[k,v0]of Object.entries(R.fr)){const v=noCxl(v0);
     if(!/^[A-Z0-9]{2,8}$/.test(k)||!v||!/^[a-z]{3,12}$/.test(v.s))continue;
     const o=LIVE.flights[k];if(o&&(o.fix||isCert(o)))continue;
     const n={s:v.s,t:/^\d{1,2}:\d{2}$/.test(v.t||"")?v.t:lastEta(R,k,v),note:escT(v.note||(o&&o.note)||"").slice(0,200)};
@@ -1823,7 +1823,7 @@ function mergeRelay(){
   if(hit)keepHist({...LIVE,flights:{...LIVE.flights},dly:{...LIVE.dly}});
   /* رحلات أمس المتأخرة اللي عدّت منتصف الليل: الوسيط يكمل متابعتها في prev */
   const P=R.prev;if(P&&P.fr&&P.date===iso(addDays(TODAY,-1))){const h=HIST[P.date]||{date:P.date,updated:"",flights:{},dly:{}};let ph=false;const fl={...h.flights};
-    for(const[k,v]of Object.entries(P.fr)){if(!/^[A-Z0-9]{2,8}$/.test(k)||!v||!/^[a-z]{3,12}$/.test(v.s))continue;const o=fl[k];if(o&&(o.fix||isCert(o)))continue;
+    for(const[k,v0]of Object.entries(P.fr)){const v=noCxl(v0);if(!/^[A-Z0-9]{2,8}$/.test(k)||!v||!/^[a-z]{3,12}$/.test(v.s))continue;const o=fl[k];if(o&&(o.fix||isCert(o)))continue;
       const n={s:v.s,t:/^\d{1,2}:\d{2}$/.test(v.t||"")?v.t:lastEta(P,k,v),note:escT(v.note||(o&&o.note)||"").slice(0,200)};if(!o||o.s!==n.s||o.t!==n.t||o.note!==n.note){fl[k]=n;ph=true}}
     if(ph){HIST[P.date]={...h,flights:fl};hit=true}}
   return hit;
@@ -3750,11 +3750,14 @@ $("dcB").addEventListener("click",e=>{const b=e.target.closest(".dc-s");if(!b)re
 const LIVE_SHEET="https://docs.google.com/spreadsheets/d/15lfKxUHljob3uZ2xaSbvXE3L813g4apDTVQHhQshPn8/gviz/tq?tqx=out:csv&gid=1369330995";
 function parseCSV(t){return t.trim().split(/\r?\n/).map(l=>{const o=[];let c="",q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===","){o.push(c);c=""}else c+=ch}o.push(c);return o})}
 function normT(t){if(!t)return"";const m=String(t).match(/([~@]?)\s*(\d{1,2}):(\d{2})/);return m?m[1]+pad(+m[2])+":"+m[3]:t}
+/* 🔒 قاعدة المشرف (24 ديسمبر، XY150): ما تُلغى أي رحلة إلا بموافقته. الإلغاء المعتمد مكانه الوحيد حقل cxl في جدول الرحلات (وتختفي الرحلة).
+   أي «ملغاة» من Flightradar24 أو جدول الحالة = غير معتمدة: تبقى الرحلة في اللوحة، والفاحص ينبّه المشرف */
+const noCxl=v=>v&&v.s==="canceled"?{...v,s:"sched",t:"",note:""}:v;
 /* تنظيف بيانات الجدول قبل عرضها: أي نص من الجدول يُعرض كنص فقط ولا يُنفَّذ ككود */
 const escT=v=>String(v==null?"":v).replace(/[&<>"'`]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","`":"&#96;"})[c]);
 function cleanLive(j){
   const o={date:/^\d{4}-\d{2}-\d{2}$/.test(j.date)?j.date:"",updated:escT(j.updated).slice(0,20),flights:{},dly:{}};
-  for(const[k,v]of Object.entries(j.flights||{})){if(!/^[A-Z0-9]{2,8}$/.test(k)||!v)continue;
+  for(const[k,v0]of Object.entries(j.flights||{})){const v=noCxl(v0);if(!/^[A-Z0-9]{2,8}$/.test(k)||!v)continue;
     const t=String(v.t||"").match(/^[~@≈]?\d{1,2}:\d{2}$/);
     o.flights[k]={s:/^[a-z]{3,12}$/.test(v.s)?v.s:"sched",t:t?t[0]:"",note:escT(v.note).slice(0,200),...(v.fix?{fix:1}:{})}}
   for(const[k,v]of Object.entries(j.dly||{}))if(/^[A-Z0-9]{2,8}$/.test(k))o.dly[k]=escT(v).slice(0,200);
@@ -3762,11 +3765,9 @@ function cleanLive(j){
 /* سجل آخر يومين: يحتفظ بحالة كل يوم على الجهاز، ويقرأ أرشيف الجدول (أمس وقبله) */
 let HIST={};try{HIST=JSON.parse(localStorage.getItem("ajf_hist")||"{}")}catch(e){}
 const EMPTY_LV={date:"",flights:{},dly:{}};
-function relayCxl(k){const X=RELAY&&RELAY.frx;if(!X||X.date!==k||!Array.isArray(X.cxl)||!X.cxl.length||Date.now()/1000-(RELAY.frAt||0)>3600)return null;
-  const o={};for(const f of flightsOn(new Date(k+"T00:00:00Z")))if(X.cxl.includes(f.n)){o[f.n]=2;if(f.ino)o[f.ino]=2}else if(f.ino&&X.cxl.includes(f.ino))o[f.ino]=2;return o}
 const LVof=d=>LV(d);/* نفس LV للاستخدام داخل openTrack (فيها متغير محلي بنفس الاسم) */
-function LV(date){const k=iso(date),b=LIVE.date===k?LIVE:HIST[k]||EMPTY_LV,r=relayCxl(k),c=r||CXL[k]?{...(CXL[k]||{}),...(r||{})}:null,A=csATD(k),an=Object.keys(A);if(!c&&!an.length)return b;
-  const fl={...b.flights};if(c)for(const n in c)if(!fl[n]||!fl[n].fix&&!["departed","landed"].includes(fl[n].s))fl[n]={s:"canceled",t:"",note:c[n]===2?"ملغاة حسب Flightradar24":"ملغاة حسب البلاغ"};
+function LV(date){const k=iso(date),b=LIVE.date===k?LIVE:HIST[k]||EMPTY_LV,c=CXL[k]||null,A=csATD(k),an=Object.keys(A);if(!c&&!an.length)return b;
+  const fl={...b.flights};if(c)for(const n in c)if(!fl[n]||!fl[n].fix&&!["departed","landed"].includes(fl[n].s))fl[n]={s:"canceled",t:"",note:"ملغاة حسب البلاغ"};
   /* Push Back من الكوردنيتر شيت = Off-block معتمد (يتقدّم على FR24) */
   for(const n of an){const o=fl[n]||{};fl[n]={s:"departed",t:"@"+A[n],note:o.note||"",fix:1}}
   return{...b,date:b.date||k,flights:fl}}

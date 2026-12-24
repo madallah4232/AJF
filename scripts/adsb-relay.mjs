@@ -79,7 +79,7 @@ async function fr24Board(iso, iso2, iso0) {
         const hm = (u) => fmt(riyadh(u * 1000).mins), reg = f.aircraft && f.aircraft.registration || "";
         if (reg && day === iso) regs[no] = reg; // تسجيل الطائرة لكل رحلة اليوم (حتى قبل أي حدث) — يعبّي A/C REG في الكوردنيشن شيت
         let e = null;
-        if (st === "canceled") e = { s: "canceled", t: "" };
+        if (st === "canceled") e = { s: "sched", t: "", cxq: 1 }; // 🔒 (24 ديسمبر) ما تُلغى رحلة إلا بموافقة المشرف: cxq = «ملغاة» في FR24 غير معتمدة، والفاحص ينبّهه
         else if (st === "diverted") e = { s: "diverted", t: "" };
         else if (kind === "departures") {
           if (T.real.departure) e = { s: "departed", t: hm(T.real.departure), note: "إقلاع FR24 " + hm(T.real.departure) };
