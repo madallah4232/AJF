@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-24T23:03:25Z",
+  "fetched": "2026-12-24T23:08:34Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-24T11:11:19.886Z",
-      "bulletinTime": "2026-12-24T11:00:00.000Z",
-      "issueTime": "2026-12-24T11:00:00.000Z",
-      "validTimeFrom": 1798113600,
-      "validTimeTo": 1798221600,
-      "rawTAF": "TAF OESK 241100Z 2412/2518 09010KT CAVOK",
+      "dbPopTime": "2026-12-24T23:06:30.462Z",
+      "bulletinTime": "2026-12-24T23:00:00.000Z",
+      "issueTime": "2026-12-24T23:00:00.000Z",
+      "validTimeFrom": 1798156800,
+      "validTimeTo": 1798264800,
+      "rawTAF": "TAF OESK 242300Z 2500/2606 13008KT CAVOK",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,13 +86,13 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1798113600,
-          "timeTo": 1798221600,
+          "timeFrom": 1798156800,
+          "timeTo": 1798264800,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 90,
-          "wspd": 10,
+          "wdir": 130,
+          "wspd": 8,
           "wgst": null,
           "wshearHgt": null,
           "wshearDir": null,
