@@ -1511,6 +1511,10 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pad=n=>String(n).padStart(2,"0");
 const toMin=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
 const fmt=m=>pad(Math.floor(m/60)%24)+":"+pad(m%60);
+/* 🌙 (24 ديسمبر، NP119/NP120) رحلة تصل قبل منتصف الليل وتقلع بعده (23:25 ← 00:25): تبقى في يوم وصولها، nx = الإقلاع في اليوم التالي.
+   f.t للعرض، و stdM(f) للحساب. نفس القاعدة في scripts (adsb-relay, push, duty, gate) */
+const nxDay=(t,ia)=>!!ia&&toMin(ia)-toMin(t)>720;
+const stdM=f=>toMin(f.t)+(f.nx?1440:0);
 const norm=s=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
 const iso=d=>d.toISOString().slice(0,10);
 const addDays=(d,n)=>new Date(d.getTime()+n*864e5);
@@ -1531,7 +1535,8 @@ function flightsOn(date,{all=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
   return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&!(f.cxl&&f.cxl.includes(k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
     .map(f=>{const x=f.dt&&f.dt[k]||{};return{...f,t:x.t||f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:x.ia||f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start)}})
-    .sort((a,b)=>a.t.localeCompare(b.t));
+    .map(f=>nxDay(f.t,f.ia)?{...f,nx:true}:f)
+    .sort((a,b)=>stdM(a)-stdM(b)||a.t.localeCompare(b.t));
 }
 
 /* LIVE: actual status, refreshed hourly by a scheduled task from Flightradar24.
@@ -1554,7 +1559,7 @@ function renderClock(){
 
 /* مواعيد المعايير قبل STD — GOM 3.2.2 (الكاونتر والبوابة) و 3.11.1 (الصعود للطائرات الضيقة) */
 function milestones(f){
-  const I=INTL.has(f.iata),std=toMin(f.t),al=f.n.slice(0,2);
+  const I=INTL.has(f.iata),std=stdM(f),al=f.n.slice(0,2);
   /* إقفال الكاونتر/البوابة (دقائق قبل الإقلاع) حسب تعليمات المشرف 2026-12-10: الدولي 60/20 · السعودية 60/20 · طيران ناس 60/15 · طيران أديل 45/20 */
   const[cc,gc]=I?[60,20]:al==="XY"?[60,15]:al==="F3"?[45,20]:[60,20];
   return[["فتح الكاونتر",I?240:120],["إغلاق الكاونتر",cc],["فتح البوابة",I?55:40],["بداية الصعود",I?45:40],["إغلاق البوابة",gc],["إنزال راكب/حقيبة متخلفة",20],["أرقام البوابة لـ Load Control",10],["الإقلاع STD",0]]
@@ -1587,11 +1592,11 @@ function renderTimeline(rows){
   let html='<div class="track"><div class="axis"></div>';
   // busiest 2-hour window
   let best={n:0};
-  rows.forEach(a=>{const s=toMin(a.t),w=rows.filter(b=>toMin(b.t)>=s&&toMin(b.t)<s+120);if(w.length>best.n)best={n:w.length,s,e:toMin(w[w.length-1].t)}});
+  rows.forEach(a=>{const s=stdM(a),w=rows.filter(b=>stdM(b)>=s&&stdM(b)<s+120);if(w.length>best.n)best={n:w.length,s,e:stdM(w[w.length-1])}});
   if(best.n>=3)html+=`<div class="rush" style="right:${pos(best.s-6)};width:calc(${pos(best.e+6)} - ${pos(best.s-6)})"></div>`;
   [6,9,12,15,18,21,24].forEach(h=>html+=`<span class="tick" style="right:${pos(h*60)}">${pad(h%24)}</span>`);
   const isToday=iso(selDate())===iso(TODAY);
-  rows.forEach(f=>{const m=toMin(f.t);html+=`<span class="dot${isToday&&m<NOW.mins?" done":""}${f.est?" est":""}" style="right:${pos(m)}" title="${f.t} ${f.dest}"></span>`});
+  rows.forEach(f=>{const m=stdM(f);html+=`<span class="dot${isToday&&m<NOW.mins?" done":""}${f.est?" est":""}" style="right:${pos(m)}" title="${f.t} ${f.dest}"></span>`});
   if(isToday&&NOW.mins>=S)html+=`<span class="now" style="right:${pos(NOW.mins)}"></span>`;
   html+="</div>";
   html+=best.n>=3?`<p>أعلى ضغط: <b>${best.n} رحلات</b> بين <b class="num">${fmt(best.s)}</b> و<b class="num">${fmt(best.e)}</b></p>`
@@ -1643,7 +1648,7 @@ function status(f,date){
   if(L&&L.s==="departed"&&L.t){const X=depInfo(f,date);if(X)return["done live",X.cert?"غادرت "+fmt(X.m):"غادرت ≈"+fmt(X.m)+(X.tko!=null?" · إقلاع "+fmt(X.tko):"")]}
   if(L&&LIVE_TXT[L.s]){const[c,w]=LIVE_TXT[L.s];return[c+" live",w+(L.t?" "+dispT(L.t):"")]}
   if(iso(date)<iso(TODAY))return["sched",LV(date).date?"لا توجد حالة مسجلة":"مضت"];
-  const m=toMin(f.t);
+  const m=stdM(f);
   if(m<NOW.mins)return["sched","بانتظار التحديث"];
   if(m-NOW.mins<=120)return["soon","بعد "+(m-NOW.mins)+"د"];
   return["sched","مجدولة"];
@@ -1655,7 +1660,7 @@ function groundedLate(f){
   const r=(J.fr||{})[f.ino];if((J.ata||{})[f.ino]||(J.air||{})[f.ino]||LIVE_ETA[f.ino]!=null||manAt(ataKey(f,TODAY))||(r&&r.s!=="delayed"))return null;
   const o=(J.rot||{})[f.ino],l=o&&s-o.at<1200&&Array.isArray(o.legs)&&o.legs[o.legs.length-1];
   if(!r&&!(l&&l.no===f.ino&&!l.rd&&!l.ra))return null;
-  const std=toMin(f.t),sta=toMin(f.ia),g=minGT(f),floor=NOW.mins+Math.round(f.dur*.75);if(floor+g-std<5)return null;
+  const std=stdM(f),sta=toMin(f.ia),g=minGT(f),floor=NOW.mins+Math.round(f.dur*.75);if(floor+g-std<5)return null;
   const a=r&&/^\d{1,2}:\d{2}$/.test(r.t||"")?sta+((toMin(r.t)-sta)%1440+2160)%1440-720:null,known=a!=null&&a>=floor-10,eta=known?Math.max(a,floor):floor;
   return{eta,dep:eta+g,late:eta+g-std,known};
 }
@@ -1671,7 +1676,7 @@ function fidsRemark(f,date){
   if(f.off)return["off","تبدأ "+dLabel(new Date(f.start+"T00:00:00Z"))];
   const k=iso(date),T=iso(TODAY);
   if(k>T)return f.est?["wait","وقت تقديري"]:["ok","في الموعد"];
-  const L=LV(date).flights[f.n],V=CSV[k+"_"+f.n]||{},std=tm(f.t);
+  const L=LV(date).flights[f.n],V=CSV[k+"_"+f.n]||{},std=stdM(f);
   if(L&&L.s==="canceled")return["cxl","ألغيت"];
   /* 1) المغادرة: Push Back من الكوردنيتر شيت (يدخل في depInfo كوقت معتمد)، وإلا Flightradar24 */
   const X=depInfo(f,date);
@@ -1689,6 +1694,7 @@ function fidsRemark(f,date){
   }
   if(etd==null&&k===T){const G=groundedLate(f);if(G)return["dly",G.known?`تأخير إلى <span class="num">≈${fmt(G.dep%1440)}</span>`:"متأخرة"]}
   if(etd!=null&&etd-std>=5)return["dly",`تأخير إلى <span class="num">${sure?"":"≈"}${fmt((etd+1440)%1440)}</span>`];
+  if(f.nx&&csLate(f,date))return NOW.mins+1440>std?["wait","بانتظار التحديث"]:["ok","في الموعد"];/* بعد منتصف الليل وقبل إقلاعها */
   if(k<T)return["wait",LV(date).date?"—":"مضت"];
   if(NOW.mins>std)return["wait","بانتظار التحديث"];
   return["ok","في الموعد"];
@@ -1879,14 +1885,14 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
   const isToday0=iso(date)===iso(TODAY);
   /* رحلة أمس المتأخرة اللي عدّت منتصف الليل (متأخرة أو في الجو) تنعامل كرحلة حية لين 12 الظهر */
   const yF=!isToday0&&iso(date)===iso(addDays(TODAY,-1))&&NOW.mins<720?LVof(date).flights:null;
-  const yLive=!!yF&&[yF[f.n],f.ino&&yF[f.ino]].some(x=>x&&["delayed","departed"].includes(x.s)&&(!x.t||tm(String(x.t).replace(/[~@≈]/g,""))<720));
+  const yLive=!!yF&&!!f.nx||!!yF&&[yF[f.n],f.ino&&yF[f.ino]].some(x=>x&&["delayed","departed"].includes(x.s)&&(!x.t||tm(String(x.t).replace(/[~@≈]/g,""))<720));
   const isToday=isToday0||yLive,off=yLive?1440:0,nowM=NOW.mins+off,wrap=m=>off&&m<720?m+1440:m;
   const LV=yLive?yF:isToday&&LIVE.date===iso(TODAY)?LIVE.flights:{};
   /* which leg to follow: the departure once it has left; before that, the inbound aircraft heading to AJF (and while it is still late on its way) */
   /* Push Back المسجّل في الشيت = غادرت، حتى لو Flightradar24 ما أكد الإقلاع بعد (إلا إذا أكد هبوطها في وجهتها أو تحويلها) */
   const depRec=x=>isToday&&!(x&&["landed","diverted"].includes(x.s))&&hm((CSV[iso(date)+"_"+f.n]||{}).atd)?LVof(date).flights[f.n]||x:x;
   const depL=depRec(LV[f.n]),inL=f.ino&&LV[f.ino];
-  const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&(nowM<toMin(f.t)||!!(inL&&["delayed","departed"].includes(inL.s)));
+  const useIn=isToday&&f.ino&&!(depL&&["departed","landed"].includes(depL.s))&&(nowM<stdM(f)||!!(inL&&["delayed","departed"].includes(inL.s)));
   const from=useIn?(AP[f.iata]?f.iata:"AJF"):"AJF",to=useIn?"AJF":f.iata;
   const leg={no:useIn?f.ino:f.n,from,to,std:useIn?fmt(toMin(f.ia)-f.dur):f.t,sta:useIn?f.ia:arrival(f,date).ksa,
     /* الحالة تُقرأ من جديد مع كل تحديث (كانت تنحفظ لحظة فتح الشاشة، فتبقى «لم تقلع» لو وصلت بيانات الإقلاع بعدها) */
@@ -2088,7 +2094,7 @@ const gtRule=f=>{const a=f.ia||f.inArr,d=f.t||f.time;if(!a||!d)return 60;return(
 /* استثناءات حسب الناقل (من المشرف) — لا يوجد حالياً */
 const GT_CARRIER={};
 const minGT=f=>{const c=String(f.n||f.no||"").slice(0,2);return GT_CARRIER[c]!=null?GT_CARRIER[c]:INTL.has(f.iata)?60:/^(SV|XY|F3)/.test(c)?40:gtRule(f)};
-const doorAt=(f,ata)=>{const std=tm(f.t);let d=ata+minGT(f);if(d-std>720)d-=1440;if(std-d>720)d+=1440;return Math.max(std,d)};
+const doorAt=(f,ata)=>{const std=stdM(f);let d=ata+minGT(f);if(d-std>720)d-=1440;if(std-d>720)d+=1440;return Math.max(std,d)};
 const isActual=I=>!!I&&I.kind!=="eta"&&I.kind!=="approx"&&I.kind!=="sched";
 /* العدّ يشتغل بعد الوصول: الفعلي إن وُجد، وإلا تقديري من الأبعد بين المتوقع والمجدول، ويتصحح تلقائياً عند تأكد الوقت الفعلي */
 const canCount=I=>!!I&&I.kind!=="eta";
@@ -2106,7 +2112,7 @@ function dlyReason(f,date){return(LV(date).dly&&LV(date).dly[f.n])||(CSV[dlyKey(
 function dlyInfo(f,date){
   if(!LV(date).date)return null;
   const Q=depInfo(f,date);if(!Q)return null;
-  const atd=Q.m,std=tm(f.t),est=!Q.cert;
+  const atd=Q.m,std=stdM(f),est=!Q.cert;
   let dly=atd-std;if(dly>720)dly-=1440;if(dly<-720)dly+=1440;if(dly<=0)return{atd,std,dly:0,raw:dly,no:true,est,tko:Q.tko};
   const I=f.ia?inboundInfo(f,date):null;let react=null;
   if(I&&I.kind!=="eta"&&I.kind!=="sched")react=Math.max(0,Math.min(dly,doorAt(f,I.m)-std));
@@ -2183,7 +2189,7 @@ function inboundInfo(f,date){
 }
 function turnPlan(f,ata){
   /* Close Door = الأبعد بين STD و ATA + الدوران حسب الناقل */
-  const std=tm(f.t),door=doorAt(f,ata),dep=door;
+  const std=stdM(f),door=doorAt(f,ata),dep=door;
   const ph=[["Pax Deplane",ata,ata+8,"#9cc3d0"],["Cabin Cleaning",ata+8,ata+15,"#b48cff"],["Boarding Pax",ata+15,ata+29,"#e89a55"],["Close Door",ata+29,door,"#a8bd6e",1]];
   return{std,dep,door,ph,delay:door-std,ground:door-ata};
 }
@@ -2234,7 +2240,7 @@ function renderTurn(f,date){
   if(!canCount(I)){
     /* قبل الوصول: لا عدّ */
     const D0=LV(date).flights[f.n],gone0=D0&&["departed","landed","canceled"].includes(D0.s);
-    const ok=!gone0&&f.ino&&f.ia&&!f.off&&iso(date)===iso(TODAY)&&NOW.mins>=toMin(f.ia)-90&&NOW.mins<=toMin(f.t)+60;
+    const ok=!gone0&&f.ino&&f.ia&&!f.off&&iso(date)===iso(TODAY)&&NOW.mins>=toMin(f.ia)-90&&NOW.mins<=stdM(f)+60;
     const msg=!I?`بانتظار بيانات وصول ${f.ino}.`:I.kind==="eta"?`${f.ino} لم تصل بعد · متوقع ≈<span class="num">${fmt(I.m)}</span>.`:`${f.ino} يُرجّح أنها وصلت ≈<span class="num">${fmt(I.m)}</span> ولم يتأكد وقت الوصول الفعلي بعد.`;
     if(ok){el.innerHTML=`<div class="tu-h"><b>Sched GT · ${gtRule(f)}M</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${edBtn}</span></div><div class="tu-n">${msg} العدّ التنازلي يظهر داخل الـ Coordination Sheet بعد الوصول. إذا عندك وقت الوصول من النظام أدخله من «تعديل الوصول».${LIVE.updated?` <br>آخر تحديث للحالة ${LIVE.updated}.`:""} <a href="https://www.flightradar24.com/data/flights/${f.ino.toLowerCase()}" target="_blank" rel="noopener" style="color:var(--amber)">تحقق من الهبوط في Flightradar24 ↗</a></div>`;el.hidden=false}
     else el.hidden=true;
@@ -2327,7 +2333,7 @@ const CS_CHK=[["gse","GSE Dispatched"],["gate","Gate Free"],["insp","Inspection 
 let csCur=null;
 const hm=v=>/^\d{2}:\d{2}$/.test(v||"");
 /* رحلة أمس المسائية المتأخرة اللي عدّت منتصف الليل: تنعامل كرحلة حية لين 12 الظهر */
-function csLate(f,date){if(iso(date)!==iso(addDays(TODAY,-1))||NOW.mins>=720||toMin(f.t)<720)return false;const L=LV(date).flights;return[L[f.n],f.ino&&L[f.ino]].some(x=>!!(x&&["delayed","departed","landed"].includes(x.s)&&x.t&&tm(x.t)<720))}
+function csLate(f,date){if(iso(date)!==iso(addDays(TODAY,-1))||NOW.mins>=720||stdM(f)<720)return false;if(f.nx)return true;const L=LV(date).flights;return[L[f.n],f.ino&&L[f.ino]].some(x=>!!(x&&["delayed","departed","landed"].includes(x.s)&&x.t&&tm(x.t)<720))}
 const csLive=(f,date)=>iso(date)===iso(TODAY)||csLate(f,date);
 function csPlan(f,d){
   const ata=hm(d.ata)?toMin(d.ata):f.ia?toMin(f.ia):null;if(ata==null)return{};
@@ -2348,7 +2354,7 @@ function openCS(f,date){ajfAct("cs",f&&f.n);
 }
 function csDerived(f,d){
   const atd=hm(d.atd)?d.atd:d.act.push&&hm(d.act.push.s)?d.act.push.s:"";
-  let dly=atd?toMin(atd)-toMin(f.t):null;if(dly!=null){if(dly<-720)dly+=1440;dly=Math.max(0,dly)}
+  let dly=atd?toMin(atd)-stdM(f):null;if(dly!=null){if(dly<-720)dly+=1440;dly=Math.max(0,dly)}
   const gt=hm(d.ata)&&atd?toMin(atd)-toMin(d.ata):null;
   return{atd,dly,gt};
 }
@@ -2390,7 +2396,7 @@ function csDlyCard(f,date,d,fld){
     if(f.ia){const I=inboundInfo(f,date);
       if(hm(d.ata))ata=toMin(d.ata);else if(I&&I.kind!=="eta"&&I.kind!=="sched"){ata=I.m;ae=!certI(I)}}
     if(ata!=null){
-      const std=tm(f.t),gap=w(std-ata),need=minGT(f),door=doorAt(f,ata),e=ae?"≈":"";
+      const std=stdM(f),gap=w(std-ata),need=minGT(f),door=doorAt(f,ata),e=ae?"≈":"";
       const ad=Math.max(0,need-gap),bf=Math.max(0,gap-need);
       arr=e+ad+"M";ac=ae?"--muted":ad>0?"--warn":"--go";
       buf=e+"+"+bf+"M";bc=ae?"--muted":bf>0?"--go":"--muted";
@@ -2483,7 +2489,7 @@ const CS_GAP=[["dm.td","ata",30],["ata","act.open.s",30],["act.open.s","act.dpF.
 const csGet=(d,k)=>k.split(".").reduce((o,x)=>o&&o[x],d);
 function csCheck(f,date,d,k,v){
   if(!CS_LBL[k]||!hm(v))return"";
-  const std=tm(f.t),sta0=f.ia?toMin(f.ia):std-60,w0=Math.min(sta0,std),w1=Math.max(sta0,std);
+  const std=stdM(f),sta0=f.ia?toMin(f.ia):std-60,w0=Math.min(sta0,std),w1=Math.max(sta0,std);
   /* يفسّر الوقت على يوم الرحلة نفسه أو اللي قبله/بعده: الأقرب لفترة الرحلة (STA→STD) */
   const near=t=>{const b=toMin(t);return[b-1440,b,b+1440].sort((p,q)=>(p<w0?w0-p:p>w1?p-w1:0)-(q<w0?w0-q:q>w1?q-w1:0))[0]};
   const val=K=>K===k?near(v):hm(csGet(d,K))?near(csGet(d,K)):(K==="atd"&&csDerived(f,d).atd?near(csDerived(f,d).atd):null);
@@ -2550,7 +2556,7 @@ const csDur=m=>m==null||isNaN(m)?"":pad(Math.floor(m/60))+"."+pad(m%60)+"M";
 /* النموذج الرسمي بنفس الشكل (A4) — نفس الصفوف والخانات والشعار */
 function csFormHTML(){
   const{f,date}=csCur,d=csData(f,date),P=csPlan(f,d),k=iso(date)+"_"+f.n,N=CSN[k]||{},E=CSE[k]||{},e=escT;
-  const X=dlyInfo(f,date),atd=hm(d.atd)?d.atd:X&&!X.est?fmt(X.atd):"",dly=hm(d.atd)?(()=>{let x=toMin(d.atd)-tm(f.t);if(x>720)x-=1440;if(x<-720)x+=1440;return Math.max(0,x)})():X&&!X.est?X.dly:null;/* التقديري ما ينطبع في النموذج الرسمي */
+  const X=dlyInfo(f,date),atd=hm(d.atd)?d.atd:X&&!X.est?fmt(X.atd):"",dly=hm(d.atd)?(()=>{let x=toMin(d.atd)-stdM(f);if(x>720)x-=1440;if(x<-720)x+=1440;return Math.max(0,x)})():X&&!X.est?X.dly:null;/* التقديري ما ينطبع في النموذج الرسمي */
   const dt=pad(date.getUTCDate())+["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][date.getUTCMonth()]+String(date.getUTCFullYear()).slice(2);
   const pa=d.pa||{},pd=d.pd||{},n0=(v,z)=>String(v??"").trim()||z,rm=d.rm||{};
   /* المُعد: أكثر موظف سجّل في الشيت، وإلا اللي يطبع */
@@ -3338,7 +3344,7 @@ const utc=m=>fmt(((m-180)%1440+1440)%1440),hhmm=m=>pad(Math.floor(m/60))+":"+pad
 const dmCode=v=>{const m=String(v||"").toUpperCase().replace(/\s/g,"").match(/^(\d{2})-([A-Z])T?$/);return m?m[1]+"-"+m[2]:""};/* 84-T كود أصلي، وتبعيّه 84-TT */
 function dmBuild(f,date,X,d){
   const m=d.dm||{},I=f.ia?inboundInfo(f,date):null,ata=hm(d.ata)?toMin(d.ata):isActual(I)?I.m:null;
-  const std=tm(f.t),dd=new Date(date.getTime()+(std-180)*60e3);
+  const std=stdM(f),dd=new Date(date.getTime()+(std-180)*60e3);
   /* Off-block المدخل في الشيت يتقدّم على وقت FR24 التقديري */
   const cA=csDerived(f,d).atd,atd=cA?toMin(cA):X.atd;let dly=atd-std;if(dly>720)dly-=1440;if(dly<-720)dly+=1440;dly=Math.max(0,dly);
   const react=ata!=null?Math.max(0,Math.min(dly,doorAt(f,ata)-std)):0,other=dly-react,L=[],W=[];let ab=65;
@@ -3388,7 +3394,7 @@ const XYQ=[["15","تأخر صعود الركاب"],["15X","تنزيل عفش ر�
 const hhmm4=m=>pad(Math.floor(m/60))+pad(m%60),utc4=m=>utc(m).replace(":","");
 function mvtBuild(f,date,d){
   const m=d.dm||{},n=v=>String(v??"").trim(),W=[],X=dlyInfo(f,date);
-  const std=tm(f.t),dd=new Date(date.getTime()+(std-180)*60e3),reg=n(d.reg).toUpperCase().replace(/[^A-Z0-9]/g,"")||"HZ";
+  const std=stdM(f),dd=new Date(date.getTime()+(std-180)*60e3),reg=n(d.reg).toUpperCase().replace(/[^A-Z0-9]/g,"")||"HZ";
   const I=f.ia?inboundInfo(f,date):null,ata=hm(d.ata)?toMin(d.ata):isActual(I)?I.m:null,td=hm(m.td)?toMin(m.td):null;
   const ia=f.ia?toMin(f.ia):null,ddA=new Date(date.getTime()+((ia??std)-180)*60e3);
   const arr=["MVT ARR",`${f.ino||"XY"}/${pad(ddA.getUTCDate())}.${reg}.AJF`,`AA${td!=null?utc4(td):"----"}/${ata!=null?utc4(ata):"----"}`].join("\n");
@@ -3470,7 +3476,7 @@ function f3Data(f,date,d){
   const n=v=>String(v??"").trim(),num=v=>n(v).toUpperCase().replace(/^F3\s*/,"").replace(/\D/g,""),/* رقم الرحلة بدون كود الشركة F3 (F3253 → 253) */U=v=>hm(v)?utc(toMin(v)):"",sum=g=>{const o=d[g]||{};const t=["F","J","Y"].reduce((a,k)=>a+(+o[k]||0),0);return["F","J","Y"].some(k=>n(o[k])!=="")?String(t):""};
   const D0=csDerived(f,d),X=dlyInfo(f,date),me=f3Me(),g=n(d.gpu).toUpperCase(),reg=n(d.reg).toUpperCase().replace(/[^A-Z0-9]/g,"");
   const R={staffName:me.n||"",station:"AJF",reportDate:iso(date),senderEmail:me.e||"",arrFlightNum:num(f.ino),depFlightNum:num(f.n),destination:f.iata,
-    acReg:reg?(reg.startsWith("HZ")&&reg.length>2?"HZ-"+reg.slice(2):reg):"",sta:f.ia?utc(toMin(f.ia)):"",std:utc(tm(f.t)),ata:U(d.ata),atd:U(D0.atd),
+    acReg:reg?(reg.startsWith("HZ")&&reg.length>2?"HZ-"+reg.slice(2):reg):"",sta:f.ia?utc(toMin(f.ia)):"",std:utc(stdM(f)),ata:U(d.ata),atd:U(D0.atd),
     embStart:U(csGet(d,"act.bdF.s")),embEnd:U(csGet(d,"act.bdL.s")),disembStart:U(csGet(d,"act.dpF.s")),disembEnd:U(csGet(d,"act.dpL.s")),
     checkInStart:utc(toMin("15:00")),checkInEnd:utc(toMin("17:15")),stand:"contact",/* ثابتة لأديل (محلي 15:00–17:15 · Contact Stand) */
     arrPax:sum("pa"),depPax:sum("pd"),delayDuration:X&&!X.est?(X.no?"00:00":hhmm(X.dly)):"",
@@ -3894,7 +3900,7 @@ function renderWx(){
   /* 12 ساعة قادمة + الرحلات عليها */
   const today=iso(TODAY),tom=iso(addDays(TODAY,1)),i0=WX.hours.findIndex(x=>x.day===today&&x.hr===Math.floor(NOW.mins/60));
   const win=WX.hours.slice(Math.max(0,i0),Math.max(0,i0)+12);
-  const fl={};[[TODAY,today],[addDays(TODAY,1),tom]].forEach(([d,k])=>{try{flightsOn(d).forEach(f=>{if(f.off)return;const a=k+"_"+Math.floor(toMin(f.t)/60);(fl[a]=fl[a]||[]).push({n:f.n,in:false});if(f.ia){const b=k+"_"+Math.floor(toMin(f.ia)/60);(fl[b]=fl[b]||[]).push({n:f.ino||f.n,in:true})}})}catch(e){}});
+  const fl={};[[TODAY,today],[addDays(TODAY,1),tom]].forEach(([d,k])=>{try{flightsOn(d).forEach(f=>{if(f.off)return;const a=k+"_"+Math.floor(stdM(f)/60);(fl[a]=fl[a]||[]).push({n:f.n,in:false});if(f.ia){const b=k+"_"+Math.floor(toMin(f.ia)/60);(fl[b]=fl[b]||[]).push({n:f.ino||f.n,in:true})}})}catch(e){}});
   const strip=win.map((h,i)=>{const l=wxLv(h),g=Math.max(h.wg,h.ws),z=wxHaz(h)[0],F=fl[h.day+"_"+h.hr];
     return`<div class="wx-h${i===0?" now":""}" data-lv="${l}">${F?`<span class="fl${F[0].in&&F.length===1?" in":""}">${F.length>1?F.length+"✈":F[0].n.replace(/^[A-Z0-9]{2}/,"")}</span>`:""}<span class="ic">${z?z.ic:isRain(h.code)?"💧":""}</span><div class="bar"><i style="height:${Math.max(6,Math.min(100,g/50*100))}%"></i></div><b>${Math.round(g)}</b><span class="hh">${i===0?"الآن":pad(h.hr)}</span></div>`}).join("");
   const al=hz.length?hz.map((x,i)=>`<details class="wx-a" data-lv="${x.lv}"${i===0&&x.lv>=2?" open":""}><summary><span><b>${x.ic} ${x.t}</b>${x.v?`<em class="wv">${x.v}</em>`:""}</span><small>${WX_LVT[x.lv]}<br>${x.ref||""}</small></summary><ul>${x.a.map(([t,w])=>`<li>${t}<span class="who">${w}</span></li>`).join("")}</ul></details>`).join(""):"";
@@ -4033,7 +4039,7 @@ try{localStorage.removeItem("ajf_tick2")}catch(e){}
 function hubGreet(){const m=NOW.mins;return m<300?"مساء الخير":m<720?"صباح الخير":"مساء الخير"}
 function hubPaint(){
   const me=AUTH.me||{},first=String(me.name||"").trim().split(/\s+/)[0]||"";
-  const fl=flightsOn(TODAY).filter(f=>!f.off&&(LV(TODAY).flights[f.n]||{}).s!=="canceled"),left=fl.filter(f=>toMin(f.t)>NOW.mins).length;
+  const fl=flightsOn(TODAY).filter(f=>!f.off&&(LV(TODAY).flights[f.n]||{}).s!=="canceled"),left=fl.filter(f=>stdM(f)>NOW.mins).length;
   $("hubHi").innerHTML=`<small>${DAYS[TODAY.getUTCDay()]} · ${dLabel(TODAY)}</small><h2>${hubGreet()}${first?"، <span>"+escT(first)+"</span>":""}</h2>${me.title?`<div class="hub-ttl" dir="ltr">${escT(me.name)} · ${escT(me.title)}</div>`:""}`;
   const sv=fl.filter(f=>/^SV/i.test(f.n)).length,seen=circSeen(),nw=CIRCN&&CIRCLAST&&CIRCLAST!==seen;
   const info={tim:[CIRCN?CIRCN+" تعميم":"",nw?"جديد":""],flt:[left+" متبقية",""],trc:[(()=>{try{return fl.filter(formOk).length}catch(e){return fl.length}})()+" رحلة اليوم",""],lc:[sv+" رحلة سعودية",""],qz:(()=>{try{const q=JSON.parse(localStorage.getItem("ajf_qz_hub")||"null");return q&&q.k>Date.now()?[q.t,q.b]:["",""]}catch(e){return["",""]}})()};

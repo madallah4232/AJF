@@ -5,7 +5,7 @@
 
 const KSA = new Set(["RUH", "JED", "DMM", "MED", "AHB", "TIF", "TUU", "GIZ", "ELQ", "HAS", "TAB", "AJF", "RAE", "URY", "EAM", "ABT", "BHH", "DWD", "KMX", "WAE", "ULH", "AQI", "YNB", "EJH", "SHW", "HOF", "NUM", "RSI", "AKH"]);
 
-import { trusted, groundedLate, diff, SHIFT, OWNER, always, airlineOk } from "./gate.mjs";
+import { trusted, groundedLate, diff, SHIFT, OWNER, always, airlineOk, stdMin } from "./gate.mjs";
 const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
@@ -26,11 +26,11 @@ function departures(F, iso, dow) {
 export function holdClose(f, st, nowMin) {
   const G = groundedLate(f, st, nowMin); if (G) return G.late >= 60;
   const a = (st.fr || {})[f.ino], m = a && a.s === "departed" ? toMin(a.t) : null, sta = toMin(f.ia);
-  return m != null && sta != null && sta + diff(m, sta) + ground(f) - toMin(f.t) >= 60;
+  return m != null && sta != null && sta + diff(m, sta) + ground(f) - stdMin(f) >= 60;
 }
 // وقت الطائرة على الأرض: المجدول، والفعلي/المتوقع لو الوصول مؤكد (هبطت أو أقلعت من مطارها). التأخير يجي من الوصول + زمن الأرض فقط
 function windowOf(f, st) {
-  const std = toMin(f.t), sta = toMin(f.ia);
+  const std = stdMin(f), sta = toMin(f.ia);
   if (std == null) return null;
   const fr = st.fr || {}, a = fr[f.ino], d = fr[f.n];
   if ((a && (a.s === "canceled" || a.s === "diverted")) || (d && d.s === "canceled")) return null;
@@ -104,7 +104,7 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
     for (const { f, w } of L) {
       // التأخير أقل من ساعة ما يغيّر وقت الإقفال — يبقى على المجدول (طلب المشرف 14 ديسمبر)
       const dep = w.act[1] - w.std >= 60 ? w.act[1] : w.std, c = dep - closeBefore(f), late = N.mins - c;
-      if (late < 0 || late > 5 || dep >= 1440) continue;
+      if (late < 0 || late > 5 || (dep >= 1440 && w.std < 1440)) continue; // المجدول بعد منتصف الليل (NP120 00:25) يوصل تنبيهه 23:25
       if (dep === w.std && holdClose(f, st, N.mins)) { console.log(`duty: ${f.n} متأخرة — إقفال ${fmt(c)} موقوف لين يتأكد الوصول`); continue; }
       const msg = JSON.stringify({ title: `🔒 إقفال ${f.n} الساعة ${fmt(c)}`,
         body: `${f.airline} إلى ${f.dest} · الإقلاع ${fmt(dep)}${dep !== w.std ? ` (متأخرة، المجدول ${f.t})` : ""} — وقت إقفال الكاونتر`, tag: "ajf-cls-" + N.iso + "-" + f.n, url: "./" });

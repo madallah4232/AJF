@@ -6,6 +6,8 @@
 //  4) الإشارة ما زالت موجودة، أو انقطعت والطائرة على بعد 70 كم أو أقل وكان وقتها مؤكداً قبل الانقطاع (تغطية الجوف تنقطع عادة عند ~50 كم)
 export const TOL = 5, STABLE = 120, FRESH = 180, NEAR_KM = 70;
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+// 🌙 (24 ديسمبر، NP119/NP120) وصول قبل منتصف الليل وإقلاع بعده (23:25 ← 00:25): الإقلاع يُحسب في اليوم التالي (1465 دقيقة). نفس القاعدة في index.html (stdM)
+export const stdMin = (f) => { const t = toMin(f.t), a = toMin(f.ia); return t == null ? null : t + (a != null && a - t > 720 ? 1440 : 0); };
 export const diff = (a, b) => ((a - b) % 1440 + 2160) % 1440 - 720;
 
 // يُستدعى مع كل دورة لرحلة في الجو: يحدّث E.ok (مؤكد أو لا) من آخر رصد وتقدير FR24
@@ -31,7 +33,7 @@ export function trusted(no, state, nowS = Date.now() / 1000) {
 // إذا هذا يتعدى STD فالتأخير حقيقة مو تقدير. يحتاج دليل صريح إنها على الأرض (FR24 يعرضها متأخرة، أو سلسلة رحلاتها بدون إقلاع).
 // يرجع {eta, dep, late, known} بالدقائق أو null. known = الشركة معلنة وقت، فيجوز عرضه بعلامة ≈. نفس المنطق في index.html (groundedLate)
 export function groundedLate(f, st, nowMin, nowS = Date.now() / 1000) {
-  const std = toMin(f.t), sta = toMin(f.ia), fr = (st.fr || {})[f.ino];
+  const std = stdMin(f), sta = toMin(f.ia), fr = (st.fr || {})[f.ino];
   if (std == null || sta == null || !f.ino || !(f.dur > 0) || !st.frAt || nowS - st.frAt > 900) return null;
   if ((st.ata || {})[f.ino] || (st.air || {})[f.ino] || (fr && fr.s !== "delayed")) return null;
   const R = (st.rot || {})[f.ino], leg = R && nowS - R.at < 1200 && R.legs && R.legs[R.legs.length - 1];
@@ -59,7 +61,7 @@ const nm = (s) => String(s || "").replace(/[إأآ]/g, "ا").replace(/ى/g, "ي"
 // الشفتات المسؤولة عن الرحلة: اللي تغطي وقتها على الأرض كامل (من الوصول للإقلاع)، وإذا ما فيه شفت يغطيه كامل فاللي يغطي جزء منه.
 // الوقت المؤكد يتقدّم على المجدول؛ رحلة تأخرت بعد منتصف الليل لشفت C
 export function shiftsOf(f, state) {
-  const std = toMin(f.t), g = /^(SV|XY|F3)/.test(f.n || f.ino || "") ? 40 : 60;
+  const std = stdMin(f), g = /^(SV|XY|F3)/.test(f.n || f.ino || "") ? 40 : 60;
   let sta = toMin(f.ia); if (sta == null) sta = std == null ? null : std - g;
   if (sta == null) return [];
   let out = std == null ? sta + g : std; if (out < sta) out += 1440;

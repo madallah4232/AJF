@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { OWNER } from "./gate.mjs";
+import { OWNER, stdMin } from "./gate.mjs";
 const URL_ = process.env.URL || "https://madallah4232.github.io/AJF/", DRY = !!process.env.DRY, REPO = process.env.GITHUB_REPOSITORY || "madallah4232/AJF";
 const SB = "https://izhrblrbjdaujshzqqrp.supabase.co", KEY = process.env.SB_SERVICE_KEY, PRIV = process.env.VAPID_PRIVATE;
 const VAPID_PUBLIC = "BMomC-1J0x_63i0lye7d6qV8aAH5loPmXSaC_xGo7ktQWBpgdcuSsBTwjRb62gbG1VUQIHWTaScBS0QpvooTufI";
@@ -24,9 +24,9 @@ export function audit({ rows, J, now, sheet = new Set(), nowS = Date.now() / 100
     // 🔒 الإلغاء بموافقة المشرف فقط (حقل cxl في الجدول، والرحلة تختفي): أي «ألغيت» على اللوحة = خطأ
     if (/ألغيت/.test(f.txt)) { add("CXB" + f.n, `اللوحة تعرض ${f.n} «ألغيت» بدون موافقتك`); continue; }
     if (f.cls === "off" || f.cls === "cxl" || sheet.has(f.n)) continue;
-    const i = fr[f.ino], o = fr[f.n], std = toMin(f.t), shown = f.cls === "dly" ? toMin(f.txt) : null;
+    const i = fr[f.ino], o = fr[f.n], std = stdMin(f), shown = f.cls === "dly" ? toMin(f.txt) : null;
     const q = (e) => e && (e.cxq || e.s === "canceled"), up = i && ["departed", "landed"].includes(i.s);
-    if ((q(o) || q(i)) && f.cls !== "dep") add("CXL" + f.n, `Flightradar24 يعرض ${q(o) ? f.n : f.ino} ملغاة${up ? ` لكن طائرتها ${i.s === "landed" ? "وصلت الجوف" : "في الجو للجوف"}` : ""}. ما ألغيناها في التطبيق — تأكد من Amadeus، ولو ملغاة فعلاً أعطني موافقتك`);
+    if ((q(o) || q(i)) && f.cls !== "dep" && std < 1440 /* منقولة بعد منتصف الليل: FR24 يلغي الموعد القديم */) add("CXL" + f.n, `Flightradar24 يعرض ${q(o) ? f.n : f.ino} ملغاة${up ? ` لكن طائرتها ${i.s === "landed" ? "وصلت الجوف" : "في الجو للجوف"}` : ""}. ما ألغيناها في التطبيق — تأكد من Amadeus، ولو ملغاة فعلاً أعطني موافقتك`);
     const gone = f.cls === "dep";
     if (o && o.s === "departed" && !gone) add("DEP" + f.n, `${f.n} أقلعت واللوحة تعرض «${f.txt}»`);
     if (gone || (o && o.s === "departed")) {
@@ -40,7 +40,7 @@ export function audit({ rows, J, now, sheet = new Set(), nowS = Date.now() / 100
     const cant = onWay && (flying ? inLate >= 10 : df(now + f.dur * 0.75 + f.g, std) >= 10);
     if (cant && f.cls !== "dly") add("LATE" + f.n, `${f.n} متأخرة (طائرتها ${flying ? "في الجو" : "ما أقلعت لين الآن"}) واللوحة تعرض «${f.txt}»`);
     else if (cant && shown != null && inLate != null && Math.abs(df(shown, eta + f.g)) > 15) add("TIME" + f.n, `${f.n}: اللوحة تعرض «${f.txt}» والمتوقع حسب وصول طائرتها مختلف أكثر من 15 دقيقة`);
-    else if (!cant && f.cls === "wait" && df(now, std) >= 20) add("WAIT" + f.n, `${f.n} مضى على موعدها ${df(now, std)} دقيقة بدون أي تحديث — تحقق منها`);
+    else if (!cant && f.cls === "wait" && std < 1440 && df(now, std) >= 20) add("WAIT" + f.n, `${f.n} مضى على موعدها ${df(now, std)} دقيقة بدون أي تحديث — تحقق منها`);
   }
   return P;
 }

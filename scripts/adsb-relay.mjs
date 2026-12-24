@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync, execFileSync } from "node:child_process";
 import { pushTick, loadSched } from "./push.mjs";
-import { review } from "./gate.mjs";
+import { review, stdMin } from "./gate.mjs";
 
 const html = readFileSync("index.html", "utf8");
 const grab = (re) => { const m = html.match(re); if (!m) throw new Error("parse " + re); return m[0]; };
@@ -144,16 +144,16 @@ while (Date.now() - t0 < RUN_MS) {
     const li = f.ino && late(state.fr, f.ino), lo = late(state.fr, f.n) || li;
     const ia = f.ia && toMin(f.ia), eta = li && li.t ? Math.max(ia, tMin(li.t, ia)) : ia;
     if (f.ino && f.ia && !state.ata[f.ino] && (N.mins >= ia - 200 || (li && li.s === "departed")) /* أقلعت فعلياً = تُراقب مهما كان موعدها في الجدول */ && (N.mins <= eta + 90 || li)) want.push({ no: f.ino, kind: "in" });
-    if (N.mins >= toMin(f.t) - 40 && (N.mins <= toMin(f.t) + f.dur + 30 || (lo && !state.atd[f.n] && N.mins <= toMin(f.t) + 600))) want.push({ no: f.n, kind: "out" });
+    if (N.mins >= stdMin(f) - 40 && (N.mins <= stdMin(f) + f.dur + 30 || (lo && !state.atd[f.n] && N.mins <= stdMin(f) + 600))) want.push({ no: f.n, kind: "out" });
   }
   // رحلات أمس اللي عدّت منتصف الليل وهي متأخرة أو في الجو
   // FR24 أحياناً ينقل الرحلة المتأخرة ليوم اليوم (مثل NP109): نأخذها من جدول اليوم إذا رقمها مو من رحلات اليوم
   const todayNos = new Set(flightsOn(N.iso, N.dow).flatMap((f) => [f.n, f.ino]));
   const lateY = (no, base) => { const t = !todayNos.has(no) && late(state.fr, no); if (t) return (P.fr[no] = { ...t }); const e = late(P.fr, no); return e && e.t && tMin(e.t, base) >= 1380 ? e : null; };
   if (P) for (const f of flightsOn(Y.iso, Y.dow)) {
-    const li = f.ino && f.ia && lateY(f.ino, toMin(f.ia)), lo = lateY(f.n, toMin(f.t));
+    const li = f.ino && f.ia && lateY(f.ino, toMin(f.ia)), lo = lateY(f.n, stdMin(f));
     if (li && !P.ata[f.ino]) want.push({ no: f.ino, kind: "in", P });
-    if ((lo || li) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
+    if ((lo || li || stdMin(f) >= 1440) && !P.atd[f.n] && !(lo && lo.s === "departed" && N.mins > 240)) want.push({ no: f.n, kind: "out", P });
   }
   const ac = {};
   const FR = (await fr24Feed([...new Set(want.map((w) => cs(w.no)))])) || {};
