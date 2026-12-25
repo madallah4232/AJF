@@ -466,7 +466,7 @@ Deno.serve(async (req) => {
 واقع محطة الجوف: مطار صغير، رحلات داخلية أغلبها (السعودية، طيران ناس، طيران أديل) إلى الرياض وجدة والدمام وغيرها، وبعض الرحلات الدولية لمصر (Air Cairo، Nile Air). طائرات ضيقة البدن (عائلة A320/A321). ما فيه صالات ترانزيت ولا تحويل أمتعة بين رحلات ولا طائرات عريضة ولا مبنى شحن كبير.
 الموظفين: خدمة العملاء C.S (كاونتر وبوابة)، الساحة (Ramp)، منسق الحركة TRC، الكنترول (Load Control)، ومشرفي العمليات.
 دقتك ووضوح السؤال وفائدته للموظف أهم من عدد الأسئلة.`;
-      const STY = ["موقف مع راكب", "قرار سريع قبل الإقلاع", "رقم أو حد مسموح (وزن، عدد، وقت، Wh)", "الخطوة الصحيحة التالية في إجراء", "خطأ شائع: أي تصرف غلط", "متى يُسمح ومتى يُرفض", "مين المسؤول عن هذا الإجراء"];
+      const STY = ["موقف مع راكب", "قرار سريع قبل الإقلاع", "رقم أو حد مسموح (وزن، عدد، وقت، Wh)", "الخطوة الصحيحة التالية في إجراء", "الإجراء الصحيح بدل تصرف شائع غلط", "متى يُسمح ومتى يُرفض", "مين المسؤول عن هذا الإجراء"];
       // شكل الجواب إجباري (responseSchema) = ما يطلع JSON خربان ويضيع التوليد
       const QS_SCHEMA = { type: "OBJECT", properties: { qs: { type: "ARRAY", items: { type: "OBJECT", properties: {
         q: { type: "STRING" }, o: { type: "ARRAY", items: { type: "STRING" } }, a: { type: "INTEGER" }, d: { type: "INTEGER" },
@@ -483,17 +483,43 @@ Deno.serve(async (req) => {
         const w = NT(ev); if (w.length < 4) return false;
         return w.filter((x) => txtW.has(x)).length / w.length >= 0.9;
       };
-      let dropped = 0;
+      // الجهة صاحبة المصدر: كل سؤال لازم يذكرها صراحة، والجواب من دليلها هي فقط (ما نخلط شركة بشركة)
+      const OWN: Record<string, [string, RegExp]> = {
+        f3: ["طيران أديل (flyadeal)", /أديل|اديل|flyadeal/i],
+        xy: ["طيران ناس (flynas)", /طيران ناس|flynas/i],
+        sv: ["الخطوط السعودية (Saudia)", /السعودية|السعوديه|saudia|\bSV\b/i],
+        sgs: ["الخدمات الأرضية السعودية (SGS)", /SGS|الخدمات الأرضية|الخدمات الارضية/i],
+        gaca: ["الهيئة العامة للطيران المدني (GACA)", /الهيئة العامة للطيران المدني|الهيئه العامه للطيران المدني|GACA/i],
+      };
+      const ownerOf = (title: string, txt: string): string => {
+        const T = String(title || ""), H = String(txt || "").slice(0, 5000);
+        if (/flyadeal|أديل|اديل/i.test(T)) return "f3";
+        if (/flynas|طيران ناس/i.test(T)) return "xy";
+        if (/GOPM|Ground Operations Procedures Manual|saudia|السعودية/i.test(T)) return "sv";
+        if (/SGS|Saudi Ground Services/i.test(T + " " + H.slice(0, 600))) return "sgs";
+        if (/حقوق المسافرين|حقوق المسافر|الهيئة العامة للطيران المدني|الهيئه العامه للطيران المدني/.test(H)) return "gaca";
+        if (/flyadeal/i.test(H)) return "f3";
+        if (/flynas/i.test(H)) return "xy";
+        if (/saudia|السعودية|\bSV\d*\b/i.test(H)) return "sv";
+        return "";
+      };
+      // صيغة النفي ممنوعة ("أي مما يلي خطأ/ليس/عدا") لأنها تخلي الجواب "الصحيح" إجراء غلط وتلخبط الموظف
+      const NEG = /(أي|ايش|وش|ما|ماهو|ما هو|ما هي)[^؟?\n]{0,80}(خطأ|غلط|خاطئ|غير صحيح|لا يطابق|لا يتوافق|لا يُعد|لا يعد|لا يعتبر|لا يُعتبر|ليس من|ليست من|يخالف|مخالف)|(^|\s)(عدا|باستثناء)(\s|$)|\b(NOT|EXCEPT)\b/;
+      let dropped = 0, noOwn = 0;
       const batch = async (tk: string, k: number) => {
         const s = await pickSrc(tk); if (!s) return { rows: [] as Record<string, unknown>[], src: "" };
         const [tName, tRole, tDuty] = TOP[tk], c = s.c;
+        const ok_ = ownerOf(String(c.title || ""), s.txt); if (!ok_) { noOwn++; return { rows: [] as Record<string, unknown>[], src: String(c.title || "") }; }
+        const [own, ownRe] = OWN[ok_];
         const txtN = NORM(s.txt), txtW = new Set(NT(s.txt));
         // نرسل للنموذج بس الأسئلة السابقة من نفس المصدر (أقصر = أسرع، وأدق في منع التكرار)
         const avoid = OLD.filter((x) => x.src_id === c.id).slice(0, 40).map((x) => "- " + String(x.q).slice(0, 110)).join("\n");
         const sty = [...STY].sort(() => Math.random() - 0.5).slice(0, 3).join("، ");
         const prompt = `القسم: ${tName} — الأسئلة موجهة لـ ${tRole} في محطة الجوف.
 شغل هذا الموظف: ${tDuty}.
-المصدر: ${c.title || ""}${c.cd ? " (" + c.cd + ")" : ""}\nالنص:\n${s.txt}\n\n=====\nاكتب حتى ${k} أسئلة من هذا النص فقط، بهذه الشروط:
+المصدر: ${c.title || ""}${c.cd ? " (" + c.cd + ")" : ""}\nصاحب المصدر: ${own}\nالنص:\n${s.txt}\n\n=====\nاكتب حتى ${k} أسئلة من هذا النص فقط، بهذه الشروط:
+- كل سؤال لازم يذكر صراحة في نصه "${own}" (مثل: "على رحلة ${own}..." أو "حسب دليل ${own}...")، عشان الموظف يعرف الإجراء لأي جهة. والجواب من هذا المصدر فقط، ممنوع تخلطه بإجراءات شركة ثانية.
+- صيغة السؤال إيجابية دائماً: اسأل عن الإجراء الصحيح أو الرقم الصحيح. ممنوع منعاً باتاً: "أي مما يلي خطأ / غلط / لا يطابق / ليس / غير صحيح / عدا / باستثناء". الخيار الصحيح لازم يكون هو الإجراء الصحيح نفسه.
 - كل سؤال عن شي يسويه أو يقرره ${tRole} بنفسه في شغله اليومي (حسب شغله المكتوب فوق). إذا السؤال يخص قسم ثاني أو موظف الجوف ما بيواجهه، لا تكتبه.
 - ev: انسخ حرفياً من النص الجملة (أو جزء منها، 10 إلى 40 كلمة) اللي تثبت الجواب الصحيح. لا تعدّل فيها ولا تترجمها. إذا ما لقيت جملة تثبت الجواب صراحة، لا تكتب السؤال.
 - الجواب الصحيح مأخوذ من الجملة اللي في ev نفسها، مو استنتاج ولا من معلوماتك العامة.
@@ -512,6 +538,8 @@ Deno.serve(async (req) => {
           const q = String(x.q || "").trim(), o = (Array.isArray(x.o) ? x.o : []).map((t: unknown) => String(t || "").trim()), ai = Number(x.a);
           if (Number(x.rel) < 4 || q.length < 8 || o.length !== 4 || o.some((t: string) => !t) || new Set(o).size !== 4 || !(ai >= 0 && ai <= 3)) { dropped++; continue; }
           if (o.some((t: string) => /كل ما سبق|جميع ما سبق|لا شيء مما سبق|كل الخيارات/.test(t))) { dropped++; continue; }
+          if (NEG.test(q)) { dropped++; continue; } // سؤال بصيغة النفي
+          if (!ownRe.test(q)) { dropped++; continue; } // السؤال ما ذكر صاحب المصدر
           if (!inText(String(x.ev || ""), txtN, txtW)) { dropped++; continue; } // الدليل مو موجود في النص = ممكن مخترع
           const f = fp(q, o[ai]);
           if (FP.some((g) => sim(f, g) >= 0.7)) { dropped++; continue; } // نفس المعلومة موجودة (حتى لو بصياغة ثانية)
@@ -520,8 +548,9 @@ Deno.serve(async (req) => {
         }
         if (!cand.length) return { rows: [] as Record<string, unknown>[], src: String(c.title || "") };
         // ===== مراجعة مستقلة: نموذج سريع يحل الأسئلة من النص بدون ما يشوف الجواب. نعتمد بس اللي جوابه يطابق =====
-        const vp = `النص:\n${s.txt}\n\n=====\nحل هذه الأسئلة من النص فقط. لكل سؤال:
-- p: رقم الخيار الصحيح (0 إلى 3) حسب النص. إذا النص ما يحدد الجواب بشكل صريح، أو فيه أكثر من خيار صحيح، أو السؤال غامض، أرجع -1.
+        const vp = `النص:\n${s.txt}\n\n=====\nالنص من: ${own}.
+حل هذه الأسئلة من النص فقط. لكل سؤال:
+- p: رقم الخيار الصحيح (0 إلى 3) حسب النص. إذا النص ما يحدد الجواب بشكل صريح، أو فيه أكثر من خيار صحيح، أو السؤال غامض، أو صيغته نفي (أي مما يلي خطأ/ليس/عدا)، أو يسأل عن شركة غير ${own}، أرجع -1.
 - gl: كل كلمة أو اختصار بالإنجليزي ظاهر في السؤال أو الخيارات مع شرح عربي مختصر (2 إلى 10 كلمات). إذا ما فيه أرجع [].
 الأسئلة:\n${cand.map((c, i) => `(${i}) ${c.q}\n${c.o.map((t, n) => `   ${n}) ${t}`).join("\n")}`).join("\n")}
 أرجع JSON: {"r":[{"i":0,"p":2,"gl":[{"t":"...","ar":"..."}]}]}`;
@@ -547,7 +576,7 @@ Deno.serve(async (req) => {
       const rows = R.flatMap((r) => r.rows).slice(0, want);
       if (rows.length) { const { error } = await sb.from("ajf_quiz_q").insert(rows); if (error) return out({ s: "err", e: error.message }); }
       const srcs = [...new Set(R.map((r) => r.src).filter(Boolean))].join(" · ");
-      return out({ s: "ok", n: rows.length, drop: dropped, src: srcs || "التعاميم والأدلة", topic: [...new Set(tks.map((t) => TOP[t][0]))].join(" + ") });
+      return out({ s: "ok", n: rows.length, drop: dropped, noown: noOwn, src: srcs || "التعاميم والأدلة", topic: [...new Set(tks.map((t) => TOP[t][0]))].join(" + ") });
     } catch (e) { return out({ s: "aierr", e: String(e).slice(0, 300) }); }
   }
   // ---------- 📖 شرح الكلمات الإنجليزية بالعربي للأسئلة القديمة (20 سؤال كل مرة، والجوال يكرر لين تخلص) ----------
