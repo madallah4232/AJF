@@ -2,7 +2,8 @@
    تجربة لمدالله فقط. يبدأ فاضي: راكب أو عائلة بالإضافة اليدوية، أو بوردنق جاهز بقارئ الباركود (PDF417 · IATA BCBP).
    كل شيء محفوظ في هذا الجهاز فقط (ajf_ci2) وينحذف تلقائيًا بعد يومين: ما فيه اتصال بالسيرفر ولا يلمس الشيت.
    السكوينس من الطرفين: بوردنق GoNow/الأونلاين يصعد من 1، واليدوي ينزل من 186. وصاحب البوردنق الجاهز له الأولوية في المقعد.
-   كل عملية تنطبق على نسخة، ثم يراجعها audit كاملة، وما تنحفظ إلا إذا سلمت. الكاميرا تشتغل فقط وشاشة القارئ مفتوحة. */
+   كل عملية تنطبق على نسخة، ثم يراجعها audit كاملة، وما تنحفظ إلا إذا سلمت. الكاميرا تشتغل فقط وشاشة القارئ مفتوحة.
+   التاق تلقائي من رول التاقات: الموظف يكتب أول رقم في الرول مرة وحدة، والتطبيق يعطي كل شنطة الرقم اللي بعده. أي رقم انصرف (حتى لو انحذف أو تالف) ما يرجع أبدًا. */
 (function(G){
 "use strict";
 /* ================= المحرّك (بدون شاشة — يختبره tools/citest.mjs) ================= */
@@ -12,6 +13,9 @@ const SEATS=ROWS.flatMap(r=>[...COLS].map(c=>r+c)),SEATSET=new Set(SEATS);
 const rowOf=s=>parseInt(s,10),zoneOf=s=>{const r=rowOf(s);return r<=11?1:r<=22?2:3},isExit=s=>EXIT.includes(rowOf(s));
 const dig=v=>String(v==null?"":v).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/٫/g,".").trim();
 const tagKey=t=>dig(t).slice(-6),TYS=["M","F","C"];
+/* رول التاقات: d.tg = الرقم الجاي، d.tgl = كل رقم انصرف أو تالف (ما يرجع أبدًا) */
+const mig=d=>{if(d&&Array.isArray(d.pax)){if(!Array.isArray(d.tgl))d.tgl=d.pax.flatMap(p=>p.bags.map(b=>dig(b.t)));if(d.tg===undefined)d.tg=""}return d};
+const tInc=t=>{const h=t.slice(0,-6),n=+t.slice(-6)+1;return n>999999?"":h+String(n).padStart(6,"0")};
 const stop=m=>{const e=new Error(m);e.ci=1;throw e};
 const byId=(d,id)=>d.pax.find(p=>p.id===id)||stop("الراكب غير موجود");
 const onMax=d=>d.pax.reduce((m,p)=>p.st==="on"?Math.max(m,p.seq):m,0);
@@ -23,14 +27,22 @@ function seatErr(d,p,s){
   const st=seatState(d,s,p.id);if(st==="tk")return"المقعد "+s+" مأخوذ";if(st==="rs")return"المقعد "+s+" مقفل";
   if(isExit(s)&&p.ty==="C")return"مخرج الطوارئ ممنوع للطفل";if(isExit(s)&&p.inf)return"مخرج الطوارئ ممنوع لراكب معه رضيع";return""}
 function bagErr(d,id,bags){
-  const seen=new Map();for(const p of d.pax)if(p.id!==id)for(const b of p.bags)seen.set(tagKey(b.t),p.name);
+  const own=new Set((d.pax.find(p=>p.id===id)||{bags:[]}).bags.map(b=>tagKey(b.t))),seen=new Map();for(const p of d.pax)if(p.id!==id)for(const b of p.bags)seen.set(tagKey(b.t),p.name);
   for(let i=0;i<bags.length;i++){const t=dig(bags[i].t),k=dig(bags[i].kg),n="الشنطة "+(i+1)+": ";
     if(!/^\d{6,10}$/.test(t))return n+"رقم التاق من 6 إلى 10 أرقام";
     if(!/^\d{1,2}(\.\d)?$/.test(k)||+k<=0)return n+"اكتب الوزن بالكيلو";
     if(+k>BAGMAX)return n+"الوزن أكثر من "+BAGMAX+" كيلو";
-    const q=tagKey(t);if(seen.has(q))return n+"التاق مكرر، مسجل على "+seen.get(q);seen.set(q,"نفس الراكب")}
+    const q=tagKey(t);if(seen.has(q))return n+"التاق مكرر، مسجل على "+seen.get(q);
+    if(!bags[i].a&&!own.has(q)&&(d.tgl||[]).some(x=>tagKey(x)===q))return n+"التاق "+t+" انصرف قبل كذا (شنطة محذوفة أو تاق تالف). استخدم تاق جديد";seen.set(q,"نفس الراكب")}
   return""}
 const kg=b=>Math.round(b.reduce((s,x)=>s+ +dig(x.kg),0)*10)/10,clean=b=>b.map(x=>({t:dig(x.t),kg:+dig(x.kg)}));
+/* يعطي الشنط التلقائية (a:1) أرقامها من الرول بالترتيب، ويتخطى أي رقم مستخدم. يعدّل d.tg فقط */
+function fill(d,bags){const used=new Set((d.tgl||[]).map(tagKey));for(const p of d.pax)for(const b of p.bags)used.add(tagKey(b.t));for(const b of bags)if(!b.a&&b.t)used.add(tagKey(b.t));
+  return bags.map(b=>{if(!b.a)return b;if(!d.tg)stop(d.tgl&&d.tgl.length?"انتهت أرقام الرول. اكتب أول رقم في الرول الجديد":"اكتب أول رقم في رول التاقات");let t=d.tg,k=0;while(used.has(tagKey(t))){t=tInc(t);if(!t||++k>2000)stop("انتهت أرقام الرول. ابدأ رول جديد")}
+    used.add(tagKey(t));d.tg=tInc(t);return{t,kg:b.kg,a:1}})}
+/* أرقام التاق المتوقعة قبل الحفظ (نفس اللي بيعطيها الحفظ) */
+const peek=(d,bags)=>{try{return fill(JSON.parse(JSON.stringify(mig(JSON.parse(JSON.stringify(d))))),bags.map(b=>({...b}))).map(b=>b.t)}catch(e){return bags.map(b=>b.a?"":dig(b.t))}};
+const spend=(d,bags)=>{for(const b of bags){const t=dig(b.t);if(!d.tgl.some(x=>tagKey(x)===tagKey(t)))d.tgl.push(t)}};
 const up=s=>String(s||"").toUpperCase().replace(/[-_.]/g," ").replace(/\s+/g," ").trim();
 function mkName(last,first){const l=up(last),f=up(first);
   if(!l||!f)return{e:"اكتب اسم العائلة والاسم"};if(!/^[A-Z' ]+$/.test(l+f))return{e:"اكتب الاسم بالإنجليزي مثل الهوية"};if(l.length<2||f.length<2)return{e:"الاسم ناقص"};return{n:l+"/"+f}}
@@ -61,7 +73,8 @@ function match(d,bp){if(bp.e)return bp.e;const F3=bp.legs.filter(l=>l.air==="F3"
 /* المراجعة الشاملة: فاضية = البيانات سليمة */
 function audit(d){
   const E=[],seq=new Map(),seat=new Map(),tag=new Set(),ids=new Set();
-  if(!Array.isArray(d.pax)||!Array.isArray(d.blk)||!Array.isArray(d.burn)||!Number.isInteger(d.low))return["البيانات تالفة"];
+  if(!Array.isArray(d.pax)||!Array.isArray(d.blk)||!Array.isArray(d.burn)||!Number.isInteger(d.low)||!Array.isArray(d.tgl)||typeof d.tg!=="string")return["البيانات تالفة"];
+  if(d.tg&&!/^\d{6,10}$/.test(d.tg))E.push("رقم الرول غير صحيح");const TG=new Set(d.tgl.map(tagKey));
   for(const p of d.pax){
     if(ids.has(p.id))E.push("سجل مكرر: "+p.name);ids.add(p.id);
     if(!["on","mn"].includes(p.st)||!TYS.includes(p.ty)||![0,1].includes(p.inf)||!p.name)E.push("بيانات ناقصة: "+(p.name||p.id));
@@ -73,7 +86,7 @@ function audit(d){
     else{if(!SEATSET.has(p.seat))E.push("مقعد غير موجود: "+p.seat);if(seat.has(p.seat))E.push("المقعد "+p.seat+" لراكبين");seat.set(p.seat,1);
       if(p.mv)E.push("حالة المقعد متناقضة: "+p.name);if(d.blk.includes(p.seat))E.push("المقعد "+p.seat+" مقفل وعليه راكب");
       if(p.st==="mn"&&isExit(p.seat)&&(p.ty==="C"||p.inf))E.push("طفل أو رضيع في مخرج الطوارئ: "+p.seat)}
-    for(const b of p.bags){const k=tagKey(b.t);if(tag.has(k))E.push("تاق مكرر: "+b.t);tag.add(k);if(!(b.kg>0&&b.kg<=BAGMAX))E.push("وزن غير صحيح: "+b.t)}
+    for(const b of p.bags){const k=tagKey(b.t);if(tag.has(k))E.push("تاق مكرر: "+b.t);tag.add(k);if(!TG.has(k))E.push("تاق غير مسجل في الرول: "+b.t);if(!(b.kg>0&&b.kg<=BAGMAX))E.push("وزن غير صحيح: "+b.t)}
   }
   return E}
 function totals(d){
@@ -93,8 +106,8 @@ const OPS={
       if(!m.seat)stop(k.n+": اختر المقعد");const e=seatErr(d,p,m.seat);if(e)stop(k.n+": "+e);p.seat=m.seat;
       if(c&&d.pax.some(x=>x.pnr===c&&tEnd(x.name)===tEnd(k.n)))stop(k.n+" مسجل من قبل بنفس الحجز");
       p.seq=give(d);d.pax.push(p);out.push(p)});
-    const e=bagErr(d,out[0].id,bags||[]);if(e)stop(e);out[0].bags=clean(bags||[]);
-    return(out.length>1?`عائلة ${out.length}: `:"")+out.map(p=>`${p.name} ${p.seat} رقم ${p.seq}`).join("، ")},
+    const B=fill(d,bags||[]),e=bagErr(d,out[0].id,B);if(e)stop(e);out[0].bags=clean(B);spend(d,B);
+    return(out.length>1?`عائلة ${out.length}: `:"")+out.map(p=>`${p.name} ${p.seat} رقم ${p.seq}`).join("، ")+(B.length?" · تاق "+B.map(b=>dig(b.t)).join("، "):"")},
   /* بوردنق جاهز: مقعده له واليدوي اللي في نفس المقعد ينتقل. أما الرقم المكرر فيوقف (الأرقام الأقل غالبًا منصرفة أونلاين) */
   scan(d,{bp,ty,inf,hand}){const e=match(d,bp);if(e)stop(e);const l=bp.leg;
     if(!d.num){d.num=l.num;d.from=l.from;d.to=l.to;d.jd=l.jd}
@@ -109,7 +122,12 @@ const OPS={
     d.blk=d.blk.filter(s=>s!==l.seat);
     d.pax.push({id:d.nid++,g:0,name:up(bp.name),pnr:l.pnr,ty,inf:inf&&ty!=="C"?1:0,st:"on",seat:l.seat,seq,bags:[],vf:0,mv:0,old:0,gn:0,hand:hand?1:0});
     return`${hand?"بوردنق مكتوب":"باركود"}: ${up(bp.name)} ${l.seat} رقم ${seq}`+(fix.length?" · "+fix.join(" · "):"")},
-  bags(d,{id,bags}){const p=byId(d,id),e=bagErr(d,id,bags);if(e)stop(e);p.bags=clean(bags);return`عفش ${p.name}: ${bags.length}`},
+  bags(d,{id,bags}){const p=byId(d,id),B=fill(d,bags),e=bagErr(d,id,B);if(e)stop(e);p.bags=clean(B);spend(d,B);const nw=B.filter(b=>b.a);return`عفش ${p.name}: ${B.length}`+(nw.length?" · تاق جديد "+nw.map(b=>b.t).join("، "):"")},
+  /* أول رقم في رول التاقات (أو رول جديد) */
+  roll(d,{t}){const v=dig(t);if(!/^\d{6,10}$/.test(v))stop("رقم التاق من 6 إلى 10 أرقام");if(d.tg===v)stop("هذا هو الرقم الجاي");
+    if(d.tgl.some(x=>tagKey(x)===tagKey(v))||d.pax.some(p=>p.bags.some(b=>tagKey(b.t)===tagKey(v))))stop("الرقم "+v+" انصرف قبل كذا في هذي الرحلة");d.tg=v;return"رول التاقات يبدأ من "+v},
+  /* التاق الجاي تالف أو ضايع: ينحرق وما ينعطى */
+  tskip(d){if(!d.tg)stop("ما فيه رول تاقات");const[b]=fill(d,[{a:1,kg:1}]);d.tgl.push(b.t);return"تاق تالف ما ينعطى: "+b.t},
   verify(d,{id,seat,seq}){const p=byId(d,id);if(p.st!=="mn"||!p.seat)stop("ما فيه بوردنق يدوي لهذا الراكب");
     if(up(seat).replace(/\s/g,"")!==p.seat)stop("المقعد المكتوب على البوردنق ما يطابق. الصحيح "+p.seat);
     if(+dig(seq)!==p.seq)stop("السكوينس المكتوب على البوردنق ما يطابق. الصحيح "+p.seq);p.vf=1;p.old=0;return"تأكد بوردنق "+p.name},
@@ -126,12 +144,12 @@ function blockers(d){const T=totals(d).T,B=[],n=d.pax.length;if(!n)B.push("ما 
   if(T.all!==n||new Set(d.pax.map(p=>p.seq)).size!==n)B.push("عدد الأرقام لا يساوي عدد الركاب");if(new Set(d.pax.filter(p=>p.seat).map(p=>p.seat)).size!==n-T.mv)B.push("عدد المقاعد لا يساوي عدد الركاب");return B.concat(audit(d))}
 /* نسخة ← تعديل ← مراجعة. الأصل ما يتغير أبدًا */
 function apply(d,op,a){if(d.closed&&op!=="open"&&op!=="gonow")stop("القبول مقفل. افتحه أولًا للتعديل");
-  const n=JSON.parse(JSON.stringify(d)),m=OPS[op](n,JSON.parse(JSON.stringify(a||{}))),E=audit(n);if(E.length)stop("انوقفت العملية: "+E[0]);
+  const n=mig(JSON.parse(JSON.stringify(d))),m=OPS[op](n,JSON.parse(JSON.stringify(a||{}))),E=audit(n);if(E.length)stop("انوقفت العملية: "+E[0]);
   n.rev++;n.log.push([Date.now(),m]);if(n.log.length>600)n.log=n.log.slice(-600);return n}
 /* رحلة جديدة. num فاضي = تاخذ بياناتها من أول بوردنق */
 function fresh({num,from,to,date}={}){const n=dig(num).replace(/^F3\s*/i,"").replace(/^0+/,"");
   if(num!=null&&num!==""){if(!/^\d{1,4}$/.test(n))stop("رقم الرحلة غير صحيح");if(!/^[A-Z]{3}$/.test(from)||!/^[A-Z]{3}$/.test(to)||from===to)stop("رمز المطار 3 حروف");if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))stop("حدد التاريخ")}
-  return{v:2,rev:0,at:Date.now(),num:n,from:n?from:"",to:n?to:"",date:n?date:"",jd:n?jday(date):0,pax:[],nid:1,low:MAX+1,burn:[],blk:[],inf:[],closed:0,log:[]}}
+  return{v:2,rev:0,at:Date.now(),num:n,from:n?from:"",to:n?to:"",date:n?date:"",jd:n?jday(date):0,pax:[],nid:1,low:MAX+1,burn:[],blk:[],inf:[],closed:0,log:[],tg:"",tgl:[]}}
 /* مقاعد متجاورة للمجموعة: نفس الجهة، ثم نفس الصف، ثم أقرب المتاح */
 function suggest(d,grp){const n=grp.length,fit=L=>grp.every((m,i)=>L[i]&&!seatErr(d,m,L[i])),try1=S=>{for(const r of ROWS)for(const cs of S)for(let i=0;i+n<=cs.length;i++){const L=[...cs.slice(i,i+n)].map(c=>r+c);if(fit(L))return L}return null};
   const a=n<=3&&try1(["ABC","DEF"])||n<=6&&try1([COLS]);if(a)return a;
@@ -140,17 +158,19 @@ function suggest(d,grp){const n=grp.length,fit=L=>grp.every((m,i)=>L[i]&&!seatEr
 const norm=s=>dig(s).toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
 function find(d,q){const W=norm(q).split(" ").filter(Boolean),L=d.pax.slice().sort((a,b)=>b.id-a.id);if(!W.length)return L;
   return L.filter(p=>{const T=norm(p.name).split(" ").concat(p.pnr,p.seat||"",String(p.seq),p.bags.map(b=>b.t),p.bags.map(b=>tagKey(b.t)));return W.every(w=>T.some(t=>t.startsWith(w)))})}
-const ENG={MAX,ROWS,COLS,SEATS,EXIT,KEEP,zoneOf,isExit,audit,totals,blockers,apply,fresh,find,nextSeq,onMax,gap,seatErr,seatState,bagErr,kg,parse,match,jday,suggest,mkName};
+const ENG={MAX,ROWS,COLS,SEATS,EXIT,KEEP,zoneOf,isExit,audit,totals,blockers,apply,fresh,find,nextSeq,onMax,gap,seatErr,seatState,bagErr,kg,parse,match,jday,suggest,mkName,peek,mig,tInc};
 G.CI_ENG=ENG;
 if(typeof document==="undefined")return;
 
 /* ================= الشاشة ================= */
 const KEY="ajf_ci2",E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const own=()=>{try{return hOK()}catch(e){return false}};
-let el=null,S=null,V="home",Q="",D=null,ERR="",OKM="",bad="";
+let el=null,S=null,V="home",Q="",D=null,ERR="",OKM="",bad="",FROM="home";
 function load(){bad="";try{localStorage.removeItem("ajf_ci1")}catch(e){}let r=null;try{r=localStorage.getItem(KEY)}catch(e){}if(!r)return null;
-  try{const d=JSON.parse(r);if(d&&d.v===2){if(Date.now()-d.at>KEEP){localStorage.removeItem(KEY);return null}const A=audit(d);if(!A.length)return d;bad=A[0]}else bad="ملف غير مفهوم"}catch(e){bad="ملف الرحلة تالف"}return null}
-function store(n){const s=JSON.stringify(n);try{localStorage.setItem(KEY,s);if(localStorage.getItem(KEY)!==s)throw 0}catch(e){stop("ما انحفظ في الجهاز، فالعملية ملغاة")}S=n}
+  try{const d=JSON.parse(r);if(d&&d.v===2){if(Date.now()-d.at>KEEP){localStorage.removeItem(KEY);return null}mig(d);const A=audit(d);if(!A.length)return d;bad=A[0]}else bad="ملف غير مفهوم"}catch(e){bad="ملف الرحلة تالف"}return null}
+function store(n){const s=JSON.stringify(n);try{localStorage.setItem(KEY,s);if(localStorage.getItem(KEY)!==s)throw 0}catch(e){stop("ما انحفظ في الجهاز، فالعملية ملغاة")}S=n;try{if(n.tg)localStorage.setItem(RK,n.tg)}catch(e){}}
+/* آخر رقم رول: يقترحه في الرحلة الجاية (الموظف يأكده بنفسه) */
+const RK="ajf_ci_roll",rollHint=()=>{let v="";try{v=localStorage.getItem(RK)||""}catch(e){}return /^\d{6,10}$/.test(v)&&!S.tgl.some(x=>x.slice(-6)===v.slice(-6))?v:""};
 /* الحفظ يتأكد بالقراءة، ويرفض إذا نافذة ثانية غيّرت البيانات */
 function run(op,a){ERR="";OKM="";try{let r=null;try{r=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
     if(!r||r.rev!==S.rev||r.at!==S.at){const x=load();if(x)S=x;stop("البيانات تغيّرت من نافذة ثانية. أعد العملية")}
@@ -172,14 +192,19 @@ function setup(){let F=[];try{F=flightsOn(TODAY).filter(f=>/^F3/.test(f.n)&&!f.o
   ${btn("data-any","🧪 تجربة: خذ الرحلة من أول بوردنق أمسحه")}
   <details class="sim"><summary>رحلة ثانية</summary><div class="g2">${inp('id="ciFn"',"رقم الرحلة","",'inputmode="numeric" maxlength="4" placeholder="254"')}${inp('id="ciFt"',"إلى","RUH",'maxlength="3" autocapitalize="characters"')}</div><label class="sr"><span>التاريخ</span><input id="ciFd" type="date" value="${dt}"></label>${btn("data-cust","ابدأ")}</details>
   <p class="hn">البيانات في هذا الجهاز فقط، وتنحذف تلقائيًا بعد يومين.</p>`}
-function resH(){const R=find(S,Q);if(!S.pax.length)return`<p class="hn">ما فيه ركاب إلى الآن. أضف أول راكب أو امسح بوردنق.</p>`;if(!R.length)return`<p class="hn">ما فيه نتيجة.</p>`;return R.slice(0,40).map(rowP).join("")+(R.length>40?`<p class="hn">و${R.length-40} غيرهم. ابحث للوصول إليهم.</p>`:"")}
+function resH(){const R=find(S,Q);if(!S.pax.length)return`<p class="hn">ما فيه ركاب إلى الآن. أضف أول راكب أو امسح بوردنق.</p>`;if(!R.length)return`<p class="hn">ما فيه نتيجة.</p>`;return R.slice(0,200).map(rowP).join("")}
+/* أيقونة الركاب بستايل الآيفون: الرقم الأحمر = عدد الركاب، والضغط يفتح الأسماء */
+const PIC='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9.5" r="2.6"/><path d="M15.6 14.6A5 5 0 0 1 21 19.5"/></svg>';
+function paxIcon(){const n=S.pax.length;return`<button type="button" class="ap" data-v="list" aria-label="الركاب: ${n}"><span class="ai">${PIC}${n?`<i class="bd">${n>999?"999+":n}</i>`:""}</span><small>الركاب</small></button>`}
+function listV(){const{T}=totals(S);return`<div class="lh"><span><b>${S.pax.length}</b> راكب${T.I?` + ${T.I} رضيع`:""}</span><small>يدوي ${T.mn} · بوردنق جاهز ${T.on}</small></div>
+  ${S.pax.length>1?`<div class="sr">${inp('id="ciQ" aria-label="بحث"',"ابحث بالاسم أو المقعد أو السكوينس أو التاق",Q)}</div>`:""}<div id="ciR">${resH()}</div>`}
 function home(){const{T}=totals(S),need=S.pax.filter(p=>p.mv||p.st==="mn"&&!p.vf),g=gap(S);
   return`<div class="k2"><div><b>${T.all}</b><small>راكب${T.I?` + ${T.I} رضيع`:""}</small></div><div><b>${T.pc}</b><small>شنطة · ${T.kg} كيلو</small></div></div>
   ${S.closed?`<div class="wn">🔒 القبول مقفل. افتحه من الملخص إذا احتجت تعديل.</div>`:`${btn("data-add","+ أضف راكب أو عائلة","go")}${btn("data-scan","▥ امسح بوردنق جاهز","go bl")}`}
+  <div class="ic">${paxIcon()}</div>
   ${g<10?`<div class="wn">⚠️ بقي ${Math.max(0,g)} أرقام يدوية فقط. راجع المشرف.</div>`:""}
   ${need.length?`<h5>يحتاج إجراء (${need.length})</h5>${need.map(rowP).join("")}`:""}
-  <h5>الركاب (${S.pax.length}) · يدوي ${T.mn} · بوردنق جاهز ${T.on}</h5>
-  ${S.pax.length>4?`<div class="sr">${inp('id="ciQ" aria-label="بحث"',"ابحث بالاسم أو المقعد أو السكوينس أو التاق",Q)}</div>`:""}<div id="ciR">${resH()}</div>
+
   <div class="g2">${btn('data-v="sum"',"📊 الملخص والإقفال")}${btn('data-v="back"',"🔁 رجع GoNow")}</div>
   <details class="sim"><summary>خيارات</summary>${btn('data-v="blk"',`قفل مقاعد أعرف أنها مأخوذة${S.blk.length?` (${S.blk.length})`:""}`)}${btn('data-v="log"',"سجل العمليات")}${btn("data-reset","حذف الرحلة والبدء من جديد","rd")}</details>`}
 
@@ -191,7 +216,12 @@ function seatMap(me,pick,bl){
   <div class="mp" dir="ltr"><div class="rw hd">${[..."ABC"].map(c=>`<b>${c}</b>`).join("")}<b></b>${[..."DEF"].map(c=>`<b>${c}</b>`).join("")}</div>
   ${ROWS.map(r=>`${r===1||r===12||r===23?`<div class="zn" dir="rtl">زون ${zoneOf(r+"A")}</div>`:""}<div class="rw${EXIT.includes(r)?" xt":""}">${[..."ABC"].map(c=>one(r+c)).join("")}<b>${r}</b>${[..."DEF"].map(c=>one(r+c)).join("")}</div>`).join("")}</div>`}
 const bagT=()=>`${D.bags.length} شنطة · ${kg(D.bags.map(b=>({kg:/^\d+(\.\d)?$/.test(dig(b.kg))?b.kg:0})))} كيلو`;
-const bagsH=()=>`${D.bags.map((b,i)=>`<div class="bg">${inp(`data-bt="${i}"`,"رقم التاق",b.t,'inputmode="numeric" maxlength="10"')}${inp(`data-bk="${i}"`,"كيلو",b.kg,'inputmode="decimal" maxlength="4"')}<button type="button" data-bx="${i}" aria-label="حذف الشنطة ${i+1}">✕</button></div>`).join("")||`<p class="hn">بدون عفش. أضف شنطة إذا معه.</p>`}${btn("data-badd","+ أضف شنطة")}<div class="bt0" id="ciBT">${bagT()}</div>`;
+/* الشنطة التلقائية {a:1}: رقمها من الرول. القديمة {o:1}: رقمها ثابت. اليدوية: يكتب رقمها */
+const pvT=()=>peek(S,D.bags),nxT=()=>peek(S,D.bags.concat({a:1,kg:1})).pop();
+const chkB=id=>{try{const c=mig(JSON.parse(JSON.stringify(S)));return bagErr(c,id,fill(c,D.bags.map(b=>({...b}))))}catch(e){return e.ci?e.message:"خطأ غير متوقع"}};
+const rollH=()=>{const h=S.tg?"":rollHint();return`<div class="cd rl"><p><b>${S.tg?"رول تاقات جديد":"رول التاقات"}</b></p><p class="hn">اكتب أول رقم في الرول اللي بيدك، مرة وحدة، والتطبيق يعطي كل شنطة الرقم اللي بعده.${h?" المقترح هو الرقم الجاي من آخر رول، تأكد منه.":""}</p>${inp('id="ciRl"',"أول رقم في الرول",h,'inputmode="numeric" maxlength="10"')}<div class="g2">${btn("data-rl",S.tg?"ابدأ الرول الجديد":"ابدأ","go")}${S.tg?btn("data-rlx","إلغاء"):""}</div></div>`};
+const bagsH=()=>{const T=pvT(),nx=S.tg?nxT():"";return`${!S.tg||D.rn?rollH():""}${D.bags.map((b,i)=>`<div class="bg">${b.a||b.o&&!b.e?`<div class="tg"><small>${b.a?"التاق "+(i+1)+" · تلقائي":"التاق "+(i+1)}</small><b dir="ltr">${E(b.a?T[i]||"—":dig(b.t))}</b><button type="button" data-bm="${i}" aria-label="اكتب رقم التاق ${i+1} يدويًا">✎</button></div>`:inp(`data-bt="${i}"`,"رقم التاق (يدوي)",b.t,'inputmode="numeric" maxlength="10"')}${inp(`data-bk="${i}"`,"كيلو",b.kg,'inputmode="decimal" maxlength="4"')}<button type="button" data-bx="${i}" aria-label="حذف الشنطة ${i+1}">✕</button></div>`).join("")||`<p class="hn">بدون عفش. أضف شنطة إذا معه.</p>`}${btn("data-badd","+ أضف شنطة")}
+  ${S.tg&&!D.rn?`<div class="nx"><span>التاق الجاي <b dir="ltr">${E(nx||"—")}</b></span><button type="button" data-tsk>تالف؟ تخطّاه</button><button type="button" data-rn>رول جديد</button></div>`:""}${D.bags.some(b=>b.a)?`<p class="hn">ألصق التاقات بنفس الترتيب، وتأكد أن الرقم نفس اللي على التاق.</p>`:""}<div class="bt0" id="ciBT">${bagT()}</div>`};
 const stp=n=>`<div class="sp" aria-label="الخطوة ${n} من 4">${["الاسم","المقعد","العفش","السكوينس"].map((t,i)=>`<span class="${i+1<n?"dn":i+1===n?"on":""}">${t}</span>`).join("")}</div>`;
 const nmOf=m=>{const k=mkName(m.l,m.f);return k.n||"—"};
 function grpV(){const G1=D.grp,s=D.step,fam=G1.length>1;
@@ -204,7 +234,7 @@ function grpV(){const G1=D.grp,s=D.step,fam=G1.length>1;
   if(s==="bags")return stp(3)+`<h3>${fam?"عفش العائلة كلها":"العفش"}</h3>${fam?`<p class="hn">يُسجل على <bdi>${E(nmOf(G1[0]))}</bdi>.</p>`:""}`+bagsH()+btn("data-bgok","التالي: المراجعة","go");
   const dup=G1.filter(m=>S.pax.some(p=>tEnd(p.name)===tEnd(nmOf(m)))).map(nmOf),kids=G1.every(m=>m.ty==="C");
   return stp(4)+(dup.length?`<div class="wn">⚠️ يوجد راكب بنفس الاسم: <bdi>${E(dup.join(", "))}</bdi>. تأكد من الهوية أنه شخص ثاني.</div>`:"")+(kids?`<div class="wn">⚠️ طفل بدون مرافق بالغ. راجع المشرف.</div>`:"")+(G1.some(m=>isExit(m.seat))?`<div class="wn">⚠️ مقعد في مخرج الطوارئ. تأكد أن الراكب تنطبق عليه الشروط.</div>`:"")+
-    `<div class="cd">${G1.map(m=>`<p class="ln"><span><bdi>${E(nmOf(m))}</bdi><small> · ${TY[m.ty]}${m.inf?" + رضيع":""}</small></span><b dir="ltr">${m.seat}</b></p>`).join("")}</div><div class="cd"><p><b>${bagT()}</b></p>${D.bags.map(b=>`<p><bdi>${E(dig(b.t))}</bdi> · ${E(dig(b.kg))} كيلو</p>`).join("")}</div>`+
+    `<div class="cd">${G1.map(m=>`<p class="ln"><span><bdi>${E(nmOf(m))}</bdi><small> · ${TY[m.ty]}${m.inf?" + رضيع":""}</small></span><b dir="ltr">${m.seat}</b></p>`).join("")}</div><div class="cd"><p><b>${bagT()}</b></p>${(T=>D.bags.map((b,i)=>`<p><bdi>${E(T[i]||"—")}</bdi> · ${E(dig(b.kg))} كيلو${b.a?" · تلقائي":""}</p>`).join(""))(pvT())}</div>`+
     btn("data-issue",fam?`أكّد وأعطهم ${G1.length} أرقام سكوينس`:"أكّد وأعطه السكوينس","go")+btn('data-gs="seats"',"غيّر المقاعد")+btn('data-gs="names"',"عدّل الأسماء")}
 function passV(){const p=P(),q=S.pax.filter(x=>x.g===p.g&&p.g&&x.st==="mn"),k=q.findIndex(x=>x.id===p.id)+1;
   return(q.length>1?`<h5>بوردنق ${k} من ${q.length}</h5>`:"")+(p.old?`<div class="wn">⚠️ اسحب البوردنق القديم وأتلفه.</div>`:"")+`<h3>انقل هذه البيانات إلى البوردنق اليدوي</h3><div class="bp"><div class="w"><small>الاسم</small><b dir="ltr">${E(p.name)}</b></div>${S.num?`<div><small>الرحلة</small><b dir="ltr">F3 ${S.num}</b></div><div><small>القطاع</small><b dir="ltr">${S.from}–${S.to}</b></div>`:""}<div><small>المقعد</small><b class="x" dir="ltr">${p.seat}</b></div><div><small>السكوينس</small><b class="x" dir="ltr">${String(p.seq).padStart(4,"0")}</b></div><div><small>الزون</small><b>${zoneOf(p.seat)}</b></div><div><small>شنط · كيلو</small><b dir="ltr">${p.bags.length} · ${kg(p.bags)}</b></div></div>
@@ -270,18 +300,18 @@ function backV(){const L=S.pax.filter(p=>p.st==="mn"||p.bags.length).sort((a,b)=
   return`<h3>أدخل هؤلاء في GoNow</h3><p class="hn">أوقف القبول اليدوي أولًا. ثبّت نفس المقعد، وإذا أعطى GoNow رقمًا مختلفًا صحّحه على البوردنق.</p><div class="bt0">تم ${dn} من ${L.length}</div>${L.map(p=>`<label class="p gn"><span><b dir="ltr">${E(p.name)}</b><small>${p.pnr?`<bdi>${E(p.pnr)}</bdi> · `:""}مقعد <bdi>${p.seat||"—"}</bdi> · رقم ${p.seq}${p.st==="on"?" · العفش فقط":""}${p.bags.length?` · ${p.bags.map(b=>`<bdi>${E(b.t)}</bdi> (${b.kg})`).join("، ")}`:" · بدون عفش"}</small></span><input type="checkbox" data-gn="${p.id}" ${p.gn?"checked":""} aria-label="أُدخل في GoNow"></label>`).join("")||`<p class="hn">ما فيه أحد يحتاج إدخال.</p>`}`}
 const logV=()=>`<div class="cd">${S.log.slice().reverse().map(l=>`<p><bdi>${new Date(l[0]).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</bdi> · ${E(l[1])}</p>`).join("")||"<p>فاضي</p>"}</div>`;
 const blkV=()=>`<p class="hn">اضغط المقعد لقفله أو فتحه. المقفل ما ينعطى لراكب يدوي، وينفتح وحده لصاحبه عند مسح بوردنقه.</p>`+seatMap(null,[],1);
-const VW={setup:["رحلة جديدة",setup],home:["إنهاء الإجراءات",home],grp:["إضافة ركاب",grpV],pax:["الراكب",paxV],scan:["قارئ البوردنق",scanV],prev:["بوردنق جاهز",prevV],hand:["بوردنق جاهز",handV],sum:["الملخص والإقفال",sumV],back:["رجع GoNow",backV],log:["سجل العمليات",logV],blk:["قفل مقاعد",blkV]};
+const VW={setup:["رحلة جديدة",setup],home:["إنهاء الإجراءات",home],grp:["إضافة ركاب",grpV],pax:["الراكب",paxV],scan:["قارئ البوردنق",scanV],prev:["بوردنق جاهز",prevV],hand:["بوردنق جاهز",handV],list:["الركاب",listV],sum:["الملخص والإقفال",sumV],back:["رجع GoNow",backV],log:["سجل العمليات",logV],blk:["قفل مقاعد",blkV]};
 function draw(top){el.querySelector("#ciT").textContent=VW[V][0];el.querySelector("#ciFl").textContent=S&&S.num?`F3 ${S.num} ${S.from}–${S.to}`:"تجربة";
-  el.querySelector("#ciB").innerHTML=(bad?`<div class="er">⛔ ${E(bad)}. ابدأ رحلة جديدة.</div>`:"")+msg()+VW[V][1]();
+  const B=el.querySelector("#ciB");B.classList.toggle("sh",V==="list");B.innerHTML=(bad?`<div class="er">⛔ ${E(bad)}. ابدأ رحلة جديدة.</div>`:"")+msg()+VW[V][1]();
   if(top)el.scrollTop=0;else if(ERR){const x=el.querySelector(".er");x&&x.scrollIntoView({block:"center"})}}
 function go(v,top=true){camOff();V=v;if(!["pax","grp","prev","hand"].includes(v))D=null;draw(top);if(v==="scan")camOn()}
-const openP=(id,step="view")=>{const p=S.pax.find(x=>x.id===id);if(!p){go("home");return}D={id,step,seat:null,bags:p.bags.map(b=>({t:b.t,kg:b.kg})),ty:p.ty,inf:p.inf,cx:0};go("pax")};
+const openP=(id,step="view")=>{const p=S.pax.find(x=>x.id===id);if(!p){go("home");return}D={id,step,seat:null,bags:p.bags.map(b=>({t:b.t,kg:b.kg,o:1})),ty:p.ty,inf:p.inf,cx:0};go("pax")};
 const afterV=()=>{const p=P(),n=p.g&&S.pax.find(x=>x.g===p.g&&x.st==="mn"&&x.seat&&!x.vf&&x.id!==p.id),nm=p.name;if(n){openP(n.id,"pass");OKM="تأكد "+nm;draw(true)}else{Q="";go("home");OKM="اكتمل "+nm;draw(true)}};
 const dirty=()=>V==="grp"&&D.grp.some(m=>m.l||m.f);
 function back(){ERR=OKM="";if(V==="home"||V==="setup"){close();return}
   if(V==="grp"){const u={seats:"names",bags:"seats",rev:"bags"}[D.step];if(u){D.step=u;draw(true);return}if(dirty()&&!confirm("تترك الإضافة؟ الأسماء ما انحفظت."))return}
-  if(V==="pax"&&D.step!=="view"&&D.step!=="pass"){openP(D.id);return}
-  if(V==="prev"||V==="hand"){go("scan");return}go("home")}
+  if(V==="pax"&&D.step!=="view"&&D.step!=="pass"){openP(D.id);return}if(V==="list"){go("home");return}
+  if(V==="prev"||V==="hand"){go("scan");return}go(V==="pax"&&FROM==="list"?"list":"home")}
 const start=a=>{ERR="";try{const n=fresh(a);store(n);bad="";Q="";go("home")}catch(e){ERR=e.ci?e.message:"ما بدأت الرحلة";draw()}};
 function pullH(){const g=i=>el.querySelector(i).value;D.h={l:g("#ciHl"),f:g("#ciHf"),s:g("#ciHs"),n:g("#ciHn"),p:g("#ciHp"),c:el.querySelector("#ciHc").checked}}
 function saveB(next){const b=D.bp;if(!run("scan",{bp:b,ty:D.ty,inf:D.inf,hand:D.hd})){draw();return}const m=last();
@@ -293,7 +323,7 @@ function click(e){const b=e.target.closest("button");if(!b||!el.contains(b))retu
   if(h("cust")){const g=i=>el.querySelector(i).value;const n=g("#ciFn");if(!n){ERR="اكتب رقم الرحلة";draw();return}start({num:n,from:"AJF",to:up(g("#ciFt")),date:g("#ciFd")});return}
   if(h("add")){ERR=OKM="";D={grp:[{l:"",f:"",ty:"",inf:0,seat:null}],pnr:"",bags:[],step:"names",cur:0};go("grp");return}
   if(h("scan")){ERR=OKM="";go("scan");return}if(h("hand")){ERR=OKM="";D={h:{l:"",f:"",s:"",n:"",p:"",c:false}};go("hand");return}
-  if(h("p")){ERR=OKM="";openP(+d.p);return}if(h("v")){ERR=OKM="";go(d.v);return}
+  if(h("p")){ERR=OKM="";FROM=V;openP(+d.p);return}if(h("v")){ERR=OKM="";go(d.v);return}
   if(h("mi")){const m=D.grp[+d.mi];m.ty=d.mt;if(m.ty==="C")m.inf=0;keep();return}
   if(h("madd")){if(D.grp.length>=9){ERR="الحد 9 أفراد في المرة الواحدة";draw();return}D.grp.push({l:D.grp[0].l,f:"",ty:"",inf:0,seat:null});ERR="";draw();const L=el.querySelectorAll("[data-mf]");L[L.length-1].focus();return}
   if(h("mx")){D.grp.splice(+d.mx,1);D.cur=0;keep();return}
@@ -306,9 +336,13 @@ function click(e){const b=e.target.closest("button");if(!b||!el.contains(b))retu
     const o=D.grp.findIndex(m=>m.seat===d.s);if(o>=0){D.grp[o].seat=null;D.cur=o}else{D.grp[D.cur].seat=d.s;const n=D.grp.findIndex(m=>!m.seat);if(n>=0)D.cur=n}keep();return}
   if(h("stok")){D.step="bags";ERR="";draw(true);return}
   if(h("gs")){D.step=d.gs;ERR="";draw(true);return}
-  if(h("badd")){if(D.bags.length<20)D.bags.push({t:"",kg:""});ERR="";draw();const L=el.querySelectorAll("[data-bt]");L.length&&L[L.length-1].focus();return}
+  if(h("badd")){if(D.bags.length<20)D.bags.push({t:"",kg:"",a:1});ERR="";draw();const L=el.querySelectorAll("[data-bt]");L.length&&L[L.length-1].focus();return}
   if(h("bx")){D.bags.splice(+d.bx,1);keep();return}
-  if(h("bgok")){ERR=bagErr(S,0,D.bags);if(!ERR)D.step="rev";draw(!ERR);return}
+  if(h("bm")){const i=+d.bm;D.bags[i]={t:D.bags[i].a?"":D.bags[i].t,kg:D.bags[i].kg,e:1};ERR=OKM="";draw();const x=el.querySelector(`[data-bt="${i}"]`);x&&x.focus();return}
+  if(h("rl")){const v=el.querySelector("#ciRl").value;if(run("roll",{t:v})){D.rn=0;OKM=last()}stay();return}
+  if(h("rn")){D.rn=1;ERR=OKM="";draw();const x=el.querySelector("#ciRl");x&&x.focus();return}if(h("rlx")){D.rn=0;keep();return}
+  if(h("tsk")){const n=nxT();if(!confirm("التاق "+n+" تالف أو ضايع؟ ما راح ينعطى لأي شنطة."))return;if(run("tskip"))OKM=last();stay();return}
+  if(h("bgok")){ERR=chkB(0);if(!ERR)D.step="rev";draw(!ERR);return}
   if(h("issue")){const n=S.nid;if(run("add",{grp:D.grp,pnr:D.pnr,bags:D.bags}))openP(n,"pass");else draw();return}
   if(h("vok")){const a=el.querySelector("#ciVs").value,c=el.querySelector("#ciVn").value;if(run("verify",{id:D.id,seat:a,seq:c}))afterV();else{draw();el.querySelector("#ciVs").value=a;el.querySelector("#ciVn").value=c}return}
   if(h("st")){ERR=OKM="";const s=d.st;openP(D.id,s);return}
@@ -323,7 +357,7 @@ function click(e){const b=e.target.closest("button");if(!b||!el.contains(b))retu
   if(h("cxok")){const c=el.querySelector("[data-bout]");if(run("cancel",{id:D.id,bagsOut:!!(c&&c.checked)})){const m=last();go("home");OKM=m;draw(true)}else draw();return}
   if(h("cl")){run("close");draw(true);return}if(h("op")){run("open");draw(true);return}
   if(h("reset")){if(!confirm("تحذف كل الركاب والعفش المسجلين نهائيًا؟"))return;try{localStorage.removeItem(KEY)}catch(x){}ERR=OKM=Q="";S=null;go("setup")}}
-const keep=()=>{ERR=OKM="";const y=el.scrollTop;draw();el.scrollTop=y};
+const keep=()=>{ERR=OKM="";stay()},stay=()=>{const y=el.scrollTop;draw();el.scrollTop=y};
 function css(){if(document.getElementById("ciCss"))return;const s=document.createElement("style");s.id="ciCss";s.textContent=`#ci{position:fixed;inset:0;z-index:60;background:#000;color:#fff;font:400 16px/1.6 var(--body);overflow-y:auto;overscroll-behavior:contain}
 #ci[hidden],#ci [hidden]{display:none!important}#ci *{box-sizing:border-box}#ci button,#ci input{font-family:var(--body);touch-action:manipulation}
 #ci .tp{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;position:sticky;top:0;background:#000;z-index:3;border-bottom:.5px solid #38383a}
@@ -361,7 +395,15 @@ function css(){if(document.getElementById("ciCss"))return;const s=document.creat
 #ci .ty{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#ci .ty button{min-height:46px;border:0;border-radius:12px;background:#3a3a3c;color:#fff;font-size:16px;font-weight:600}#ci .ty [aria-pressed=true],#ci .ch [aria-pressed=true]{background:#fff;color:#000}
 #ci .ch{display:flex;flex-wrap:wrap;gap:6px}#ci .ch button{min-height:44px;border:0;border-radius:22px;padding:0 14px;background:#2c2c2e;color:#fff;font-size:15px;font-weight:600}
 #ci .cam{position:relative;border-radius:18px;overflow:hidden;background:#111113;aspect-ratio:4/3}#ci .cam video{width:100%;height:100%;object-fit:cover;display:block}#ci .cam i{position:absolute;inset:30% 6%;border:3px solid #30d158;border-radius:14px}
-#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}#ci .vh{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important}#ci .fl{position:relative}#ci .fl:focus-within{outline:2px solid #0a84ff;outline-offset:2px}#ci .zt th,#ci .zt td{padding:10px 2px;white-space:nowrap}#ci .zt :is(th,td):nth-child(n+7){color:#64b5ff}#ci .zt th{font-size:12.5px}`;document.head.appendChild(s)}
+#ci input[type=date]{-webkit-appearance:none;appearance:none}#ci .ln small{font-weight:400}#ci .vh{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important}#ci .fl{position:relative}#ci .fl:focus-within{outline:2px solid #0a84ff;outline-offset:2px}#ci .zt th,#ci .zt td{padding:10px 2px;white-space:nowrap}#ci .zt :is(th,td):nth-child(n+7){color:#64b5ff}#ci .zt th{font-size:12.5px}
+#ci .tg{position:relative;display:grid;align-content:end;min-width:0;background:#1c1c1e;border-radius:12px;height:50px;padding:2px 40px 2px 12px}#ci .tg small{font-size:12px;line-height:1.3}#ci .tg b{font-size:18px;line-height:1.3;text-align:left;font-variant-numeric:tabular-nums}#ci .tg button{position:absolute;right:4px;top:5px;width:36px;height:40px;border:0;border-radius:10px;background:#2c2c2e;color:#64b5ff;font-size:17px}
+#ci .bg label>span{white-space:nowrap}#ci .nx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#111113;border-radius:14px;padding:8px 12px}#ci .nx span{flex:1;color:#98989f;font-size:14px}#ci .nx b{color:#fff;font-size:16px}#ci .nx button{min-height:40px;border:0;border-radius:10px;background:#2c2c2e;color:#64b5ff;font-size:14px;font-weight:600;padding:0 10px}
+#ci .rl{display:grid;gap:8px}
+#ci .ic{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px 2px}#ci .ap{border:0;background:none;color:#fff;display:grid;justify-items:center;gap:6px;padding:6px 0;font-family:var(--body)}#ci .ap small{color:#fff;font-size:13px}
+#ci .ai{position:relative;width:64px;height:64px;border-radius:15px;background:linear-gradient(165deg,#5ac8fa,#0a63d8);display:grid;place-items:center;box-shadow:inset 0 .5px 0 rgba(255,255,255,.35)}#ci .ap:active .ai{transform:scale(.92)}
+#ci .bd{position:absolute;top:-8px;left:-8px;min-width:26px;height:26px;border-radius:13px;background:#ff3b30;color:#fff;font:700 14px/22px var(--body);font-style:normal;padding:0 6px;text-align:center;border:2px solid #000;font-variant-numeric:tabular-nums}
+#ci .lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 2px}#ci .lh b{font-size:28px}
+#ciB.sh{animation:ciUp .26s cubic-bezier(.2,.8,.2,1)}@keyframes ciUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){#ciB.sh{animation:none}}`;document.head.appendChild(s)}
 function build(){css();el=document.createElement("div");el.id="ci";el.setAttribute("role","dialog");el.setAttribute("aria-label","إنهاء إجراءات السفر اليدوي");
   el.innerHTML=`<div class="tp"><button type="button" data-x><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>رجوع</button><b id="ciT"></b><span class="ts" id="ciFl" dir="ltr"></span></div><div id="ciB"></div>`;
   document.body.appendChild(el);el.addEventListener("click",click);

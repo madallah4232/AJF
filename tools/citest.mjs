@@ -12,7 +12,7 @@ function indep(d) {
   assert.equal(new Set([...on, ...mn]).size, d.pax.length, "رقم مكرر"); assert.equal(new Set([...mn, ...d.burn]).size, mn.length + d.burn.length, "رقم ملغي رجع"); assert.ok(mn.every((n) => n >= 1 && n <= 186)); assert.ok(on.every((n) => n >= 1));
   const s = d.pax.map((p) => p.seat).filter(Boolean); assert.equal(new Set(s).size, s.length, "مقعد مكرر"); assert.ok(s.every((x) => /^([1-9]|1[0-24-9]|2\d|3[0-2])[A-F]$/.test(x) && !d.blk.includes(x)));
   for (const p of d.pax) { if (!p.seat) assert.ok(p.mv && p.st === "mn"); if (p.st === "mn" && p.seat && /^1[24]/.test(p.seat)) assert.ok(p.ty !== "C" && !p.inf); }
-  const t = d.pax.flatMap((p) => p.bags.map((b) => b.t.slice(-6))); assert.equal(new Set(t).size, t.length, "تاق مكرر"); }
+  const t = d.pax.flatMap((p) => p.bags.map((b) => b.t.slice(-6))); assert.equal(new Set(t).size, t.length, "تاق مكرر"); const g = (d.tgl || []).map((x) => x.slice(-6)); assert.equal(new Set(g).size, g.length, "رقم مكرر في الرول"); assert.ok(t.every((x) => g.includes(x)), "تاق خارج الرول"); }
 const no = (d, op, a, re) => { const b = J(d); assert.throws(() => C.apply(d, op, a), re); assert.equal(J(d), b, "تغيّر الأصل بعد عملية مرفوضة"); };
 const zc = { 1: 0, 2: 0, 3: 0 }; C.SEATS.forEach((s) => zc[C.zoneOf(s)]++); assert.deepEqual(zc, { 1: 66, 2: 60, 3: 60 });
 assert.equal(C.jday("2026-12-24"), 358); assert.equal(C.jday("2026-12-19"), 353); assert.equal(C.jday("2028-12-31"), 366); assert.equal(C.jday("2027-01-01"), 1);
@@ -46,14 +46,25 @@ no(d, "cancel", { id: 1 }, /عفش/); d = C.apply(d, "cancel", { id: 1, bagsOut:
 let q = F(), k = 0; try { for (; k < 300; k++) { q = C.apply(q, "add", { grp: [m("ONE", "MAN", "M", "2A")] }); q = C.apply(q, "cancel", { id: q.nid - 1 }); indep(q); } } catch (z) { assert.match(z.message, /أوقف القبول/); } assert.equal(k, 186);
 // طائرة كاملة: 186 راكبًا
 q = F(); while (q.pax.length < 186) { const g = Array.from({ length: Math.min(3, 186 - q.pax.length) }, (_, i) => m("FULL", "P" + "ABC"[i], "M")), s = C.suggest(q, g); g.forEach((x, i) => { x.seat = s[i]; }); q = C.apply(q, "add", { grp: g }); } indep(q); assert.equal(C.suggest(q, [m("A", "B", "M")]), null); assert.deepEqual([1, 2, 3].map((z) => C.totals(q).Z[z].M), [66, 60, 60]);
+// 🏷️ التاق التلقائي من الرول: بالترتيب، ما يتكرر، وما يرجع رقم انصرف حتى لو انحذف أو تالف
+{ const A1 = { a: 1, kg: 10 }; let r = F(); no(r, "add", { grp: [m("TAG", "ONE", "M", "2A")], bags: [A1] }, /رول التاقات/); no(r, "roll", { t: "12345" }, /6 إلى 10/);
+  r = C.apply(r, "roll", { t: "0588000098" }); assert.deepEqual(C.peek(r, [A1, A1, A1]), ["0588000098", "0588000099", "0588000100"]);
+  r = C.apply(r, "add", { grp: [m("TAG", "ONE", "M", "2A"), m("TAG", "TWO", "F", "2B")], bags: [A1, A1] }); assert.deepEqual(r.pax[0].bags.map((b) => b.t), ["0588000098", "0588000099"]); assert.equal(r.tg, "0588000100");
+  r = C.apply(r, "tskip"); assert.equal(r.tg, "0588000101"); assert.ok(r.tgl.includes("0588000100"));
+  r = C.apply(r, "add", { grp: [m("TAG", "THREE", "M", "3A")], bags: [{ t: "0588000101", kg: 7 }, A1] }); assert.deepEqual(r.pax.at(-1).bags.map((b) => b.t), ["0588000101", "0588000102"]); assert.equal(r.tg, "0588000103");
+  const id = r.pax.at(-1).id; r = C.apply(r, "bags", { id, bags: [{ t: "0588000101", kg: 7 }] }); r = C.apply(r, "cancel", { id: 1, bagsOut: true });
+  for (const t of ["0588000098", "0588000102", "0588000100"]) { no(r, "bags", { id, bags: [{ t: "0588000101", kg: 7 }, { t, kg: 5 }] }, /انصرف قبل/); no(r, "roll", { t }, /انصرف قبل/); }
+  r = C.apply(r, "roll", { t: "0588000097" }); assert.deepEqual(C.peek(r, [A1, A1]), ["0588000097", "0588000103"]); r = C.apply(r, "bags", { id, bags: [{ t: "0588000101", kg: 7 }, A1, A1] }); assert.deepEqual(r.pax.find((p) => p.id === id).bags.map((b) => b.t), ["0588000101", "0588000097", "0588000103"]);
+  r = C.apply(r, "roll", { t: "999998" }); r = C.apply(r, "add", { grp: [m("TAG", "FOUR", "M", "4A")], bags: [A1] }); no(r, "add", { grp: [m("TAG", "FIVE", "M", "4B")], bags: [A1, A1] }, /انتهت أرقام الرول/); indep(r); assert.deepEqual(C.audit(r), []);
+  const old = JSON.parse(J(d)); delete old.tg; delete old.tgl; assert.ok(C.audit(old).length); assert.deepEqual(C.audit(C.mig(old)), []); }
 // عشوائي
 let r = 7; const R = (n) => ((r = (r * 48271) % 2147483647), r % n); let okN = 0; const rej = {}, W = (n) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[n % 26] + "ABCDEFGHIJ"[Math.floor(n / 26) % 10] + "X";
-for (let run = 0; run < 80; run++) { let d = F();
-  for (let i = 0; i < 500; i++) { const p = d.pax[R(d.pax.length || 1)] || { id: 0 }, sx = () => R(8) ? C.SEATS[R(186)] : ["13A", "", null][R(3)], bags = Array.from({ length: R(3) }, () => ({ t: String(100000 + R(R(4) ? 9e5 : 40)), kg: String(R(36)) })), ty = ["M", "F", "C", ""][R(40) % 4 === 3 && R(3) ? 0 : R(4)];
-    const op = ["add", "add", "add", "scan", "scan", "scan", "bags", "verify", "seat", "cancel", "blk", "kind", "close", "open", "gonow"][R(15)];
+for (let run = 0; run < 80; run++) { let d = R(2) ? C.apply(F(), "roll", { t: String(100000 + R(9e5)) }) : F();
+  for (let i = 0; i < 500; i++) { const p = d.pax[R(d.pax.length || 1)] || { id: 0 }, sx = () => R(8) ? C.SEATS[R(186)] : ["13A", "", null][R(3)], bags = Array.from({ length: R(3) }, () => R(2) ? { a: 1, kg: String(R(36)) } : ({ t: String(100000 + R(R(4) ? 9e5 : 40)), kg: String(R(36)) })), ty = ["M", "F", "C", ""][R(40) % 4 === 3 && R(3) ? 0 : R(4)];
+    const op = ["add", "add", "add", "scan", "scan", "scan", "bags", "verify", "seat", "cancel", "blk", "kind", "close", "open", "gonow", "roll", "tskip"][R(17)];
     let grp = Array.from({ length: 1 + R(4) }, () => m(W(R(260)), W(R(260)), ty || "M", sx(), R(5) ? 0 : 1)); if (R(2)) { const s = C.suggest(d, grp); if (s) grp.forEach((x, i) => { x.seat = s[i]; }); }
-    const a = { grp, bags, id: p.id, seat: op === "verify" && R(3) ? p.seat : sx(), seq: R(3) ? p.seq : R(187), ty, inf: R(2), bagsOut: !!R(2), on: R(2), ...(op === "scan" ? S({ name: W(R(260)) + "/" + W(R(260)), seat: sx() || "", seq: 1 + R(R(5) ? 90 : 200), pnr: "P" + R(99999), g: String(R(8)) }) : {}) }, b = J(d);
-    try { d = C.apply(d, op, a); okN++; if (d.closed) { const T = C.totals(d).T; assert.equal(T.mv + T.uv, 0); assert.equal(T.all, d.pax.length); if (R(3)) d = C.apply(d, "open"); } }
+    const a = { grp, bags, id: p.id, seat: op === "verify" && R(3) ? p.seat : sx(), seq: R(3) ? p.seq : R(187), ty, inf: R(2), bagsOut: !!R(2), on: R(2), t: String(100000 + R(R(4) ? 9e5 : 40)), ...(op === "scan" ? S({ name: W(R(260)) + "/" + W(R(260)), seat: sx() || "", seq: 1 + R(R(5) ? 90 : 200), pnr: "P" + R(99999), g: String(R(8)) }) : {}) }, b = J(d);
+    try { const t0 = d.tgl; d = C.apply(d, op, a); okN++; assert.deepEqual(d.tgl.slice(0, t0.length), t0, "رقم رجع من الرول"); if (d.closed) { const T = C.totals(d).T; assert.equal(T.mv + T.uv, 0); assert.equal(T.all, d.pax.length); if (R(3)) d = C.apply(d, "open"); } }
     catch (z) { if (!z.ci) throw z; assert.ok(!/انوقفت العملية/.test(z.message), op + " " + z.message); rej[op] = (rej[op] || 0) + 1; assert.equal(J(d), b); }
     indep(d); assert.deepEqual(C.audit(d), []); const { Z, T } = C.totals(d); assert.equal([1, 2, 3].reduce((s, z) => s + Z[z].M + Z[z].F + Z[z].C, 0) + T.mv, d.pax.length); assert.equal(T.pc, d.pax.reduce((s, p) => s + p.bags.length, 0)); const zs = (k) => [1, 2, 3].reduce((s, z) => s + Z[z][k], 0), lost = d.pax.filter((p) => p.mv).flatMap((p) => p.bags); assert.equal(zs("pc") + lost.length, T.pc); assert.ok(Math.abs(zs("kg") + lost.reduce((s, b) => s + b.kg, 0) - T.kg) < 0.05); } }
 console.log(`✅ المحرّك سليم: ${okN} عملية مقبولة، ومرفوضة ${J(rej)}`);
