@@ -126,10 +126,13 @@ async function bcTick(N) {
   for (const x of rows || []) {
     if (!(await rpc("ajf_push_claim", { p_day: N.iso, p_flight: "BC", p_stage: String(x.id) }).catch(() => false))) continue;
     const body = String(x.body || "").slice(0, 300);
-    if (RADIO_LOCK && !body.startsWith("⚔️")) continue;
+    // 🔐 تنبيه أمان من النظام نفسه (مثل: مشرف أعاد تعيين رقم موظف) يوصل لمدالله فقط حتى مع قفل الراديو
+    const sec = body.startsWith("🔐") && x.name === "أمان التطبيق" && Array.isArray(x.to_emps) && x.to_emps.length === 1;
+    if (RADIO_LOCK && !body.startsWith("⚔️") && !sec) continue;
     // ⚔️ دعوة تحدي: تفتح صفحة التحديات مباشرة، وما لها فايدة بعد مهلة القبول (60 ثانية)
     const du = body.startsWith("⚔️");
     const msg = JSON.stringify(du ? { title: "⚔️ تحدي من " + (x.name || "زميلك"), body: body.replace(/^⚔️\s*/, ""), tag: "ajf-du-" + x.id, url: "./?duel", ri: true }
+      : sec ? { title: "🔐 أمان التطبيق", body: body.replace(/^🔐\s*/, ""), tag: "ajf-sec-" + x.id, url: "./", ri: true }
       : { title: (x.urgent ? "🚨 عاجل · " : "📢 ") + (x.name || "المشرف"), body, tag: "ajf-bc-" + x.id, url: "./?bc", ri: !!x.urgent });
     const to = v2 && Array.isArray(x.to_emps) && x.to_emps.length ? new Set(x.to_emps.map(String)) : null;
     const subs = to ? (await rpc("ajf_push_targets_emp")).filter((s) => to.has(String(s.emp))) : await rpc(v2 ? "ajf_push_targets_emp" : "ajf_push_targets");
