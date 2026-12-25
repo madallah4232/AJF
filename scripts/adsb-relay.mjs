@@ -117,7 +117,15 @@ try {
   if (old.date === riyadh().iso) state = { ...state, ...old, prev: old.prev ? { air: {}, low: {}, ...old.prev } : undefined };
   else if (old.date === Y0().iso) state.prev = prevOf(old); // التشغيل بدأ بعد منتصف الليل: بيانات أمس تكمل
 } catch {}
-let lastOut = "", nearPrev = false;
+let lastOut = "", nearPrev = false, sbAt = 0, sbErr = 0;
+// (25 ديسمبر) نسخة احتياطية في Supabase كل دقيقة: للجوالات اللي شبكتها ما توصل GitHub. فشلها ما يوقف التتبع
+async function liveCopy(v) {
+  const K = process.env.SB_SERVICE_KEY; if (!K) return;
+  try {
+    const r = await fetch("https://izhrblrbjdaujshzqqrp.supabase.co/rest/v1/rpc/ajf_live_put", { method: "POST", signal: AbortSignal.timeout(6000), headers: { apikey: K, ...(K.startsWith("eyJ") ? { Authorization: "Bearer " + K } : {}), "Content-Type": "application/json" }, body: JSON.stringify({ p_v: v }) });
+    if (!r.ok) throw new Error("http " + r.status);
+  } catch (e) { if (sbErr++ % 20 === 0) console.log("live copy failed", e.message); }
+}
 while (Date.now() - t0 < RUN_MS) {
   const loop = Date.now();
   let near = false;
@@ -207,6 +215,7 @@ while (Date.now() - t0 < RUN_MS) {
   }
   const body = { date: state.date, ata: state.ata, atd: state.atd, low: state.low, air: state.air, fr: state.fr, reg: state.reg || {}, eta: state.eta || {}, anc: state.anc || {}, rot: state.rot || {}, regx: state.regx || {}, rad: state.rad && Date.now() / 1000 - state.rad.at < 600 ? state.rad : undefined, rsent: state.rsent || {}, rsentDay: state.rsentDay || "", frx: state.frx, frAt: state.frAt, want: want.map((w) => cs(w.no)), ac, ...(P ? { prev: { date: P.date, fr: P.fr, ata: P.ata, atd: P.atd } } : {}) };
   const out = JSON.stringify(body);
+  const sbDue = Date.now() - sbAt >= 55e3;
   if (out !== lastOut || Date.now() - (state.pushed || 0) > 3 * 60e3) {
     writeFileSync("adsb.json", JSON.stringify({ updated: Math.round(Date.now() / 1000), ...body }));
     try {
@@ -214,6 +223,7 @@ while (Date.now() - t0 < RUN_MS) {
       lastOut = out; state.pushed = Date.now();
     } catch (e) { console.log("push failed", e.message); }
   }
+  if (sbDue) { sbAt = Date.now(); await liveCopy({ updated: Math.round(Date.now() / 1000), ...body }); }
   await pushTick(state, N, FLIGHTS); // تنبيهات الوصول على جوالات الموظفين
   console.log(new Date().toISOString(), want.map((w) => w.no).join(","), Object.keys(ac).join(","), JSON.stringify(state.ata));
   // رحلة وصول قريبة من الجوف (أقل من 250 كم أو في الاقتراب): نرصد كل 10 ثواني بدل 30 عشان يطلع الهبوط بسرعة

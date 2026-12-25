@@ -1798,10 +1798,16 @@ function loadLeaflet(){
 }
 /* وسيط ADS-B: GitHub يجلب المواقع كل 30 ثانية (adsb.lol يمنع المتصفح مباشرة) */
 let RELAY=null,relayAt=0,relayP=null;
+const relayAge=j=>j&&j.date&&+j.updated?Date.now()/1000-j.updated:Infinity;
+async function relayGet(u,o){const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);try{const r=await fetch(u,{cache:"no-store",signal:c.signal,...o});return r.ok?await r.json():null}catch(e){return null}finally{clearTimeout(t)}}
 function loadRelay(){
   if(Date.now()-relayAt<6000&&RELAY)return Promise.resolve(RELAY);
   if(relayP)return relayP;
-  relayP=fetch("https://raw.githubusercontent.com/madallah4232/AJF/live/adsb.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)
+  /* (25 ديسمبر) جوال على شبكة ما توصل GitHub بقى بدون بيانات وظهرت له «لم تقلع»: مهلة 7 ثواني لكل طلب، ثم نسخة احتياطية من Supabase */
+  relayP=relayGet("https://raw.githubusercontent.com/madallah4232/AJF/live/adsb.json?t="+Date.now()).then(async j=>{
+      if(relayAge(j)<600||DEMO||!AUTH.tok)return j;
+      const r=await relayGet(SB_URL+"/rest/v1/rpc/ajf_live_get",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:AUTH.tok,p_device:AUTH.dev})}),k=r&&r.s==="ok"?r.v:null;
+      return relayAge(k)<relayAge(j)?k:j})
     .then(j=>{relayP=null;if(j&&j.date){RELAY=j;relayAt=Date.now();applyRelayATA();try{applyRelayREG()}catch(e){}if(mergeRelay()){if(!open)render();renderSync()}}return RELAY});
   return relayP;
 }
@@ -1938,7 +1944,7 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
       map.invalidateSize();map.fitBounds(L.latLngBounds([A,B]).pad(.35),{animate:false});
     }
     const p=info.pct||0;$("trkBar").style.width=(p*100).toFixed(1)+"%";$("trkPlane").style.right=(p*100).toFixed(1)+"%";
-    const lv=$("trkLive");lv.className="trk-live"+(mode==="live"?" on":mode==="est"?" est":"");lv.textContent=mode==="live"?"● مباشر":mode==="est"?"موقع تقديري":info.at?"على الأرض في "+(ORIGIN[info.at]||info.at):info.bd==="أقلعت"?"أقلعت":"لم تقلع بعد";
+    const lv=$("trkLive");lv.className="trk-live"+(mode==="live"?" on":mode==="est"?" est":"");lv.textContent=mode==="live"?"● مباشر":mode==="est"?"موقع تقديري":info.at?"على الأرض في "+(ORIGIN[info.at]||info.at):info.bd==="أقلعت"||info.bd==="غير مؤكدة"?info.bd:"لم تقلع بعد";
     $("trkKV").innerHTML=info.kv.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
     $("trkNote").innerHTML=(info.note||"")+(isToday?` <a href="https://www.flightradar24.com/data/flights/${leg.no.toLowerCase()}" target="_blank" rel="noopener" style="color:var(--amber);white-space:nowrap">تحقق في Flightradar24 ↗</a>`:"");
   };
@@ -2042,6 +2048,9 @@ async function openTrack(f,date){ajfAct("trk",f&&f.n);clearInterval(trkTimer);co
     if(isToday&&!(st&&["canceled","diverted","landed"].includes(st.s))&&((st&&st.s==="departed")||(useIn&&((J.ata||{})[leg.no]||(J.air||{})[leg.no]||(ll&&ll.no===leg.no&&ll.rd))))){
       draw(null,bearing(A,B),"ground",{nop:true,pct:0,bd:"أقلعت",where:"أقلعت من "+(ORIGIN[from]||from),dep:"",big:["الحالة","أقلعت"],eta:["الوصول المجدول",leg.sta],kv2:[["المسافة",Math.round(total)+" كم"],["تأكيد الهبوط","لم يتأكد بعد"],["رقم النداء",callsign(leg.no)]],kv:[["الحالة","أقلعت"],["الوصول المجدول",leg.sta],["المسافة",Math.round(total)+" كم"],["رقم النداء",callsign(leg.no)]],note:"موقع الطائرة غير متاح الآن ·"});return}
     const mins=toMin(leg.std)-(isToday?nowM:-9999);
+    /* 🛡️ فات موعد الإقلاع وما عندنا بيانات حديثة (الوسيط ما وصل لهذا الجوال أو متوقف): ما نقول «لم تقلع» بدون دليل */
+    if(isToday&&mins<=0&&!(st&&st.s==="canceled")&&!(RELAY&&RELAY.date===iso(TODAY)&&Date.now()/1000-(RELAY.frAt||0)<900)){
+      draw(null,bearing(A,B),"ground",{nop:true,pct:0,bd:"غير مؤكدة",where:"تعذّر تحديث حالة الرحلة",big:["الإقلاع المجدول",leg.std],eta:["الوصول المجدول",leg.sta],kv2:[["المسافة",Math.round(total)+" كم"],["الحالة","غير مؤكدة"],["رقم النداء",callsign(leg.no)]],kv:[["الحالة","غير مؤكدة"],["الإقلاع المجدول",leg.std],["الوصول المجدول",leg.sta],["رقم النداء",callsign(leg.no)]],note:"ما وصلت بيانات حديثة لجوالك · تتحدث تلقائياً أول ما تتوفر"});return}
     const cx=st&&st.s==="canceled",dl=st&&st.s==="delayed",ti=isToday&&!cx&&!dl&&mins>0;
     /* نرسم الطائرة على الأرض فقط إذا تأكد وجودها: رحلة مغادرة اليوم وطائرتها هبطت في الجوف. غير ذلك موقعها غير معروف، فما نرسمها في مطار الإقلاع */
     const inN=isToday&&!useIn&&f.ino&&((yLive?LVof(date).flights:LIVE.date===iso(TODAY)?LIVE.flights:{})[f.ino]),nop=!(inN&&inN.s==="landed"),dd=Math.round((date-TODAY)/864e5);
