@@ -192,12 +192,16 @@ function setup(){let F=[];try{F=flightsOn(TODAY).filter(f=>/^F3/.test(f.n)&&!f.o
   ${btn("data-any","🧪 تجربة: خذ الرحلة من أول بوردنق أمسحه")}
   <details class="sim"><summary>رحلة ثانية</summary><div class="g2">${inp('id="ciFn"',"رقم الرحلة","",'inputmode="numeric" maxlength="4" placeholder="254"')}${inp('id="ciFt"',"إلى","RUH",'maxlength="3" autocapitalize="characters"')}</div><label class="sr"><span>التاريخ</span><input id="ciFd" type="date" value="${dt}"></label>${btn("data-cust","ابدأ")}</details>
   <p class="hn">البيانات في هذا الجهاز فقط، وتنحذف تلقائيًا بعد يومين.</p>`}
-function resH(){const R=find(S,Q);if(!S.pax.length)return`<p class="hn">ما فيه ركاب إلى الآن. أضف أول راكب أو امسح بوردنق.</p>`;if(!R.length)return`<p class="hn">ما فيه نتيجة.</p>`;return R.slice(0,200).map(rowP).join("")}
-/* أيقونة الركاب بستايل الآيفون: الرقم الأحمر = عدد الركاب، والضغط يفتح الأسماء */
-const PIC='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9.5" r="2.6"/><path d="M15.6 14.6A5 5 0 0 1 21 19.5"/></svg>';
-function paxIcon(){const n=S.pax.length;return`<button type="button" class="ap" data-v="list" aria-label="الركاب: ${n}"><span class="ai">${PIC}${n?`<i class="bd">${n>999?"999+":n}</i>`:""}</span><small>الركاب</small></button>`}
-function listV(){const{T}=totals(S);return`<div class="lh"><span><b>${S.pax.length}</b> راكب${T.I?` + ${T.I} رضيع`:""}</span><small>يدوي ${T.mn} · بوردنق جاهز ${T.on}</small></div>
-  ${S.pax.length>1?`<div class="sr">${inp('id="ciQ" aria-label="بحث"',"ابحث بالاسم أو المقعد أو السكوينس أو التاق",Q)}</div>`:""}<div id="ciR">${resH()}</div>`}
+/* 📁 الركاب مثل مجلد الآيفون: الأيقونة فيها وجوه أول الركاب، والضغط يفتح المجلد بكل الركاب */
+const ini=p=>{const[l,f]=p.name.split("/");return((f||"")[0]||"")+((l||"")[0]||"")},AV={M:"m",F:"f",C:"c"};
+const dot=p=>p.mv?`<i class="dt r" aria-label="يحتاج مقعدًا"></i>`:p.st==="mn"&&!p.vf?`<i class="dt y" aria-label="أكّد البوردنق"></i>`:"";
+const avB=p=>`<button type="button" class="av" data-p="${p.id}" aria-label="${E(p.name)}، مقعد ${p.seat||"بدون"}"><span class="fc ${AV[p.ty]}" dir="ltr">${E(ini(p))}${dot(p)}</span><b dir="ltr">${E((p.name.split("/")[1]||p.name).split(" ")[0])}</b><small dir="ltr">${p.seat||"—"} · ${p.seq}${p.bags.length?" · "+p.bags.length+"🧳":""}</small></button>`;
+function resH(){const R=find(S,Q);if(!S.pax.length)return`<p class="hn ce">المجلد فاضي. أضف أول راكب أو امسح بوردنق.</p>`;if(!R.length)return`<p class="hn ce">ما فيه نتيجة.</p>`;return`<div class="fg">${R.slice(0,200).map(avB).join("")}</div>`}
+function paxIcon(){const n=S.pax.length,L=S.pax.slice().sort((a,b)=>b.id-a.id).slice(0,9);
+  return`<button type="button" class="ap" data-v="list" aria-label="مجلد الركاب: ${n}"><span class="fo">${L.map(p=>`<i class="${AV[p.ty]}"></i>`).join("")}${n?`<em class="bd">${n>999?"999+":n}</em>`:""}</span><small>الركاب</small></button>`}
+function listV(){const{T}=totals(S),need=S.pax.filter(p=>p.mv||p.st==="mn"&&!p.vf).length;
+  return`<div class="fh"><p><b>${S.pax.length}</b> راكب${T.I?` + ${T.I} رضيع`:""} · <span class="m">${T.M} رجل</span> · <span class="f">${T.F} امرأة</span> · <span class="c">${T.C} طفل</span></p>${need?`<p class="nd"><i class="dt y"></i> ${need} يحتاج إجراء</p>`:""}</div>
+  <div class="fp">${S.pax.length>1?`<div class="sr">${inp('id="ciQ" aria-label="بحث"',"ابحث بالاسم أو المقعد أو السكوينس أو التاق",Q)}</div>`:""}<div id="ciR">${resH()}</div></div>`}
 function home(){const{T}=totals(S),need=S.pax.filter(p=>p.mv||p.st==="mn"&&!p.vf),g=gap(S);
   return`<div class="k2"><div><b>${T.all}</b><small>راكب${T.I?` + ${T.I} رضيع`:""}</small></div><div><b>${T.pc}</b><small>شنطة · ${T.kg} كيلو</small></div></div>
   ${S.closed?`<div class="wn">🔒 القبول مقفل. افتحه من الملخص إذا احتجت تعديل.</div>`:`${btn("data-add","+ أضف راكب أو عائلة","go")}${btn("data-scan","▥ امسح بوردنق جاهز","go bl")}`}
@@ -399,11 +403,17 @@ function css(){if(document.getElementById("ciCss"))return;const s=document.creat
 #ci .tg{position:relative;display:grid;align-content:end;min-width:0;background:#1c1c1e;border-radius:12px;height:50px;padding:2px 40px 2px 12px}#ci .tg small{font-size:12px;line-height:1.3}#ci .tg b{font-size:18px;line-height:1.3;text-align:left;font-variant-numeric:tabular-nums}#ci .tg button{position:absolute;right:4px;top:5px;width:36px;height:40px;border:0;border-radius:10px;background:#2c2c2e;color:#64b5ff;font-size:17px}
 #ci .bg label>span{white-space:nowrap}#ci .nx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#111113;border-radius:14px;padding:8px 12px}#ci .nx span{flex:1;color:#98989f;font-size:14px}#ci .nx b{color:#fff;font-size:16px}#ci .nx button{min-height:40px;border:0;border-radius:10px;background:#2c2c2e;color:#64b5ff;font-size:14px;font-weight:600;padding:0 10px}
 #ci .rl{display:grid;gap:8px}
-#ci .ic{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px 2px}#ci .ap{border:0;background:none;color:#fff;display:grid;justify-items:center;gap:6px;padding:6px 0;font-family:var(--body)}#ci .ap small{color:#fff;font-size:13px}
-#ci .ai{position:relative;width:64px;height:64px;border-radius:15px;background:linear-gradient(165deg,#5ac8fa,#0a63d8);display:grid;place-items:center;box-shadow:inset 0 .5px 0 rgba(255,255,255,.35)}#ci .ap:active .ai{transform:scale(.92)}
+#ci .ic{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 2px}#ci .ap{border:0;background:none;color:#fff;display:grid;justify-items:center;gap:7px;padding:4px 0;font-family:var(--body)}#ci .ap small{color:#fff;font-size:13px}
+#ci .fo{position:relative;width:70px;height:70px;border-radius:17px;background:#3a3a3c;display:grid;grid-template-columns:repeat(3,14px);grid-auto-rows:14px;gap:5px;place-content:center;box-shadow:inset 0 .5px 0 rgba(255,255,255,.18)}#ci .ap:active .fo{transform:scale(.92)}
+#ci .fo i{border-radius:50%;background:#636366}#ci .fo i.m,#ci .fc.m{background:#0a84ff}#ci .fo i.f,#ci .fc.f{background:#ff375f}#ci .fo i.c,#ci .fc.c{background:#ff9f0a}
 #ci .bd{position:absolute;top:-8px;left:-8px;min-width:26px;height:26px;border-radius:13px;background:#ff3b30;color:#fff;font:700 14px/22px var(--body);font-style:normal;padding:0 6px;text-align:center;border:2px solid #000;font-variant-numeric:tabular-nums}
-#ci .lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 2px}#ci .lh b{font-size:28px}
-#ciB.sh{animation:ciUp .26s cubic-bezier(.2,.8,.2,1)}@keyframes ciUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){#ciB.sh{animation:none}}`;document.head.appendChild(s)}
+#ci .fh{text-align:center;padding:6px 0 2px;display:grid;gap:2px}#ci .fh h2{margin:0;font-size:30px;line-height:1.25}#ci .fh p{color:#c7c7cc;font-size:14.5px}#ci .fh .m{color:#64b5ff}#ci .fh .f{color:#ff7a95}#ci .fh .c{color:#ffb340}#ci .fh .nd{color:#ffd60a}
+#ci .fp{background:#1c1c1e;border-radius:34px;padding:14px 10px 16px;display:grid;gap:12px}#ci .fp .sr{padding:0 4px}#ci .fp input{background:#2c2c2e}#ci .ce{text-align:center;padding:18px 0}
+#ci .fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 4px}#ci .av{border:0;background:none;color:#fff;display:grid;justify-items:center;gap:2px;padding:2px 0;min-width:0;font-family:var(--body)}#ci .av:active .fc{transform:scale(.9)}
+#ci .fc{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:21px;font-weight:700;color:#fff;letter-spacing:.5px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+#ci .av b{font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}#ci .av small{font-size:11.5px;color:#98989f;white-space:nowrap}
+#ci .dt{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:50%;border:2.5px solid #1c1c1e}#ci .fh .dt{position:static;display:inline-block;vertical-align:-2px;border:0;width:11px;height:11px}#ci .dt.y{background:#ffd60a}#ci .dt.r{background:#ff453a}
+#ciB.sh{animation:ciUp .3s cubic-bezier(.2,.9,.25,1);transform-origin:85% 0}@keyframes ciUp{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){#ciB.sh{animation:none}}`;document.head.appendChild(s)}
 function build(){css();el=document.createElement("div");el.id="ci";el.setAttribute("role","dialog");el.setAttribute("aria-label","إنهاء إجراءات السفر اليدوي");
   el.innerHTML=`<div class="tp"><button type="button" data-x><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>رجوع</button><b id="ciT"></b><span class="ts" id="ciFl" dir="ltr"></span></div><div id="ciB"></div>`;
   document.body.appendChild(el);el.addEventListener("click",click);
