@@ -31,7 +31,7 @@ const no = (g, op, a, re) => { const b = J(g); assert.throws(() => T.apply(S, g,
 let g = T.blank(S); assert.deepEqual(T.audit(S, g), []); let t = T.totals(S, g); assert.deepEqual([t.all, t.bd, t.rem, t.inf, t.remBag, t.pcR], [6, 0, 6, 1, 2, 3]);
 // البحث بالكتابة
 assert.deepEqual(T.lookup(S, g, "186"), { k: "c" + dad.id }); assert.deepEqual(T.lookup(S, g, "٠٢٦"), { k: "c" + r1.id }); assert.deepEqual(T.lookup(S, g, "25b"), { k: "c" + mom.id });
-for (const [q, re] of [["", /اكتب/], ["99", /مو مسجل/], ["13A", /اكتب السكوينس/], ["7C", /ما عليه/], ["ABC", /اكتب السكوينس/]]) assert.match(T.lookup(S, g, q).e, re);
+for (const [q, re] of [["", /اكتب/], ["99", /مو مسجل/], ["13A", /غير موجود/], ["7C", /ما عليه/], ["ABC", /اكتب السكوينس/]]) assert.match(T.lookup(S, g, q).e, re);
 // تصعيد يدوي، وتكرار
 g = T.apply(S, g, "board", { k: "c" + dad.id, m: "key" }); no(g, "board", { k: "c" + dad.id }, /صعد قبل/); no(g, "board", { k: "c999" }, /غير موجود/);
 g = T.apply(S, g, "board", { k: "c" + mom.id }); t = T.totals(S, g); assert.deepEqual([t.bd, t.infB, t.M, t.F, t.remBag], [2, 1, 1, 1, 1]); indep(S, g);
@@ -62,12 +62,15 @@ g = T.apply(S, g, "call", { z: 3 }); assert.equal(g.call, 3); no(g, "call", { z:
 t = T.totals(S, g); assert.deepEqual([t.bd, t.rem, t.infB, t.remBag, t.pcR], [6, 1, 1, 0, 0]);
 assert.ok(T.blockers(S, g, { p: "6", i: "1" }).some((b) => /أقفل القبول/.test(b)));
 const Sc = C.apply(S, "verify", { id: kid.id, seat: "25C", seq: "184" }); const S2 = C.apply(Sc, "close");
-S = S2; no(g, "close", { p: "5", i: "1" }, /عدّ الكابينة 5/); no(g, "close", { p: "6", i: "0" }, /عدّ الرضع/); no(g, "close", { p: "", i: "1" }, /اكتب عدد/);
+S = S2; no(g, "close", { s: "6", p: "5", i: "1" }, /عدّ الكابينة 5/); no(g, "close", { s: "6", p: "6", i: "0" }, /عدّ الرضع/); no(g, "close", { s: "6", p: "", i: "1" }, /اكتب عدد/); no(g, "close", { s: "5", p: "6", i: "1" }, /الكعوب 5/); no(g, "close", { p: "6", i: "1" }, /كعوب/);
+// بوردنق أونلاين مكتوب من الورقة
+assert.match(T.handBp(S, { l: "WEB", f: "HAND", seat: "9F", seq: "50" }).e, /طابق/); assert.match(T.handBp(S, { l: "", f: "HAND", seat: "9F", seq: "50", chk: 1 }).e, /العائلة/); assert.match(T.handBp(S, { l: "WEB", f: "HAND", seat: "13F", seq: "50", chk: 1 }).e, /المقعد/);
+{ const hb = T.handBp(S, { l: "web", f: "hand", seat: "9f", seq: "٥٠", chk: 1 }); assert.deepEqual(T.resolve(S, g, hb).ol, { name: "WEB/HAND", pnr: "", seat: "9F", seq: 50, ty: "", inf: 0 }); assert.match(T.resolve(S, g, T.handBp(S, { l: "XX", f: "YY", seat: "3A", seq: "50", chk: 1 })).e, /SOLO/); }
 // راكب معه عفش ما صعد: لازم تأكيد الإنزال
-let g3 = T.apply(S, g, "unboard", { k: "c" + r1.id, r: "ما يسافر" }); no(g3, "close", { p: "5", i: "1" }, /إنزال عفش/); g3 = T.apply(S, g3, "close", { p: "٥", i: "1", off: true }); assert.equal(g3.closed.p, 5);
+let g3 = T.apply(S, g, "unboard", { k: "c" + r1.id, r: "ما يسافر" }); no(g3, "close", { s: "5", p: "5", i: "1" }, /إنزال عفش/); g3 = T.apply(S, g3, "close", { s: "5", p: "٥", i: "1", off: true }); assert.equal(g3.closed.p, 5);
 no(g3, "board", { k: "c" + r1.id }, /مقفلة/); const rep = T.report(S, g3); assert.match(rep, /PAX 5 \(M 3 \/ F 1 \/ C 1\) \+ INF 1/); assert.match(rep, /NO SHOW 2: READY\/ONE 6D, READY\/TWO 14F/); assert.match(rep, /OFFLOAD 1 PCS \/ 18 KG/); assert.match(rep, /GATE CLOSED/);
 g3 = T.apply(S, g3, "open"); assert.equal(g3.closed, 0);
-g = T.apply(S, g, "close", { p: "6", i: "1" }); assert.match(T.report(S, g), /NO SHOW 1: READY\/TWO 14F/);
+g = T.apply(S, g, "close", { s: "6", p: "6", i: "1" }); assert.match(T.report(S, g), /NO SHOW 1: READY\/TWO 14F/);
 // القبول تغيّر بعد الصعود: راكب انحذف، ومقعد أونلاين انعطى لغيره
 let Sx = C.apply(S, "open"); Sx = C.apply(Sx, "cancel", { id: solo.id }); let gx = T.apply(Sx, T.apply(S, g, "open"), "call", { z: 0 }); assert.equal(T.orphans(Sx, gx).length, 1); assert.ok(T.blockers(Sx, gx, { p: "6", i: "1" }).some((b) => /انحذف/.test(b)));
 gx = T.apply(Sx, gx, "unboard", { k: "c" + solo.id, r: "صعد بالخطأ" }); assert.equal(T.orphans(Sx, gx).length, 0);
