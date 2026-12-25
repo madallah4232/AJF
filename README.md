@@ -11,3 +11,8 @@
 - الفحص يدوياً قبل أي رفع: `npm ci --prefix tools --ignore-scripts && node tools/check.mjs`
 - مكتبات المهام الخلفية مقفلة على نسخ ثابتة (`scripts/package-lock.json`).
 - أي خطأ برمجي عند أي موظف يظهر في تبويب H عند المالك فقط، والجوال يصلح نفسه لو علقت فيه نسخة قديمة.
+
+## 🧳🛫 Manual Check-in & GATE (2026-12-26)
+- `mg.js` — قبول وتصعيد وإقفال يدوي لأديل عند تعطل GoNow، لمدالله فقط. حلّت محل `ci.js` و `gt.js`.
+- الاختبار: `node tools/mgtest.mjs [ملف النموذج.pdf]`
+- التراجع («رجّع اللوحتين»): `git revert` لنفس الـ commit الذي أضاف `mg.js`.

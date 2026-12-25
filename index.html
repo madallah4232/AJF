@@ -961,6 +961,7 @@ try{var f=+L.getItem("ajf_bootf")||0;if(L.getItem("ajf_bootp"))f++;
   L.setItem("ajf_bootf",String(f));L.setItem("ajf_bootp","1");
   document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){if(!window.__ajfBootErr){L.removeItem("ajf_bootp");L.removeItem("ajf_bootf")}},1500)});
 }catch(e){}})();</script>
+<style>.ios-i[data-i="mg"] b{direction:ltr;-webkit-line-clamp:3!important;max-height:none!important;white-space:normal!important}</style>
 <script>/* الشكل الأسود الصافي معتمد للجميع (2026-11-23) */document.documentElement.classList.add("eco");/* 🔠 حجم النص (look.js) يطبّق قبل الرسم */try{const z=+localStorage.getItem("ajf_zoom");if(z>1&&z<1.3){const p=Math.round(z*100)+"%",s=document.documentElement.style;s.webkitTextSizeAdjust=p;s.textSizeAdjust=p}}catch(e){}try{localStorage.removeItem("ajf_eco")}catch(e){}</script>
 <script>/* 🍏 شكل الآيفون — معتمد للجميع (2026-12-03). ?ios=0 يرجّع الشكل القديم على هذا الجوال فقط، و ?ios=1 يرجّع شكل الآيفون */
 try{const q=location.search;if(/[?&]ios=0/.test(q))localStorage.setItem("ajf_ios","0");if(/[?&]ios=1/.test(q))localStorage.removeItem("ajf_ios");
@@ -4030,10 +4031,8 @@ const BOARDS=[
   {id:"wd",sup:1,t:"توزيع العمل اليومي",s:"توزيع الموظفين على المواقع وإرساله عبر Outlook",c:"#8fc49a",ic:'<circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>'},
   /* 📡 رادار الجوف: تجربة للمالك فقط */
   {id:"rad",own:1,t:"رادار الجوف",s:"كل الطائرات حول الجوف ورحلاتنا القادمة",c:"#30d158",ic:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="16" cy="9" r="1" fill="currentColor"/>'},
-  /* 🧳 إنهاء إجراءات السفر اليدوي (أديل عند تعطل GoNow): تجربة للمالك فقط */
-  {id:"ci",own:1,t:"إنهاء الإجراءات اليدوي",s:"ركاب وعفش وقارئ بوردنق · أديل عند تعطل GoNow",c:"#c9d62f",ic:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M9 14l2 2 4-4"/>'},
-  /* 🛫 لوحة البوابة: تصعيد الركاب من بيانات إنهاء الإجراءات اليدوي — تجربة للمالك فقط */
-  {id:"gt",own:1,t:"البوابة GATE",s:"تصعيد الركاب بالمسح أو السكوينس · من إنهاء الإجراءات",c:"#64d2ff",ic:'<path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-7h6v7"/><path d="M12 10.5v.01"/>'},
+  /* 🧳🛫 Manual Check-in & GATE (أديل عند تعطل GoNow): تجربة للمالك فقط */
+  {id:"mg",own:1,t:"Manual Check-in & GATE",s:"قبول وتصعيد وإقفال يدوي · أديل عند تعطل GoNow",c:"#c9d62f",ic:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M9 14l2 2 4-4"/>'},
   {id:"dr",own:1,t:"التقرير اليومي",s:"تعبئة Local Station Flight SKD وإضافتها لملف الإكسل",c:"#7fa7d9",ic:'<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 9v11M15 9v11"/>'}];
 const drOwn=()=>!!(AUTH.me&&String(AUTH.me.emp)==="15024232");
 const wdOK=()=>!!(AUTH.me&&(AUTH.me.admin||drOwn()));/* توزيع العمل: المشرفين فقط */
@@ -4054,7 +4053,7 @@ function hubPaint(){
   $("hubHi").innerHTML=`<small>${DAYS[TODAY.getUTCDay()]} · ${dLabel(TODAY)}</small><h2>${hubGreet()}${first?"، <span>"+escT(first)+"</span>":""}</h2>${me.title?`<div class="hub-ttl" dir="ltr">${escT(me.name)} · ${escT(me.title)}</div>`:""}`;
   const sv=fl.filter(f=>/^SV/i.test(f.n)).length,seen=circSeen(),nw=CIRCN&&CIRCLAST&&CIRCLAST!==seen;
   const info={tim:[CIRCN?CIRCN+" تعميم":"",nw?"جديد":""],flt:[left+" متبقية",""],trc:[(()=>{try{return fl.filter(formOk).length}catch(e){return fl.length}})()+" رحلة اليوم",""],lc:[sv+" رحلة سعودية",""],qz:(()=>{try{const q=JSON.parse(localStorage.getItem("ajf_qz_hub")||"null");return q&&q.k>Date.now()?[q.t,q.b]:["",""]}catch(e){return["",""]}})()};
-  info.dr=["",""];info.wd=["",""];info.rad=["",""];info.ci=["",""];info.gt=["",""];const BL=BOARDS.filter(B=>B.own?drOwn():B.sup?wdOK():true);/* التقرير اليومي: يظهر في الرئيسية للمالك فقط */
+  info.dr=["",""];info.wd=["",""];info.rad=["",""];info.mg=["",""];const BL=BOARDS.filter(B=>B.own?drOwn():B.sup?wdOK():true);/* التقرير اليومي: يظهر في الرئيسية للمالك فقط */
   const g=$("hubG");if(g.children.length!==BL.length)g.innerHTML=BL.map(B=>`<button class="hub-c" data-b="${B.id}" style="--c:${B.c}"><div class="ic">${svgI(B.ic,24)}</div><div><b>${B.t}</b><span>${B.s}</span><span class="nf" style="color:${B.c}"></span></div><em></em></button>`).join("");
   BL.forEach(B=>{const c=g.querySelector(`[data-b="${B.id}"]`);c.querySelector(".nf").textContent=info[B.id][0];c.querySelector("em").textContent=info[B.id][1]});
   try{localStorage.setItem("ajf_hub",JSON.stringify({h:$("hubHi").innerHTML,g:g.innerHTML}))}catch(e){}
@@ -4089,8 +4088,7 @@ function tvrGo(u){const m=String(u||location.search).match(/[?&]tvr=(\d+)/);try{
   if(BOARD==="tim"&&!$("bd").hidden)bdRender();else openBoard("tim")}
 function openBoard(id){const B=BOARDS.find(x=>x.id===id);if(!B)return;ajfAct("board",id);
   if(id==="rad"){radLoad().then(()=>RAD.open()).catch(()=>alert("تعذّر فتح الرادار — تأكد من الاتصال"));return}
-  if(id==="ci"){if(!hOK())return;ciLoad().then(()=>CI.open()).catch(()=>alert("تعذّر فتح إنهاء الإجراءات — تأكد من الاتصال"));return}
-  if(id==="gt"){if(!hOK())return;ciLoad().then(gtLoad).then(()=>GT.open()).catch(()=>alert("تعذّر فتح البوابة — تأكد من الاتصال"));return}
+  if(id==="mg"){if(!hOK())return;mgLoad().then(()=>MG.open()).catch(()=>alert("تعذّر فتح Manual Check-in & GATE — تأكد من الاتصال"));return}
   $("hub").hidden=true;BOARD=id;
     if(id==="flt"){$("bd").hidden=true;scrollTo(0,0);const w=document.querySelector(".wrap");if(!reduce){w.classList.remove("in");void w.offsetWidth;w.classList.add("in")}return}
     const b=$("bd");b.style.setProperty("--c",B.c);b.classList.remove("out");$("bdT").textContent=B.t;$("bdS").textContent=B.s;b.hidden=false;$("bdB").scrollTop=0;bdDay=0;
@@ -4155,8 +4153,9 @@ const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab=
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let radP=null;const radLoad=()=>window.RAD?Promise.resolve():radP||(radP=ldJs("rad.js?v=1").catch(e=>{radP=null;throw e}));
-let gtP=null;const gtLoad=()=>window.GT?Promise.resolve():gtP||(gtP=ldJs("gt.js?v=2").catch(e=>{gtP=null;throw e}));
-let ciP=null;const ciLoad=()=>window.CI?Promise.resolve():ciP||(ciP=ldJs("ci.js?v=6").catch(e=>{ciP=null;throw e}));
+let mgP=null;const mgLoad=()=>window.MG?Promise.resolve():mgP||(mgP=ldJs("mg.js?v=1").catch(e=>{mgP=null;throw e}));
+/* بيانات ركاب القبول اليدوي تُحذف من الجهاز بعد يومين حتى لو ما انفتحت اللوحة (ومعها بقايا اللوحتين السابقتين) */
+try{for(const k of["ajf_mg1","ajf_ci2","ajf_gt1","ajf_gt_demo","ajf_gt1d"]){const v=localStorage.getItem(k);if(v){let a=0;try{a=+JSON.parse(v).at||0}catch(e){}if(Date.now()-a>1728e5)localStorage.removeItem(k)}}}catch(e){}
 let oneP=null;const oneLoad=()=>oneP||(oneP=ldJs("one.js?v=2").catch(e=>{oneP=null;throw e}));
 let drP=null;const drLoad=()=>window.DR?Promise.resolve():drP||(drP=ldJs("dr.js?v=19").catch(e=>{drP=null;throw e}));
 /* رحلات اليوم لعمود «الرحلات» في توزيع العمل (بدون الملغاة، وبدون شركات اللوحة فقط) */

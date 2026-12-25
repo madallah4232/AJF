@@ -1,0 +1,54 @@
+// 🧳🛫 اختبار لوحة Manual Check-in & GATE (mg.js) في متصفح حقيقي: node tools/mgtest.mjs [ملف النموذج PDF]
+// كل الأسماء والباركودات وهمية. المراجعة indep مكتوبة مستقلة عن audit في mg.js عشان ما يخفي خطأ واحد خطأ ثاني
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join } from "node:path";
+import assert from "node:assert/strict";
+const ROOT = new URL("..", import.meta.url).pathname, OUT = process.env.OUT || "";
+const { chromium } = await import("playwright-core");
+const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".wasm": "application/wasm" };
+const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!existsSync(f) || !extname(f)) { r.writeHead(200, { "Content-Type": "text/html" }); return r.end("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><body>"); } r.writeHead(200, { "Content-Type": T[extname(f)] || "application/octet-stream" }); r.end(readFileSync(f)); }).listen(0);
+const exe = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
+const b = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] }), errs = [];
+const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Riyadh", acceptDownloads: true }), g = await c.newPage(); g.setDefaultTimeout(5000);
+g.on("pageerror", (e) => errs.push(String(e))); g.on("dialog", (d) => d.accept());
+const mount = async (own = true) => { await g.goto(`http://localhost:${srv.address().port}/t`); await g.evaluate((o) => { window.hOK = () => o; window.TODAY = new Date(Date.UTC(2026, 11, 26)); window.iso = (d) => d.toISOString().slice(0, 10); window.flightsOn = () => [{ n: "F3254", iata: "RUH", dest: "الرياض", t: "18:00" }]; window.CSV = { "2026-12-26_F3254": { reg: "HZ-TST" } }; window.AUTH = {}; window.rpc = async () => ({ s: "ok" }); window.ldJs = (s) => new Promise((k, n) => { const e = document.createElement("script"); e.src = s; e.onload = k; e.onerror = n; document.head.append(e); }); }, own); await g.addScriptTag({ url: "/mg.js" }); await g.evaluate(() => MG.open()); };
+const S = () => g.evaluate(() => JSON.parse(localStorage.getItem("ajf_mg1"))), msg = () => g.innerText("#msg"), st = async (n, ok) => { assert.ok(ok, n); console.log("✔︎ " + n); };
+function indep(s) { const q = new Set(), t = new Set(), a = new Set(); for (const p of s.p) { assert.ok(p.seq >= 1 && p.seq <= 186 && !q.has(p.seq)); q.add(p.seq); assert.match(p.seat, /^([1-9]|1[0-24-9]|2\d|3[0-2])[A-F]$/); assert.ok(!t.has(p.seat)); t.add(p.seat); assert.ok(p.nm.trim() && "MFC".includes(p.ty)); for (const x of p.tags) { assert.ok(!a.has(x)); a.add(x); } if (p.ty === "C" || p.inf || p.sp) assert.ok(p.ol || !/^(12|14)[A-F]$/.test(p.seat)); } }
+const bc = ({ nm, num = "254", jd = 360, seat, seq, d = "1", from = "AJF", to = "RUH" }) => { const cond = ">1" + "18" + (d + " O6352BF3 ").padEnd(24) + "".padEnd(10); return "M1" + nm.padEnd(20).slice(0, 20) + " " + "ABC123".padEnd(7) + from + to + "F3 " + num.padStart(4, "0").padEnd(5) + String(jd).padStart(3, "0") + "Y" + seat.padStart(4, "0") + String(seq).padStart(4, "0").padEnd(5) + "1" + cond.length.toString(16).toUpperCase().padStart(2, "0") + cond; };
+
+await mount(false); await st("غير المالك ما تفتح له", !(await g.$("#mg")));
+await mount(); await g.click("#v [data-a=setup]"); await g.click("[data-fl]"); assert.equal(await g.inputValue("#sN"), "254"); await g.fill("#sG", "0065412001"); await g.selectOption("#sC", "1"); await g.click("#sf .go");
+let s = await S(); await st("رحلة من لوحة الرحلات: رقمها وتاريخها وتسجيل الطائرة", s.f.no === "254" && s.f.jd === 360 && s.reg === "HZ-TST" && s.p.length === 0 && new Date(s.f.std).toISOString() === "2026-12-26T15:00:00.000Z");
+await g.click("[data-a=acc]"); await st("الخانات الناقصة تمنع القبول", (await g.innerText("#errs")).includes("اسم الراكب إلزامي") && (await S()).p.length === 0);
+const add = async (nm, bags, kg) => { await g.fill("#nm0", nm); await g.click("[data-a=sug]"); for (let i = 0; i < bags; i++) await g.click('[data-d="bg:1"]'); if (bags) await g.fill("#kg", String(kg)); await g.click("[data-a=acc]"); };
+await add("ALI TEST", 2, 30); await add("SAAD TEST", 0); s = await S(); indep(s); await st("السكوينس ينزل من 186", s.p[0].seq === 186 && s.p[1].seq === 185 && s.p[0].tags.join() === "0065412001,0065412002");
+// تاق تالف
+await g.click('[data-d="bg:1"]'); await g.fill("#tg", "0065412001"); await st("تاق منصرف مرفوض", (await S()).tag !== "0065412001"); await g.fill("#tg", "0065412010"); await g.fill("#kg", "11"); await g.fill("#nm0", "NEW ROLL"); await g.click("[data-a=sug]"); await g.click("[data-a=acc]"); s = await S(); indep(s); await st("رول جديد يبدأ من الرقم المكتوب", s.p[2].tags[0] === "0065412010");
+// مطابقة الباركود
+const M = (o) => g.evaluate((r) => MG._t.match(MG._t.parse(r)), bc(o));
+await st("باركود صحيح", (await M({ nm: "HAMAD/FAHAD MR", seat: "20A", seq: 5 })) === ""); await st("رحلة ثانية مرفوضة", /رحلة ثانية/.test(await M({ nm: "A/B", num: "999", seat: "20A", seq: 5 }))); await st("تاريخ مختلف مرفوض", /تاريخ/.test(await M({ nm: "A/B", jd: 12, seat: "20A", seq: 5 }))); await st("وجهة مختلفة مرفوضة", /وجهة/.test(await M({ nm: "A/B", to: "JED", seat: "20A", seq: 5 }))); await st("صف 13 مرفوض", /غير موجود/.test(await M({ nm: "A/B", seat: "13A", seq: 5 })));
+// بوردنق جاهز: النوع إلزامي
+await g.click('[data-s="k:bp"]'); await g.fill("#nm", "HAMAD/FAHAD"); await g.fill("#bs", "20a"); await g.fill("#bq", "٥"); await g.click("[data-a=rdy]"); await st("نوع الراكب إلزامي للبوردنق الجاهز", /نوع الراكب إلزامي/.test(await g.innerText("#errs"))); await g.click('[data-s="bt:F"]'); await g.click("[data-bi]"); await g.click("[data-a=rdy]"); s = await S(); indep(s); await st("أرقام عربية مقبولة والرضيع محسوب", s.p[3].seq === 5 && s.p[3].inf === 1);
+await g.fill("#nm", "X/YY"); await g.fill("#bs", "20A"); await g.fill("#bq", "6"); await g.click('[data-s="bt:M"]'); await g.click("[data-a=rdy]"); await st("مقعد مكرر مرفوض", /مأخوذ/.test(await msg()) && (await S()).p.length === 4);
+// تعديل
+await g.fill("#fq", "SAAD"); await g.click("#fR button"); await g.fill("#eN", "SAAD TEST ALI"); await g.click('[data-ea="1"]'); await g.fill("#eA", "9"); await g.click('[data-seat="25D"]'); await g.click("[data-a=esave]"); s = await S(); indep(s); await st("تعديل الاسم والمقعد والعفش والسكوينس ثابت", s.p[1].nm === "SAAD TEST ALI" && s.p[1].seat === "25D" && s.p[1].kg === 9 && s.p[1].seq === 185);
+await g.click('[data-seat="25D"]'); await g.click("[data-a=edel]"); s = await S(); await st("المحذوف ما يرجع رقمه", s.p.length === 3); await g.click('[data-s="k:mn"]'); await add("AFTER DEL", 1, 8); s = await S(); indep(s); await st("السكوينس والتاق ما يتكرران بعد الحذف", s.p.at(-1).seq === 183 && !s.p.at(-1).tags.includes("0065412011"));
+await g.click("[data-a=undo]"); await g.click('[data-s="k:mn"]'); await add("AFTER UNDO", 0); s = await S(); indep(s); await st("ولا بعد التراجع", s.p.at(-1).seq === 182);
+// إعادة فتح التطبيق ما تضيّع شيء
+await mount(); s = await S(); await st("الكشف محفوظ بعد إعادة الفتح", (await g.innerText(".st b")) === String(s.p.length));
+// نافذة ثانية
+await g.evaluate(() => { const x = JSON.parse(localStorage.getItem("ajf_mg1")); x.rev++; localStorage.setItem("ajf_mg1", JSON.stringify(x)); }); await add("TWO WINDOWS", 0); await st("تعديل من نافذة ثانية يوقف العملية", /نافذة ثانية/.test(await msg()) && (await S()).p.length === s.p.length);
+// البوابة
+await g.click("[data-v=gt]"); for (const k of "186") await g.click(`[data-k="${k}"]`); await g.click("[data-bo]"); await st("تصعيد بالسكوينس", (await S()).p.find((p) => p.seq === 186).b > 0); for (const k of "186") await g.click(`[data-k="${k}"]`); await st("المكرر أحمر", /مكرر/.test(await g.innerText(".hit"))); await g.click('[data-k="x"]');
+for (const k of "77") await g.click(`[data-k="${k}"]`); await g.click('[data-k="ok"]'); await st("غير المسجل مرفوض", /غير مسجل/.test(await g.innerText(".hit"))); await g.click("[data-a=addol]"); await g.fill("#oN", "ONLINE/PAX"); await g.fill("#oS", "30C"); await g.selectOption("#oT", "M"); await g.click("#of .go"); s = await S(); indep(s); await st("أونلاين عند البوابة", s.p.at(-1).seq === 77 && s.p.at(-1).b > 0);
+await g.click('[data-q="5"]'); await g.click(".sh [data-bo]"); await g.click("[data-v=cl]"); await g.fill("#stub", "3"); await g.fill("#cab", "3"); await st("ما يقفل مع متبقين", await g.isDisabled("#shB")); while (await g.$(".ok[data-of]")) await g.click(".ok[data-of]"); await g.fill("#cab", "2"); await st("ما يقفل مع فرق", await g.isDisabled("#shB")); await g.fill("#cab", "3"); await g.click("#shB"); s = await S(); indep(s); await st("الإقفال", s.shut > 0);
+await g.click("[data-v=ci]"); await g.click('[data-s="k:mn"]'); await st("بعد الإقفال ما ينضاف أحد", await g.isDisabled("[data-a=acc]"));
+// GoNow
+await g.click("[data-v=cl]"); await g.click("[data-a=gonow]"); await g.click("[data-gn]"); await st("قائمة GoNow بعد الإقفال", (await S()).p.some((p) => p.gn)); await g.click("[data-a=shutd]");
+// النموذج الأصلي
+if (process.argv[2]) { const raw = [...readFileSync(process.argv[2])]; await g.evaluate((r) => MG._t.base(new Uint8Array(r)), raw); await g.evaluate(() => { navigator.canShare = undefined; }); await g.click("[data-a=form]"); await g.waitForSelector("#pdB:not([disabled])"); const [d] = await Promise.all([g.waitForEvent("download"), g.click("#pdB")]); await st("نموذج أديل PDF: " + d.suggestedFilename(), d.suggestedFilename() === "Manual_Boarding_Checklist_F3254_2026-12-26.pdf"); if (OUT) await d.saveAs(join(OUT, "real.pdf")); await g.click("[data-a=shutd]");
+  await g.click("[data-a=setup]"); await g.click("[data-a=shutd]"); await g.evaluate(() => { localStorage.removeItem("ajf_mg1"); MG.close(); MG.open(); }); await g.click("#v [data-a=demo]"); indep(await S()); await st("الرحلة الوهمية", (await S()).f.demo === 1); if (OUT) { for (const v of ["ci", "gt", "cl"]) { await g.click(`[data-v=${v}]`); await g.screenshot({ path: join(OUT, v + ".png") }); } const by = await g.evaluate(async (r) => { MG._t.S.p.forEach((p) => (p.b = 1)); return [...(await MG._t.build(new Uint8Array(r)))]; }, raw); if (by) writeFileSync(join(OUT, "demo.pdf"), Buffer.from(by)); } }
+// حذف بعد يومين
+await g.evaluate(() => { const x = JSON.parse(localStorage.getItem("ajf_mg1")); x.at -= 49 * 36e5; localStorage.setItem("ajf_mg1", JSON.stringify(x)); MG.close(); MG.open(); }); await st("تنحذف بعد يومين", (await S()) === null);
+await st("عرض الجوال بدون تمرير جانبي وبدون أخطاء برمجية", errs.length === 0 && (await g.evaluate(() => { const h = document.getElementById("mg"); return h.scrollWidth <= h.clientWidth; }))); await b.close(); srv.close(); console.log("\n✅ كل اختبارات اللوحة سليمة");
