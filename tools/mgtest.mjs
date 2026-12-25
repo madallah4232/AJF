@@ -23,6 +23,8 @@ let s = await S(); await st("رحلة من لوحة الرحلات: رقمها �
 await g.click("[data-a=acc]"); await st("الخانات الناقصة تمنع القبول", (await g.innerText("#errs")).includes("اسم الراكب إلزامي") && (await S()).p.length === 0);
 const add = async (nm, bags, kg) => { await g.fill("#nm0", nm); await g.click("[data-a=sug]"); for (let i = 0; i < bags; i++) await g.click('[data-d="bg:1"]'); if (bags) await g.fill("#kg", String(kg)); await g.click("[data-a=acc]"); };
 await add("ALI TEST", 2, 30); await add("SAAD TEST", 0); s = await S(); indep(s); await st("السكوينس ينزل من 186", s.p[0].seq === 186 && s.p[1].seq === 185 && s.p[0].tags.join() === "0065412001,0065412002");
+// الكرسي المتحرك: مخرج الطوارئ ممنوع، والاقتراح بدون تفضيل خاص للممر
+await g.click('[data-sp="W"]'); await g.click("[data-a=sug]"); await st("اقتراح الكرسي المتحرك مثل أي راكب وليس مقعد ممر مقصودًا", !/[CD]$/.test((await g.innerText("#st0 b")).trim())); await g.click('[data-seat="12A"]'); await st("مخرج الطوارئ ممنوع للكرسي المتحرك", /مخرج الطوارئ/.test(await msg())); await g.click('[data-sp="W"]');
 // تاق تالف
 await g.click('[data-d="bg:1"]'); await g.fill("#tg", "0065412001"); await st("تاق منصرف مرفوض", (await S()).tag !== "0065412001"); await g.fill("#tg", "0065412010"); await g.fill("#kg", "11"); await g.fill("#nm0", "NEW ROLL"); await g.click("[data-a=sug]"); await g.click("[data-a=acc]"); s = await S(); indep(s); await st("رول جديد يبدأ من الرقم المكتوب", s.p[2].tags[0] === "0065412010");
 // مطابقة الباركود

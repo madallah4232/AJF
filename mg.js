@@ -87,7 +87,6 @@ const n=()=>D.M+D.F+D.C,free=s=>!at(s);
 function suggest(){const k=n();if(!k)return[];const nx=D.C||D.I||D.sp,ld=z=>S.p.filter(p=>zn(p.seat)===z).length;
   const rs=rows().filter(r=>mine(r)&&!S.f.exit.includes(r)).sort((a,b)=>ld(zn(a+"A"))-ld(zn(b+"A"))||a-b);
   const fr=(r,c)=>[...c].map(x=>r+x).filter(free);
-  if(D.sp==="W"&&k===1)for(const r of rs)for(const c of"CD")if(free(r+c))return[r+c];
   if(k<=3)for(const r of rs)for(const c of["ABC","DEF"]){const a=fr(r,c);if(a.length===3||k===1&&a.length)return a.slice(0,k)}
   if(k<=3)for(const r of rs)for(const c of["ABC","DEF"]){const a=fr(r,c);if(a.length>=k)return a.slice(0,k)}
   for(const r of rs){const a=fr(r,L);if(a.length>=k)return a.slice(0,k)}

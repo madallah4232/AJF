@@ -4153,7 +4153,7 @@ const timTabs=()=>!tvOK()&&tvrOK()?`<div class="bd-days tabs"><button data-ttab=
 let tvP=null;const tvLoad=()=>window.TV?Promise.resolve():tvP||(tvP=(window.TVKB?Promise.resolve():ldJs("tvkb.js?v=34")).then(()=>window.TV||ldJs("tv.js?v=49")).catch(e=>{tvP=null;throw e}));
 const ldJs=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let radP=null;const radLoad=()=>window.RAD?Promise.resolve():radP||(radP=ldJs("rad.js?v=1").catch(e=>{radP=null;throw e}));
-let mgP=null;const mgLoad=()=>window.MG?Promise.resolve():mgP||(mgP=ldJs("mg.js?v=1").catch(e=>{mgP=null;throw e}));
+let mgP=null;const mgLoad=()=>window.MG?Promise.resolve():mgP||(mgP=ldJs("mg.js?v=2").catch(e=>{mgP=null;throw e}));
 /* بيانات ركاب القبول اليدوي تُحذف من الجهاز بعد يومين حتى لو ما انفتحت اللوحة (ومعها بقايا اللوحتين السابقتين) */
 try{for(const k of["ajf_mg1","ajf_ci2","ajf_gt1","ajf_gt_demo","ajf_gt1d"]){const v=localStorage.getItem(k);if(v){let a=0;try{a=+JSON.parse(v).at||0}catch(e){}if(Date.now()-a>1728e5)localStorage.removeItem(k)}}}catch(e){}
 let oneP=null;const oneLoad=()=>oneP||(oneP=ldJs("one.js?v=2").catch(e=>{oneP=null;throw e}));
