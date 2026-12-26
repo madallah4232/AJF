@@ -34,14 +34,14 @@ begin
   return jsonb_build_object('s','ok','n',n);
 end $$;
 
--- لمدالله فقط (15024232) — حتى المشرفين ما يشوفونه: آخر الحركات (الكل أو موظف واحد)، 250 حركة في كل صفحة
+-- لمدالله فقط (<OWNER_EMP>) — حتى المشرفين ما يشوفونه: آخر الحركات (الكل أو موظف واحد)، 250 حركة في كل صفحة
 create or replace function public.ajf_act_list(p_token text, p_device text, p_emp text default null, p_before timestamptz default null, p_self boolean default true)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare e public.employees; res jsonb;
 begin
   e := ajf__who(p_token, p_device);
   if e.emp is null then return jsonb_build_object('s','out'); end if;
-  if e.emp <> '15024232' then return jsonb_build_object('s','denied'); end if;
+  if e.emp <> '<OWNER_EMP>' then return jsonb_build_object('s','denied'); end if;
   select coalesce(jsonb_agg(x order by x.at desc, x.id desc), '[]'::jsonb) into res from (
     select a.id, a.at, a.emp, m.name, m.title, a.ev, a.d
     from ajf_act a left join employees m on m.emp = a.emp

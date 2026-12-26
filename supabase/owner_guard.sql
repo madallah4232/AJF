@@ -11,10 +11,10 @@ declare
 begin
   for r in select * from (values
     ('public.ajf_cfg_set(text,text,text,jsonb)', 'insert into public.ajf_cfg(k,v,by)', 'owner_guard',
-     $a$/*owner_guard*/ if p_k in ('tvp','hw_k','hwg_k','lc_k2','sm_k') and me->>'emp' <> '15024232' then return jsonb_build_object('s','denied'); end if;
+     $a$/*owner_guard*/ if p_k in ('tvp','hw_k','hwg_k','lc_k2','sm_k') and me->>'emp' <> '<OWNER_EMP>' then return jsonb_build_object('s','denied'); end if;
   insert into public.ajf_cfg(k,v,by)$a$),
     ('public.ajf_cfg_get(text,text,text)', $b$return jsonb_build_object('s','ok','v',$b$, 'sup_guard',
-     $c$/*sup_guard*/ if p_k ~ '^(wd|trh)_' and me->>'emp' <> '15024232' and not coalesce((me->>'admin')::boolean,false) then return jsonb_build_object('s','denied'); end if;
+     $c$/*sup_guard*/ if p_k ~ '^(wd|trh)_' and me->>'emp' <> '<OWNER_EMP>' and not coalesce((me->>'admin')::boolean,false) then return jsonb_build_object('s','denied'); end if;
   return jsonb_build_object('s','ok','v',$c$),
     ('public.ajf_login(text,text,text,text)', $e$coalesce(length(p_pass),0)<6$e$, 'length(p_pass),0)<8', $f$coalesce(length(p_pass),0)<8$f$)
   ) as t(fn, anchor, mark, repl)

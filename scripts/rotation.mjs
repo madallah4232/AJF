@@ -6,9 +6,9 @@
 // - الفعلي يتقدّم دائماً: إقلاع/وصول فعلي ← متوقع وهي في الجو ← حساب من المجدول.
 // - بعد ما تقلع للجوف: الوصول من الرصد الحي (نفس تنبيهات الوصول)، ونكمل نحسب إقلاعها من الجوف = أكبر من (STD، الوصول + 40/60).
 import { execFileSync } from "node:child_process";
-import { trusted } from "./gate.mjs";
+import { trusted, OWNER } from "./gate.mjs";
 
-const OWNER = "15024232", PRE_TAKEOFF = false;
+const PRE_TAKEOFF = false; // OWNER من gate.mjs (ينقرأ من Supabase)
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
 const pad = (n) => String(n).padStart(2, "0");
 const hm = (u) => { const d = new Date(u * 1000 + 3 * 3600e3); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); };

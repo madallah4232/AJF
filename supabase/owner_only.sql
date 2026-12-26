@@ -11,10 +11,10 @@ begin
   if e.emp is null then return json_build_object('s','out'); end if;
   if not e.is_admin then return json_build_object('s','forbidden'); end if;
   v_emp:=upper(trim(coalesce(p_arg->>'emp','')));
-  -- الإضافة وإعطاء/سحب الإشراف لمدالله (15024232) فقط، وما أحد يقدر يعدّل حسابه غيره
-  if p_action in ('add','set_admin') and e.emp<>'15024232' then return json_build_object('s','forbidden'); end if;
-  if v_emp='15024232' and e.emp<>'15024232' and p_action in ('active','reset_pass','unlock','delete','set_admin') then return json_build_object('s','forbidden'); end if;
-  if p_action='device' and e.emp<>'15024232' and exists(select 1 from devices where id=(p_arg->>'id')::bigint and emp='15024232') then return json_build_object('s','forbidden'); end if;
+  -- الإضافة وإعطاء/سحب الإشراف لمدالله (<OWNER_EMP>) فقط، وما أحد يقدر يعدّل حسابه غيره
+  if p_action in ('add','set_admin') and e.emp<>'<OWNER_EMP>' then return json_build_object('s','forbidden'); end if;
+  if v_emp='<OWNER_EMP>' and e.emp<>'<OWNER_EMP>' and p_action in ('active','reset_pass','unlock','delete','set_admin') then return json_build_object('s','forbidden'); end if;
+  if p_action='device' and e.emp<>'<OWNER_EMP>' and exists(select 1 from devices where id=(p_arg->>'id')::bigint and emp='<OWNER_EMP>') then return json_build_object('s','forbidden'); end if;
   if p_action='list' then
     return json_build_object('s','ok','me',e.emp,'emps',coalesce((select json_agg(json_build_object(
       'emp',x.emp,'name',x.name,'title',x.title,'admin',x.is_admin,'active',x.active,'activated',x.pass_hash is not null,

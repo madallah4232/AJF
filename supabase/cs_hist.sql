@@ -1,5 +1,5 @@
 -- سجل تعديلات الكوردنيتر شيت: كل إدخال/تعديل/مسح ينحفظ بالقيمة القديمة والجديدة واسم اللي سوّاه ووقته
--- يشوفه مدالله فقط (15024232). ما يغيّر شكل الشيت ولا النماذج ولا الـ PDF.
+-- يشوفه مدالله فقط (<OWNER_EMP>). ما يغيّر شكل الشيت ولا النماذج ولا الـ PDF.
 -- شغّل هذا الملف مرة واحدة في Supabase: SQL Editor ← New query ← الصق ← Run
 -- يحدّث دالة ajf_cs_set بنفس عملها السابق بالضبط + يضيف التسجيل. ما يمسح أي بيانات موجودة.
 
@@ -61,7 +61,7 @@ declare me jsonb;
 begin
   me := to_jsonb(public.ajf_me(p_token => p_token, p_device => p_device));
   if me is null or coalesce(me->>'emp','') = '' or me->>'s' = 'out' then return jsonb_build_object('s','out'); end if;
-  if me->>'emp' <> '15024232' then return jsonb_build_object('s','denied'); end if;
+  if me->>'emp' <> '<OWNER_EMP>' then return jsonb_build_object('s','denied'); end if;
   return jsonb_build_object('s','ok','rows',coalesce((select jsonb_agg(jsonb_build_object('k',k,'o',old_v,'n',new_v,'ob',old_by,'by',coalesce(name,emp),
       'at',to_char(at at time zone 'Asia/Riyadh','HH24:MI:SS')) order by at, id)
     from public.ajf_cs_hist where day = p_day and flight = p_flight),'[]'::jsonb));

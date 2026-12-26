@@ -147,7 +147,7 @@ function hubSave(){try{const r=ST&&ST.round;let t="",b="";
   localStorage.setItem("ajf_qz_hub",JSON.stringify({t,b,k:r&&r.day_end?+new Date(r.day_end):0}))}catch(e){}try{hubPaint()}catch(e){}}
 
 async function load(){ST=await call("ajf_qz_state");hubSave();return ST}
-const qzOwn=()=>!!(AUTH.me&&String(AUTH.me.emp)==="15024232");/* إجابات الموظفين لمدالله فقط */
+const qzOwn=()=>!!(AUTH.me&&AUTH.me.own===true);/* إجابات الموظفين لمدالله فقط */
 async function loadBoard(){if(!qzOwn()){BD=[];return}try{const j=await call("ajf_qz_board",{p_scope:BT});BD=j.s==="ok"?j.rows:[]}catch(e){BD=null}}
 
 let DUI=null,duP=null;

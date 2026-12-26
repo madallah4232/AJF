@@ -51,9 +51,24 @@ const INTL = new Set(["CAI", "SHJ", "HMB"]);
 // ساعات الشفتات (جدول العمل ابتداءً من 22 ديسمبر 2026): A 05:00–13:00، B 13:00–21:00، C 16:00–00:00
 // (قبلها كان A 06:00–14:00)
 export const SHIFT = { A: [300, 780], B: [780, 1260], C: [960, 1440] };
-export const OWNER = "15024232";               // المالك: توصله كل التنبيهات دائماً (وتنبيهات المشرفين والتوزيع) لمتابعة الأخطاء
-const ALWAYS = new Set([OWNER, "15002039"]);   // مستثنى: توصله كل الرحلات حتى خارج دوامه
-const ONLY = { "11023088": /^SV/ };            // توصله رحلات السعودية فقط (وفي شفته)
+// 🔒 (26 ديسمبر، حزمة «نظّف الكود»): الأرقام الوظيفية ما تنكتب في الكود العام. تنقرأ من Supabase (ajf_sec: alert_rules):
+// owner = المالك (توصله كل التنبيهات دائماً لمتابعة الأخطاء)، always = مستثنى يوصله كل الرحلات حتى خارج دوامه، only = موظف توصله رحلات شركة وحدة فقط
+export let OWNER = "";
+let ALWAYS = new Set(), ONLY = {};
+export async function loadRules() {
+  const K = process.env.SB_SERVICE_KEY; if (!K) return false;
+  try {
+    const r = await fetch("https://izhrblrbjdaujshzqqrp.supabase.co/rest/v1/ajf_sec?select=v&k=eq.alert_rules", { headers: { apikey: K, ...(K.startsWith("eyJ") ? { Authorization: "Bearer " + K } : {}) }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return false;
+    const [row] = await r.json(), v = JSON.parse((row && row.v) || "{}");
+    if (!v.owner) return false;
+    OWNER = String(v.owner);
+    ALWAYS = new Set([OWNER, ...(v.always || []).map(String)]);
+    ONLY = Object.fromEntries(Object.entries(v.only || {}).map(([e, re]) => [String(e), new RegExp(re)]));
+    return true;
+  } catch (e) { console.log("rules:", e.message); return false; }
+}
+if (process.env.SB_SERVICE_KEY) for (let i = 0; i < 3 && !(await loadRules()); i++) await new Promise((ok) => setTimeout(ok, 3000));
 export const airlineOk = (emp, ...nos) => { const r = ONLY[String(emp)]; return !r || nos.some((n) => r.test(String(n || ""))); };
 export const always = (emp) => ALWAYS.has(String(emp));
 const nm = (s) => String(s || "").replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
@@ -118,6 +133,7 @@ export function makeAudience({ SB_URL, KEY, rpc }) {
   let c = null, at = 0;
   // يرجع {duty, emps, ...} أو null لو تعذّرت القراءة وما فيه نسخة لنفس اليوم
   async function load(iso) {
+    if (!OWNER) await loadRules();
     if (c && c.iso === iso && Date.now() - at < 2 * 60e3) return c;
     try {
       const day = "wd_" + iso.replace(/-/g, "_");

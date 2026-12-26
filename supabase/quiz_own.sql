@@ -1,4 +1,4 @@
--- تحدي التشغيل: النتائج وإجابات الموظفين لمدالله (15024232) فقط — حتى المشرفين ما يشوفونها
+-- تحدي التشغيل: النتائج وإجابات الموظفين لمدالله (<OWNER_EMP>) فقط — حتى المشرفين ما يشوفونها
 -- شغّل هذا الملف مرة واحدة في Supabase: SQL Editor ← New query ← الصق ← Run
 -- ما يمسح أي شي موجود. يعدّل دالتين فقط.
 
@@ -8,7 +8,7 @@ declare e public.employees; r public.ajf_quiz_round; ri jsonb; dy int; res jsonb
 begin
   e := ajf__who(p_token, p_device);
   if e.emp is null then return jsonb_build_object('s','out'); end if;
-  if e.emp <> '15024232' then return jsonb_build_object('s','ok', 'rows', '[]'::jsonb); end if;
+  if e.emp <> '<OWNER_EMP>' then return jsonb_build_object('s','ok', 'rows', '[]'::jsonb); end if;
   r := ajf__qz_cur(); ri := ajf__qz_rinfo(r); dy := coalesce((ri->>'day')::int, (r.days));
   select coalesce(jsonb_agg(x order by x.rk), '[]'::jsonb) into res from (
     select row_number() over (order by count(*) filter (where a.ok) desc, sum(a.ms) asc, min(a.shown)) as rk,
@@ -27,7 +27,7 @@ declare e public.employees; m public.employees; res jsonb;
 begin
   e := ajf__who(p_token, p_device);
   if e.emp is null then return jsonb_build_object('s','out'); end if;
-  if e.emp <> '15024232' then return jsonb_build_object('s','denied'); end if;
+  if e.emp <> '<OWNER_EMP>' then return jsonb_build_object('s','denied'); end if;
   select * into m from employees where emp = p_emp;
   if m.emp is null then return jsonb_build_object('s','bad'); end if;
   select coalesce(jsonb_agg(x order by x.rid desc, x.day desc, x.n), '[]'::jsonb) into res from (
