@@ -1377,6 +1377,8 @@ async function admRender(cached){const me=AUTH.me||{};let hA=`<div class="adm-s"
   if(hOK())h+=`<div class="adm-s" data-k="add"><h3>إضافة موظفين</h3><div class="amsg">كل سطر: الرقم الوظيفي ثم الاسم. مثال:<br>12345 محمد أحمد</div><textarea id="aAdd" placeholder="12345 محمد أحمد"></textarea><button class="abtn a" id="aAddGo">إضافة</button><div class="amsg" id="aAddMsg"></div></div>`;
   if(hOK()){const nm=x=>(emps.find(e=>e.emp===x)||{}).name||x;h+=`<div class="adm-s" data-k="csp"><h3>صلاحية الكوردنيتر شيت <span class="chip">${CSPERM.length}</span></h3><div class="amsg">الكل يشوف الشيت وأسماء اللي سجّلوا. التسجيل والتعديل (ومنه Push Back) لك ولهؤلاء فقط. تعطي الصلاحية من صفحة الموظف تحت.</div>${CSPERM.map(x=>`<div class="req"><div><b>${escT(nm(x))}</b> <span class="chip">${escT(x)}</span></div><div class="row"><button class="abtn n" data-csp="${escT(x)}" data-v="false">سحب</button></div></div>`).join("")}</div>`;
     h+=`<div class="adm-s" data-k="dcp"><h3>صلاحية لوحة اشتراطات السفر والتعاميم <span class="chip">${DCP.length}</span></h3><div class="amsg">لوحة «اشتراطات السفر والتعاميم» تظهر لك ولهؤلاء فقط. تعطي الصلاحية من صفحة الموظف تحت.</div>${DCP.map(x=>`<div class="req"><div><b>${escT(nm(x))}</b> <span class="chip">${escT(x)}</span></div><div class="row"><button class="abtn n" data-dcp="${escT(x)}" data-v="false">سحب</button></div></div>`).join("")}</div>`}
+  /* 🔔 (حزمة شغّل التشغيلية 26 ديسمبر) مين ما فعّل تنبيهات الرحلات — عشان المشرف يذكّرهم */
+  {const np=emps.filter(e=>e.active&&e.push===false);if(np.length)h+=`<div class="adm-s" data-k="nopush"><h3>🔔 ما فعّلوا التنبيهات <span class="chip w">${np.length}</span></h3><div class="amsg">هؤلاء ما توصلهم تنبيهات الرحلات على شاشة القفل. ذكّرهم: يفتحون التطبيق من أيقونته في الشاشة الرئيسية ← صفحة الحساب ← تفعيل التنبيهات.${np.some(e=>!e.activated)?" اللي ما فعّل حسابه يحتاج «كود تفعيل» من صفحته تحت.":""}</div>${np.map(e=>`<div class="req"><div><b>${escT(e.name||"—")}</b> <span class="chip">${escT(e.emp)}</span>${e.activated?"":'<span class="chip">لم يفعّل الحساب</span>'}</div></div>`).join("")}</div>`}
   const q=norm(admQ),list=emps.filter(e=>!q||norm(e.name+" "+e.emp+" "+(e.title||"")).includes(q));
   h+=`<div class="adm-s" data-k="emps"><h3>الموظفين <span class="chip">${emps.length}</span></h3><input id="aQ" type="search" placeholder="بحث بالاسم أو الرقم" value="${escT(admQ)}">${list.map(e=>{const ap=e.devices.filter(d=>d.status==="approved").length;const st=!e.active?'<span class="chip w">موقوف</span>':e.locked?'<span class="chip w">مقفل مؤقتاً</span>':!e.activated?'<span class="chip">لم يفعّل</span>':ap?'<span class="chip g">فعّال</span>':'<span class="chip w">بدون جوال معتمد</span>';
     const o=admEmp===e.emp;return`<div class="emp"><button data-op="${escT(e.emp)}"><span><b>${escT(e.name||"—")}</b> <span class="chip">${escT(e.emp)}</span>${e.admin?'<span class="chip a">مشرف</span>':""}${e.title?`<small class="a-ttl" dir="ltr">${escT(e.title)}</small>`:""}</span><span>${st}</span></button>${o?`<div class="more">${e.devices.length?e.devices.map(d=>`<div class="req"><small>${escT(d.label)} · ${{approved:"✅ معتمد",pending:"⏳ بانتظار",rejected:"⛔ مرفوض"}[d.status]}${d.auto?" · 🔄 تغيير جوال تلقائي":""} · آخر دخول ${fdt(d.seen)}</small><div class="row">${admMng(e)?`${d.status!=="approved"?`<button class="abtn y" data-dv="${d.id}" data-st="approved">اعتماد</button>`:""}${d.status!=="rejected"?`<button class="abtn n" data-dv="${d.id}" data-st="rejected">رفض</button>`:""}<button class="abtn" data-dv="${d.id}" data-st="delete" data-cf="1">حذف الجوال</button>`:""}</div></div>`).join(""):'<div class="amsg">ما سجّل دخول من أي جوال.</div>'}
@@ -2179,6 +2181,23 @@ function loadShared(){if(!AUTH.tok||DEMO||shP||Date.now()-shAt<5000)return;const
     for(const r of j.rows||[])if(/^\d{2}:\d{2}$/.test(r.t||""))o[d+"_"+r.flight]={t:r.t,by:String(r.name||r.emp||"").slice(0,40)};
     if(JSON.stringify(o)!==JSON.stringify(SH)){SH=o;shStore();if(!open)render();if(curTurn&&!turnEdit)renderTurn(curTurn.f,curTurn.date)}})
     .catch(()=>{}).finally(()=>{shP=null})}
+/* 📶 الكوردنيتر شيت بدون نت (حزمة شغّل التشغيلية 26 ديسمبر): الوقت يبقى في الجوال وينرسل لحاله أول ما يرجع النت (بنفس ترتيب كتابته) */
+const csNet=e=>!navigator.onLine||e instanceof TypeError||/fetch|network|load failed|timeout|timed out|abort|internet|rpc 5\d\d/i.test(String(e&&e.message||""));
+let CSQ=(()=>{try{return JSON.parse(localStorage.getItem("ajf_csq")||"[]")}catch(e){return[]}})(),csQB=false;
+function csQSave(){try{localStorage.setItem("ajf_csq",JSON.stringify(CSQ))}catch(e){}}
+function csQAdd(day,flight,k,v){CSQ=CSQ.filter(x=>!(x.d===day&&x.f===flight&&x.k===k));CSQ.push({d:day,f:flight,k,v:v||"",t:Date.now()});csQSave()}
+async function csQFlush(){if(csQB||!CSQ.length||!AUTH.tok||DEMO||!navigator.onLine)return;csQB=true;try{
+  CSQ=CSQ.filter(x=>Date.now()-x.t<12*36e5);while(CSQ.length){const x=CSQ[0];let j;
+    try{j=await rpc("ajf_cs_set",{p_token:AUTH.tok,p_device:AUTH.dev,p_day:x.d,p_flight:x.f,p_k:x.k,p_v:x.v})}catch(e){break}
+    if(j&&j.s==="out"){authOut();break}CSQ.shift();csQSave()}
+  csQSave();if(!CSQ.length){csAt=0;try{if(csCur&&!$("cs").hidden)renderCS()}catch(e){}}}finally{csQB=false}}
+addEventListener("online",()=>csQFlush());setInterval(()=>{if(CSQ.length)csQFlush()},30e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&CSQ.length)csQFlush()});
+/* ↩️ تراجع خلال دقيقة (حزمة شغّل التشغيلية 26 ديسمبر): السيرفر ما يرسل تنبيه الهبوط اليدوي إلا بعد دقيقة، والتراجع خلالها يلغيه */
+function undoToast(txt,fn){try{const o=document.getElementById("undoT");if(o)o.remove();const d=document.createElement("div");d.id="undoT";d.setAttribute("role","status");
+  d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:9999;background:#1c1c1e;color:#fff;border:1px solid #3a3a3c;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font:600 15px var(--body,system-ui)";
+  let n=60;d.innerHTML=`<span>${escT(txt)}</span><button type="button" style="flex:none;border:0;border-radius:10px;padding:10px 14px;background:#ffd60a;color:#000;font:700 15px var(--body,system-ui)">↩️ تراجع <b>60</b></button>`;
+  document.body.appendChild(d);const b=d.querySelector("button"),c=b.querySelector("b"),t=setInterval(()=>{n--;if(c)c.textContent=n;if(n<=0){clearInterval(t);d.remove()}},1000);
+  b.onclick=async()=>{clearInterval(t);b.disabled=true;b.textContent="…";try{await fn();d.firstChild.textContent="تم التراجع ✅ وما راح تنبيه";b.remove();setTimeout(()=>d.remove(),2500)}catch(e){b.disabled=false;b.textContent="تعذّر، جرّب مرة ثانية"}}}catch(e){}}
 async function shSet(f,t){const j=await rpc("ajf_ata_set",{p_token:AUTH.tok||"",p_device:AUTH.dev,p_day:iso(TODAY),p_flight:f.ino,p_t:t||""});
   if(j.s==="out"){authOut();throw new Error("out")}if(j.s!=="ok")throw new Error(j.s||"err");
   const k=iso(TODAY)+"_"+f.ino;if(t)SH[k]={t,by:(AUTH.me&&AUTH.me.name)||""};else delete SH[k];shStore();shAt=0}
@@ -2237,10 +2256,10 @@ $("turn").addEventListener("click",e=>{
   const fail=()=>{const m=$("tuMsg");if(m)m.textContent="تعذّر الاعتماد عند الكل (تأكد من الإنترنت). انحفظ على جوالك فقط."};
   if(id==="tuNow"){const b=e.target.closest("button");const bad=ataBad(f,date,fmt(Math.floor(nowMin())));if(bad){b.textContent=bad;b.disabled=true;setTimeout(()=>{if(b.isConnected){b.disabled=false;b.textContent="✈️ هبطت الآن"}},4000);return}
     if(b.dataset.c!=="1"){b.dataset.c="1";const ex=LIVE_ETA[f.ino]!=null?LIVE_ETA[f.ino]:toMin(f.ia),lt=wrapM(nowMin()-ex);b.textContent=(lt>45?`⚠️ المتوقع كان ${fmt(ex)} (قبل ${Math.round(lt)} د) — متأكد؟ `:"اضغط للتأكيد · ")+fmt(Math.floor(nowMin()));setTimeout(()=>{if(b.isConnected){b.dataset.c="";b.textContent="✈️ هبطت الآن"}},5000);return}
-    b.disabled=true;b.textContent="…";const v=fmt(Math.floor(nowMin()));shSet(f,v).then(()=>{delete MAN[k];saveMan();done()}).catch(()=>{MAN[k]=v;saveMan();done()});return}
+    b.disabled=true;b.textContent="…";const v=fmt(Math.floor(nowMin()));shSet(f,v).then(()=>{delete MAN[k];saveMan();done();undoToast("✈️ سجّلت هبوط "+f.ino+" "+v,()=>shSet(f,"").then(()=>{try{render()}catch(x){}}))}).catch(()=>{MAN[k]=v;saveMan();done()});return}
   if(id==="tuOk"){const v=$("tuIn").value;if(!/^\d{2}:\d{2}$/.test(v))return;
     {const bad=iso(date)===iso(TODAY)?ataBad(f,date,v):"";if(bad){const m=$("tuMsg");if(m){m.textContent="⚠️ "+bad;m.style.color="var(--warn)"}return}}
-    if(shared){e.target.disabled=true;shSet(f,v).then(()=>{delete MAN[k];saveMan();done()}).catch(()=>{MAN[k]=v;saveMan();fail();setTimeout(done,2500)});return}
+    if(shared){e.target.disabled=true;shSet(f,v).then(()=>{delete MAN[k];saveMan();done();undoToast("✈️ سجّلت وصول "+f.ino+" "+v,()=>shSet(f,"").then(()=>{try{render()}catch(x){}}))}).catch(()=>{MAN[k]=v;saveMan();fail();setTimeout(done,2500)});return}
     MAN[k]=v;saveMan();return done()}
   if(id==="tuRm"){delete MAN[k];saveMan();if(shared&&SH[k]){shSet(f,"").catch(()=>{}).finally(done);return}return done()}
   if(id==="tuX")return done();
@@ -2485,7 +2504,7 @@ function csSet(path,v){
     if(!same&&csCur&&csCur.f===f&&!$("cs").hidden){const a=document.activeElement;if(!(a&&$("csBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))renderCS()}
     if(!same&&csCur&&csCur.f===f&&!$("mvt").hidden){const a=document.activeElement;if(!(a&&$("mvtBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))mvtRender()}
     if(!same&&csCur&&csCur.f===f&&!$("dly").hidden){const a=document.activeElement;if(!(a&&$("dlyBody").contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))dlyRender()}})
-  .catch(e=>{const V2=CSV[k]=CSV[k]||{},N2=CSN[k]=CSN[k]||{};if(ov!=null){V2[path]=ov;N2[path]=on}else{delete V2[path];delete N2[path]}csSave();
+  .catch(e=>{if(csNet(e)){csQAdd(iso(date),f.n,path,v);csErr("📶 ما فيه نت: الوقت انحفظ في جوالك، وبيرسله التطبيق لحاله أول ما يرجع النت. لا تكتبه مرة ثانية.");return}const V2=CSV[k]=CSV[k]||{},N2=CSN[k]=CSN[k]||{};if(ov!=null){V2[path]=ov;N2[path]=on}else{delete V2[path];delete N2[path]}csSave();
     $("csSaved").textContent=$("mvtSaved").textContent=$("dlySaved").textContent="";csErr(e.message==="denied"?"ما عندك صلاحية التسجيل. الصلاحية من المشرف.":"ما انحفظ — تأكد من الإنترنت وجرّب مرة ثانية.");
     if(csCur&&!$("cs").hidden)renderCS();if(csCur&&!$("mvt").hidden)mvtRender();if(csCur&&!$("dly").hidden)dlyRender();bgRender()});
 }
