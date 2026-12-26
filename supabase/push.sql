@@ -15,6 +15,10 @@ create table if not exists public.ajf_push (
 alter table public.ajf_push enable row level security;
 revoke all on public.ajf_push from public, anon, authenticated;
 
+-- 2026-12-27: الاشتراك صار يحفظ بصمة الجلسة (token_hash) بدل الرمز نفسه، فالعمود token لازم يقبل الفراغ (بدونه ajf_push_sub ترجع 400)
+alter table public.ajf_push add column if not exists token_hash text;
+alter table public.ajf_push alter column token drop not null;
+
 -- 2) سجل التنبيهات المرسلة (يمنع تكرار نفس التنبيه لو اشتغل الوسيط مرتين)
 create table if not exists public.ajf_push_log (
   day    date not null,
