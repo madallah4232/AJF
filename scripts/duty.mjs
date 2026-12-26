@@ -47,6 +47,20 @@ const wrap = (m) => ((m % 1440) + 2160) % 1440 - 720;
 // 🧪 تجريبي (14 ديسمبر): تنبيه الترحيل وتذكير التقرير اليومي يروحون للمالك فقط وعليها اسم المشرف المقصود، لين يعتمدها
 const TEST_NEW = false /* معمّم للمشرفين على رأس العمل (17 ديسمبر) */;
 const ov = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
+// 🛬 (26 ديسمبر) تذكير «سجّل الهبوط»: الرصد يفقد الطائرة قبل الجوف بحوالي 50 كم في كل رحلة، فوقت الهبوط ما يتأكد إلا لما يسجّله موظف
+// («هبطت الآن» أو ATA في الكوردنيتر شيت)، ومنه يطلع تنبيه الهبوط للموظفين. لما يعدّي الوصول المتوقع بـ3 دقائق وما أحد سجّل الهبوط:
+// تذكير واحد للمشرف المناوب على الرحلة. تجريبي (LAND_TEST): يوصل للمالك فقط وعليه اسم المقصود، لين يقول «عمّمها». للتراجع: «رجّع تنبيه الهبوط»
+const LAND_TEST = true;
+export function landDue(f, st, nowMin, nowS = Date.now() / 1000) {
+  if (!f.ino || !f.ia) return null;
+  const E = (st.eta || {})[f.ino], a = String((st.ata || {})[f.ino] || ""), fr = (st.fr || {})[f.ino];
+  if (!E || !E.ok || !(st.air || {})[f.ino]) return null;                           // ما أقلعت/ما انرصدت في الجو، أو الوقت غير مؤكد
+  if (a && !/[~≈]/.test(a)) return null;                                             // الهبوط مسجّل فعلياً
+  if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
+  const m = toMin(E.t); if (m == null || nowS - E.at < 180) return null;              // الإشارة لسا حية: الرصد يسجّل الهبوط بنفسه
+  const since = wrap(nowMin - m);
+  return since >= 3 && since <= 30 ? { eta: m } : null;
+}
 
 export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
   const hdr = { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: "Bearer " + KEY } : {}) };
@@ -69,8 +83,8 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
   }
 
   // نسخة تجريبية من send: للمالك فقط، والعنوان فيه اسم المشرف/المشرفين اللي كان بيوصلهم
-  async function sendT(N, key, stage, emps, title, body, extra, ttl) {
-    if (TEST_NEW) {
+  async function sendT(N, key, stage, emps, title, body, extra, ttl, test = TEST_NEW) {
+    if (test) {
       const names = emps.map((e) => ((cache && cache.sups) || []).find((x) => String(x.emp) === e)).map((x, i) => (x && x.name) || emps[i]);
       // العنوان يبقى للمطلوب (كان الاسم يغطي العنوان)، والأسماء في سطر صغير آخر النص
       body += "\n🧪 تجربة — المقصود: " + (names.length ? names.join("، ") : "ما فيه مشرف على رأس العمل"); emps = [OWNER];
@@ -137,6 +151,16 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
           { tag: "ajf-trh-" + N.iso + "-" + f.n, url: "./?trh=" + f.n + "&d=" + N.iso + "&w=" + onDuty([f.n], Math.min(N.mins, 1439)).join(","), ri: true }, 300);
       }
     }
+    // 🛬 تذكير تسجيل الهبوط (فوق عند landDue)
+    for (const f of departures(F, N.iso, N.dow)) {
+      const R = landDue(f, st, N.mins); if (!R) continue;
+      // آخر تأكد مباشر من القاعدة (التسجيل خلال آخر دقيقة ما يكون وصل للرصد بسبب مهلة التراجع)
+      const rec = await rest(`ajf_ata?select=t&day=eq.${N.iso}&flight=eq.${encodeURIComponent(f.ino)}`).catch(() => null);
+      if (!rec || rec.length) continue;
+      await sendT(N, "LND" + f.ino, "R", sup([f.ino, f.n], R.eta),
+        `🛬 سجّل هبوط ${f.ino}`, `${f.airline} من ${f.dest} · الوصول المتوقع ≈${fmt(R.eta)}\nأول ما تهبط افتح الرحلة واضغط «هبطت الآن» عشان يوصل تنبيه الهبوط للموظفين`,
+        { tag: "ajf-lnd-" + N.iso + "-" + f.ino, url: "./", ri: true }, 15 * 60, LAND_TEST);
+    }
     // 📝 قبل نهاية الوردية بنصف ساعة: مراجعة التقرير اليومي (لمشرفي هالوردية اللي على رأس العمل)
     for (const [sh, [, end]] of Object.entries(SHIFT)) {
       const at = end - 30, late = N.mins - at;
@@ -162,4 +186,4 @@ export function makeDuty({ SB_URL, KEY, rpc, wp, aud }) {
 }
 
 // للاختبار
-export const _t = { holdClose, windowOf, departures, SHIFT };
+export const _t = { holdClose, windowOf, departures, SHIFT, landDue };
