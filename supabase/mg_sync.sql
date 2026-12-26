@@ -1,4 +1,4 @@
--- Manual Check-in & GATE: مشاركة المقاعد بين الكاونترات (مقعد وتسلسل فقط، بدون أسماء أو عفش). لمدالله فقط
+-- Manual Check-in & GATE: مشاركة المقاعد بين الكاونترات (مقعد وتسلسل فقط، بدون أسماء أو عفش). لمدالله ومن في قائمة ajf_cfg: mgp
 -- إضافة مستقلة لا تغيّر أي جدول أو دالة موجودة. الحذف: drop function public.ajf_mg_sync(text,text,text,int,int,text,jsonb); drop table public.ajf_mg;
 create table if not exists public.ajf_mg (
   fl text not null, dev text not null, emp text not null,
@@ -16,7 +16,7 @@ declare e public.employees; mine jsonb; o jsonb; my0 timestamptz;
 begin
   e := ajf__who(p_token, p_device);
   if e.emp is null then return jsonb_build_object('s','out'); end if;
-  if e.emp <> '15024232' then return jsonb_build_object('s','denied'); end if;
+  if e.emp <> '15024232' and not coalesce((select v->'l' ? e.emp from ajf_cfg where k = 'mgp'), false) then return jsonb_build_object('s','denied'); end if;
   if p_fl is null or p_fl !~ '^[A-Z0-9]{2}[0-9]{1,4}-[A-Z]{3}-[0-9]{4}-[0-9]{2}-[0-9]{2}$' or p_cn is null or p_cn not between 1 and 3
      or p_ct is null or p_ct not between 1 and p_cn or p_ac is null or p_ac !~ '^[a-z0-9]{4,6}$'
      or p_s is null or jsonb_typeof(p_s) <> 'array' or jsonb_array_length(p_s) > 300 or length(p_s::text) > 20000

@@ -18,6 +18,7 @@ function indep(s) { const q = new Set(), t = new Set(), a = new Set(); for (cons
 const bc = ({ nm, num = "254", jd = 360, seat, seq, d = "1", from = "AJF", to = "RUH" }) => { const cond = ">1" + "18" + (d + " O6352BF3 ").padEnd(24) + "".padEnd(10); return "M1" + nm.padEnd(20).slice(0, 20) + " " + "ABC123".padEnd(7) + from + to + "F3 " + num.padStart(4, "0").padEnd(5) + String(jd).padStart(3, "0") + "Y" + seat.padStart(4, "0") + String(seq).padStart(4, "0").padEnd(5) + "1" + cond.length.toString(16).toUpperCase().padStart(2, "0") + cond; };
 
 await mount(false); await st("غير المالك ما تفتح له", !(await g.$("#mg")));
+await g.evaluate(() => { window.mgOK = () => true; MG.open(); }); await st("من له الصلاحية تفتح له", await g.isVisible("#mg"));
 await mount(); await g.click("#v [data-a=setup]"); await g.click("[data-fl]"); assert.equal(await g.inputValue("#sN"), "254"); await g.fill("#sG", "0065412001"); await g.selectOption("#sC", "1"); await g.click("#sf .go");
 let s = await S(); await st("رحلة من لوحة الرحلات: رقمها وتاريخها وتسجيل الطائرة", s.f.no === "254" && s.f.jd === 360 && s.reg === "HZ-TST" && s.p.length === 0 && new Date(s.f.std).toISOString() === "2026-12-26T15:00:00.000Z");
 await g.click("[data-a=acc]"); await st("الخانات الناقصة تمنع القبول", (await g.innerText("#errs")).includes("اسم العائلة إلزامي") && (await S()).p.length === 0);

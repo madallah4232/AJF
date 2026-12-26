@@ -1,5 +1,5 @@
 /* ---------- 🧳🛫 Manual Check-in & GATE: قبول وتصعيد وإقفال يدوي (أديل والسعودية · عند تعطل النظام) ----------
-   لمدالله فقط. حلّت محل ci.js و gt.js (كلمة التراجع: رجّع اللوحتين).
+   لمدالله ومن يعطيه الصلاحية. حلّت محل ci.js و gt.js (كلمة التراجع: رجّع اللوحتين).
    الأسماء والعفش والتاقات في هذا الجهاز فقط (ajf_mg1) وتُحذف تلقائيًا بعد يومين. الذي يُشارك بين الكاونترات: المقعد والتسلسل فقط (ajf_mg_sync).
    أديل: السكوينس اليدوي ينزل من 186. السعودية: من 500 (دليل APOG الإصدار 01، ونموذج Security Number Check List). الأونلاين يصعد من 1.
    قواعد كل شركة من دليلها هي فقط ولا تُطبق على الأخرى. مخططات السعودية من Seat Chart الرسمية (04/2021 و 01/2025).
@@ -453,7 +453,9 @@ function got(raw){const b=parse(raw),e=match(b);try{navigator.vibrate&&navigator
 /* ===== الفتح والإغلاق ===== */
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){say("ملف الرحلة تالف. ابدأ رحلة جديدة","e")}if(!d)return null;if(d.v!==1||Date.now()-d.at>KEEP){try{localStorage.removeItem(KEY)}catch(e){}return null}
   d.blk=d.blk||[];d.gu=d.gu||[];S=d;try{audit();return d}catch(e){S=null;say("بيانات الرحلة المحفوظة فيها خطأ: "+e.message+". ابدأ رحلة جديدة","e");return null}}
-function open(){if(!own())return;if(!host){host=document.createElement("div");host.id="mg";host.setAttribute("role","dialog");host.setAttribute("aria-label","Manual Check-in & GATE");root=host.attachShadow({mode:"open"});root.innerHTML="<style>"+CSS+"</style>"+HTML;document.body.appendChild(host);bind();$("dl").addEventListener("close",camOff)}
+/* مدالله ومن أعطاه الصلاحية (mgOK في index.html). صلاحية فتح الكاونتر المقفل تبقى للمشرف */
+const acc=()=>{try{return mgOK()}catch(e){return own()}};
+function open(){if(!acc())return;if(!host){host=document.createElement("div");host.id="mg";host.setAttribute("role","dialog");host.setAttribute("aria-label","Manual Check-in & GATE");root=host.attachShadow({mode:"open"});root.innerHTML="<style>"+CSS+"</style>"+HTML;document.body.appendChild(host);bind();$("dl").addEventListener("close",camOff)}
   host.hidden=false;OT=[];NET=-1;SENT="";MSG="";H=[];BL=0;E=R=LAST=null;Q=FQ="";D=fresh();S=load();draw();scrollTo();clearInterval(clk);clk=setInterval(clock,20000)}
 function close(){clearTimeout(syT);camOff();clearInterval(clk);if($("dl").open)$("dl").close();host.hidden=true}
 W.MG={open,close,_t:{reset(){D=fresh();draw()},parse,match,sameN,build:b=>build(b),LAY,seats:k=>{const o=S;S={f:{ac:k,air:"SV"},blk:[]};const r=allS();S=o;return r},get S(){return S},base:b=>{PDFB=b}}};
