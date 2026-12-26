@@ -12,7 +12,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const toMin = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fmt = (m) => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ":" + pad(((m % 60) + 60) % 60);
 
-import { trusted, makeAudience } from "./gate.mjs";
+import { trusted, makeAudience, OWNER } from "./gate.mjs";
 import { makeDuty } from "./duty.mjs";
 import { makeRotation } from "./rotation.mjs";
 import { makeWd } from "./wdnotify.mjs";
@@ -77,6 +77,22 @@ export function stageOf(f, state, nowMin) {
   const left = wrap(m - nowMin);
   if (left < 1 || left > 10) return { stage: "", eta: m, live: true }; // بعيدة: نتابع الوقت بس بدون تنبيه
   return { stage: left <= 5 ? "5" : "10", t: fmt(m), eta: m, live: true, left };
+}
+// 🛬 (26 ديسمبر) هبوط من FR24 بدون تسجيل موظف: الرصد عندنا ينقطع قبل الجوف بحوالي 50 كم، بس FR24 أحياناً يعطي وقت الهبوط خلال دقائق
+// (NP109 يوم 26: انقطعت 23:13 على 49 كم، وFR24 «هبطت 23:27» ظهر 23:29). ينرسل بس لو:
+// وقت FR24 يتفق مع وقتنا المتوقع المؤكد بفرق 5 دقائق أو أقل، وبعد آخر رصد بـ3–22 دقيقة (مو وقت الإقفال الوهمي بعد ~30 دقيقة)، وخلال 10 دقائق من الهبوط.
+// تجريبي (LAND_FR_TEST): للمالك فقط عشان يقارنه بالهبوط الفعلي، لين يقول «عمّمها». للتراجع: «رجّع تنبيه الهبوط»
+export const LAND_FR_TEST = true;
+export function landFr(f, state, nowMin, nowS = Date.now() / 1000) {
+  const fr = (state.fr || {})[f.ino], ata = String((state.ata || {})[f.ino] || ""), E = (state.eta || {})[f.ino];
+  if (!fr || fr.s !== "landed" || !fr.t || fr.note || (ata && !/[~≈]/.test(ata))) return null; // note = وقت عدّلناه (هبوط تقديري)
+  if (!E || !E.ok || !E.at || !(state.air || {})[f.ino]) return null;
+  const m = toMin(fr.t), e = toMin(E.t), seen = Math.round(nowMin - (nowS - E.at) / 60); // وقت آخر رصد حي بالدقائق
+  if (m == null || e == null || Math.abs(wrap(m - e)) > 5) return null;
+  const gap = wrap(m - seen); if (gap < 3 || gap > 22) return null;
+  const age = wrap(nowMin - m); if (age < 0 || age > 10) return null;
+  if (impossibleLand(f, state, fr.t)) return null;
+  return { stage: "land", t: fr.t, approx: true };
 }
 // 🛫 أقلعت من محطة القدوم، مرة وحدة: ننتظر لين يتأكد وقت الوصول (حتى 10 دقائق)، وإذا ما تأكد ينرسل الإقلاع بدون وقت وصول
 export function depOf(f, state, nowMin) {
@@ -260,8 +276,9 @@ export async function pushTick(state, N, fallbackFlights) {
     // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
     wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals, aud });
     if (sched && F === sched) await wdTick(st, N, F).catch((e) => console.log("wd:", e.message));
-    const send = async (f, s, ttl) => {
-      const subs = await aud.subsFor(f, st, N.iso), msg = payload(f, s, N.iso);
+    const send = async (f, s, ttl, test) => {
+      let subs = await aud.subsFor(f, st, N.iso), msg = payload(f, s, N.iso);
+      if (test) { subs = (await rpc("ajf_push_targets_emp")).filter((x) => String(x.emp) === String(OWNER)); const o = JSON.parse(msg); o.body += "\n🧪 تجربة لك بس — قارنه بالهبوط الفعلي"; o.tag += "-t"; msg = JSON.stringify(o); }
       let ok = 0, gone = 0;
       await Promise.all(subs.map(async (x) => {
         try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
@@ -274,6 +291,8 @@ export async function pushTick(state, N, fallbackFlights) {
     for (const f of arrivals(F, N.iso, N.dow)) {
       const d = depOf(f, st, N.mins);
       if (d && (await claim(f, "dep"))) await send(f, d, 1800);
+      const L = landFr(f, st, N.mins);
+      if (L && (await claim(f, LAND_FR_TEST ? "landT" : "land"))) await send(f, L, 1800, LAND_FR_TEST);
       const s = stageOf(f, st, N.mins);
       if (!s) continue;
       if (s.stage === "land") { if (await claim(f, "land")) await send(f, s, 1800); continue; }
