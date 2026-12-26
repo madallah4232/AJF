@@ -216,7 +216,8 @@ export async function pushTick(state, N, fallbackFlights) {
   try {
     if (ready === null) ready = await init();
     if (!ready) return;
-    if (!vcTimer) { vcTimer = setInterval(vcTick, 5000); vcTimer.unref?.(); vcTick(); }
+    // 🧹 الراديو مقفول نهائياً: ما نفحص رسائل الصوت كل 5 ثواني (يوفّر ~17 ألف طلب يومياً على Supabase). يرجع لو انفتح الراديو
+    if (!vcTimer && !RADIO_LOCK) { vcTimer = setInterval(vcTick, 5000); vcTimer.unref?.(); vcTick(); }
     // التنبيهات المكتوبة ودعوات التحدي تنفحص كل 5 ثواني (دعوة التحدي مهلتها 60 ثانية بس)
     if (!bcTimer) { bcTimer = setInterval(bcFast, 5000); bcTimer.unref?.(); }
     await adminTick(N).catch((e) => console.log("push: admin", e.message));

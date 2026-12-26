@@ -1173,7 +1173,9 @@ try{AUTH.tok=localStorage.getItem("ajf_tok");AUTH.dev=localStorage.getItem("ajf_
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(!AUTH.dev){const a=new Uint8Array(16);crypto.getRandomValues(a);AUTH.dev="d"+[...a].map(x=>x.toString(16).padStart(2,"0")).join("");try{localStorage.setItem("ajf_dev",AUTH.dev)}catch(e){}}
 async function rpc(fn,args){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(args),cache:"no-store"});
-  if(!r.ok)throw new Error("rpc "+r.status);return r.json()}
+  if(!r.ok){rpcErr(fn,r.status);throw new Error("rpc "+r.status)}return r.json()}
+/* 🧹 (حزمة رتّب الكود 26 ديسمبر) أي طلب للسيرفر يرجع خطأ (مثل دالة ناقصة أو عطل) ينسجل في H عندك، مرة وحدة لكل نوع في الجلسة — بدون ما يظهر للموظف */
+const RPCE=new Set();function rpcErr(fn,st){try{const k=fn+" "+st;if(RPCE.has(k)||RPCE.size>=8)return;RPCE.add(k);if(typeof ajfAct==="function"&&!DEMO&&AUTH.tok)ajfAct("err","سيرفر: "+k)}catch(e){}}
 /* سجل الحركات (H): كل حركة للموظف (دخول، أي لوحة فتح، الراديو، التحدي، النماذج…) تنحفظ بوقتها وتنرسل دفعات — يشوفها المشرف فقط من لوحة المشرف ← H */
 const ACTQ=(()=>{try{const a=JSON.parse(localStorage.getItem("ajf_actq")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}})();let actT=null,actBusy=false;
 function actSave(){try{localStorage.setItem("ajf_actq",JSON.stringify(ACTQ))}catch(e){}}
