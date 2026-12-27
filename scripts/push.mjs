@@ -94,6 +94,21 @@ export function landFr(f, state, nowMin, nowS = Date.now() / 1000) {
   if (impossibleLand(f, state, fr.t)) return null;
   return { stage: "land", t: fr.t, approx: true };
 }
+// 🛬 (27 ديسمبر) الهبوط المحسوب من آخر رصد: الطائرة تختفي على بعد ~50 كم وتهبط بعدها بـ 16 دقيقة تقريباً (+0.15 دقيقة لكل كم فوق 50).
+// انقاس على 12 هبوط (18–26 ديسمبر: Touchdown من MVT ناس + تسجيل الموظفين): أكبر فرق 4 دقائق. ينرسل بعد الهبوط المحسوب بدقيقتين
+// بشرط: الوصول مؤكد (بوابة المراجعة)، آخر رصد بين 40 و80 كم، الإشارة منقطعة، ما فيه هبوط مسجّل، ولا ملغاة/محوّلة.
+// تجريبي (LAND_M_TEST): للمالك فقط، لين يقول «عمّمها». للتراجع: «رجّع تنبيه الهبوط»
+export const LAND_M_TEST = true;
+export function landModel(f, state, nowMin, nowS = Date.now() / 1000) {
+  const E = (state.eta || {})[f.ino], ata = String((state.ata || {})[f.ino] || ""), fr = (state.fr || {})[f.ino];
+  if (!E || !E.ok || !E.at || !(state.air || {})[f.ino] || (ata && !/[~≈]/.test(ata))) return null;
+  if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
+  if (!(E.d >= 40 && E.d <= 80) || nowS - E.at < 180) return null;
+  const td = Math.round(nowMin - (nowS - E.at) / 60 + 16 + 0.15 * (E.d - 50));
+  const after = wrap(nowMin - td); if (after < 2 || after > 15) return null;
+  if (impossibleLand(f, state, fmt(td))) return null;
+  return { stage: "land", t: fmt(td), approx: true };
+}
 // 🛫 أقلعت من محطة القدوم، مرة وحدة: ننتظر لين يتأكد وقت الوصول (حتى 10 دقائق)، وإذا ما تأكد ينرسل الإقلاع بدون وقت وصول
 export function depOf(f, state, nowMin) {
   if (landed(f, state)) return null;
@@ -276,9 +291,9 @@ export async function pushTick(state, N, fallbackFlights) {
     // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
     wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals, aud });
     if (sched && F === sched) await wdTick(st, N, F).catch((e) => console.log("wd:", e.message));
-    const send = async (f, s, ttl, test) => {
+    const send = async (f, s, ttl, test, note) => {
       let subs = await aud.subsFor(f, st, N.iso), msg = payload(f, s, N.iso);
-      if (test) { subs = (await rpc("ajf_push_targets_emp")).filter((x) => String(x.emp) === String(OWNER)); const o = JSON.parse(msg); o.body += "\n🧪 تجربة لك بس — قارنه بالهبوط الفعلي"; o.tag += "-t"; msg = JSON.stringify(o); }
+      if (test) { subs = (await rpc("ajf_push_targets_emp")).filter((x) => String(x.emp) === String(OWNER)); const o = JSON.parse(msg); o.body += "\n" + (note || "🧪 تجربة لك بس (FR24) — قارنه بالهبوط الفعلي"); o.tag += note ? "-m" : "-t"; msg = JSON.stringify(o); }
       let ok = 0, gone = 0;
       await Promise.all(subs.map(async (x) => {
         try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
@@ -293,6 +308,8 @@ export async function pushTick(state, N, fallbackFlights) {
       if (d && (await claim(f, "dep"))) await send(f, d, 1800);
       const L = landFr(f, st, N.mins);
       if (L && (await claim(f, LAND_FR_TEST ? "landT" : "land"))) await send(f, L, 1800, LAND_FR_TEST);
+      const LM = landModel(f, st, N.mins);
+      if (LM && (await claim(f, LAND_M_TEST ? "landM" : "land"))) await send(f, LM, 1800, LAND_M_TEST, "🧪 تجربة لك بس (محسوب من آخر رصد) — قارنه بالهبوط الفعلي");
       const s = stageOf(f, st, N.mins);
       if (!s) continue;
       if (s.stage === "land") { if (await claim(f, "land")) await send(f, s, 1800); continue; }
