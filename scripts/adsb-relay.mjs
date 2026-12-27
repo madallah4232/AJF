@@ -106,6 +106,34 @@ export function etaLeft(d, gsKt, altFt) {
   return Math.min(d, 60) / 60 * 13 + Math.max(0, Math.min(d, 200) - 60) / Math.min(v, 650) * 60
     + Math.max(0, d - 200) / v * 60 + (climb ? (1 - alt / 28000) * 4 : 0);
 }
+// 🔎 مصادر رصد مجانية إضافية (تجربة صامتة): تُسأل بس لرحلة قدوم قريبة (آخر رصد خلال 150 كم) لين بعد الهبوط المتوقع بـ15 دقيقة
+let probeAt = 0, osAt = 0;
+const probeMin = {};
+async function srcProbe(want, state, P) {
+  if (Date.now() - probeAt < 30e3) return; probeAt = Date.now();
+  const nowS = Date.now() / 1000, live = [];
+  for (const w of want) {
+    if (w.kind !== "in") continue;
+    const S = w.P || state, E = (S.eta || {})[w.no], A = String(S.ata[w.no] || "");
+    if (!E || E.d > 150 || (A && !A.startsWith("~")) || nowS - E.at > 35 * 60) continue;
+    live.push(w.no);
+  }
+  if (!live.length) return;
+  const note = (src, no, a) => { const d = Math.round(dist([a.lat, a.lon], AJF)), k = src + no; if (probeMin[k] != null && d >= probeMin[k]) return; probeMin[k] = d;
+    console.log(`src-probe ${src} ${no} d=${d}km alt=${a.alt} gs=${a.gs} seen=${new Date(a.ts * 1000).toISOString().slice(11, 19)}Z`); };
+  for (const no of live) {
+    try { const r = await fetch("https://api.airplanes.live/v2/callsign/" + cs(no), { signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const j = await r.json(), a = (j.ac || [])[0]; if (a && a.lat != null) note("airplanes.live", no, { lat: a.lat, lon: a.lon, alt: a.alt_baro, gs: Math.round(a.gs || 0), ts: Math.round(nowS - (a.seen_pos ?? a.seen ?? 0)) }); }
+      else if (probeMin["al-err"] !== r.status) { probeMin["al-err"] = r.status; console.log("src-probe airplanes.live http", r.status); } } catch (e) { console.log("src-probe airplanes.live", e.message); }
+  }
+  if (Date.now() - osAt < 60e3) return; osAt = Date.now(); // OpenSky بدون حساب: حد يومي محدود، فمرة بالدقيقة بس
+  try { const r = await fetch("https://opensky-network.org/api/states/all?lamin=28.8&lomin=39.0&lamax=30.8&lomax=41.2", { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) { if (probeMin["os-err"] !== r.status) { probeMin["os-err"] = r.status; console.log("src-probe opensky http", r.status); } return; }
+    const j = await r.json(), want2 = new Set(live.map(cs));
+    for (const v of j.states || []) { const c = String(v[1] || "").trim(); if (!want2.has(c) || v[6] == null) continue;
+      const no = live.find((n) => cs(n) === c); note("opensky", no, { lat: v[6], lon: v[5], alt: v[8] ? "ground" : Math.round((v[7] || 0) * 3.281), gs: Math.round((v[9] || 0) * 1.944), ts: v[4] || nowS }); }
+  } catch (e) { console.log("src-probe opensky", e.message); }
+}
 const sh = (c) => execSync(c, { stdio: ["ignore", "pipe", "inherit"] }).toString();
 // استرجاع بيانات اليوم السابقة (ATA/ATD) إن وجدت
 let state = { date: "", ata: {}, atd: {}, low: {}, air: {}, fr: {}, reg: {}, eta: {}, anc: {}, rot: {}, regx: {} };
@@ -180,6 +208,8 @@ while (Date.now() - t0 < RUN_MS) {
       else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
     } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
   }
+  // 🔎 (27 ديسمبر) تجربة صامتة أسبوع: هل airplanes.live أو OpenSky يشوفون الطائرة أقرب من 50 كم (بعد ما يفقدها FR24)؟ سجل فقط، بدون أي تنبيه ولا تغيير في البيانات
+  if (Date.now() < Date.parse("2027-01-03T21:00:00Z")) srcProbe(want, state, P).catch((e) => console.log("src-probe", e.message));
   // (14 ديسمبر) انقطعت الإشارة قبل الاقتراب (مثل SV1382: آخر رصد 131 كم) ولا رجعت: بعد 10 دقائق من الوصول المتوقع بدون أي رصد جديد = هبطت تقريباً على الوقت المتوقع
   for (const w of want) {
     if (w.kind !== "in") continue;
