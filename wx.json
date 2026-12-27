@@ -1,6 +1,28 @@
 {
-  "fetched": "2026-12-27T17:01:53Z",
+  "fetched": "2026-12-27T17:06:56Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-27T17:00:17.214Z",
+      "obsTime": 1798390800,
+      "reportTime": "2026-12-27T17:00:00.000Z",
+      "temp": 18,
+      "dewp": 9,
+      "wdir": 210,
+      "wspd": 4,
+      "visib": "6+",
+      "altim": 1017,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 271700Z 21004KT CAVOK 18/09 Q1017 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CAVOK",
+      "clouds": [],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-27T16:00:32.258Z",
@@ -44,29 +66,107 @@
       "cover": "CAVOK",
       "clouds": [],
       "fltCat": "VFR"
-    },
+    }
+  ],
+  "taf": [
     {
       "icaoId": "OESK",
-      "receiptTime": "2026-12-27T14:00:25.929Z",
-      "obsTime": 1798380000,
-      "reportTime": "2026-12-27T14:00:00.000Z",
-      "temp": 23,
-      "dewp": 6,
-      "wdir": 310,
-      "wspd": 3,
-      "visib": "6+",
-      "altim": 1016,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 271400Z 31003KT CAVOK 23/06 Q1016 NOSIG",
+      "dbPopTime": "2026-12-27T11:13:20.771Z",
+      "bulletinTime": "2026-12-27T11:00:00.000Z",
+      "issueTime": "2026-12-27T11:00:00.000Z",
+      "validTimeFrom": 1798372800,
+      "validTimeTo": 1798480800,
+      "rawTAF": "TAF OESK 271100Z 2712/2818 23010KT CAVOK BECMG 2718/2720 16010KT BECMG 2800/2802 28016KT 7000 FEW040",
+      "mostRecent": 1,
+      "remarks": "",
       "lat": 29.785,
       "lon": 40.1,
       "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "CAVOK",
-      "clouds": [],
-      "fltCat": "VFR"
+      "prior": 1,
+      "name": "Al-Jouf Arpt",
+      "fcsts": [
+        {
+          "timeFrom": 1798372800,
+          "timeTo": 1798394400,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 230,
+          "wspd": 10,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": "6+",
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1798394400,
+          "timeTo": 1798416000,
+          "timeBec": 1798401600,
+          "fcstChange": "BECMG",
+          "probability": null,
+          "wdir": 160,
+          "wspd": 10,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": "6+",
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "NSC",
+              "base": null,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1798416000,
+          "timeTo": 1798480800,
+          "timeBec": 1798423200,
+          "fcstChange": "BECMG",
+          "probability": null,
+          "wdir": 280,
+          "wspd": 16,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 4.35,
+          "altim": null,
+          "vertVis": null,
+          "wxString": "NSW",
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "FEW",
+              "base": 4000,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        }
+      ]
     }
-  ],
-  "taf": []
+  ]
 }
