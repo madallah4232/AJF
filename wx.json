@@ -1,6 +1,28 @@
 {
-  "fetched": "2026-12-28T13:02:37Z",
+  "fetched": "2026-12-28T14:03:46Z",
   "metar": [
+    {
+      "icaoId": "OESK",
+      "receiptTime": "2026-12-28T14:00:41.688Z",
+      "obsTime": 1798466400,
+      "reportTime": "2026-12-28T14:00:00.000Z",
+      "temp": 16,
+      "dewp": -1,
+      "wdir": 250,
+      "wspd": 16,
+      "visib": "6+",
+      "altim": 1019,
+      "qcField": 16,
+      "metarType": "METAR",
+      "rawOb": "METAR OESK 281400Z 25016KT CAVOK 16/M01 Q1019 NOSIG",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "name": "Al-Jouf Arpt, AJ, SA",
+      "cover": "CAVOK",
+      "clouds": [],
+      "fltCat": "VFR"
+    },
     {
       "icaoId": "OESK",
       "receiptTime": "2026-12-28T13:00:28.409Z",
@@ -43,33 +65,6 @@
       "name": "Al-Jouf Arpt, AJ, SA",
       "cover": "CAVOK",
       "clouds": [],
-      "fltCat": "VFR"
-    },
-    {
-      "icaoId": "OESK",
-      "receiptTime": "2026-12-28T11:00:19.384Z",
-      "obsTime": 1798455600,
-      "reportTime": "2026-12-28T11:00:00.000Z",
-      "temp": 17,
-      "dewp": 3,
-      "wdir": 250,
-      "wspd": 14,
-      "visib": "6+",
-      "altim": 1017,
-      "qcField": 16,
-      "metarType": "METAR",
-      "rawOb": "METAR OESK 281100Z 25014KT 9999 FEW040 17/03 Q1017 NOSIG",
-      "lat": 29.785,
-      "lon": 40.1,
-      "elev": 671,
-      "name": "Al-Jouf Arpt, AJ, SA",
-      "cover": "FEW",
-      "clouds": [
-        {
-          "cover": "FEW",
-          "base": 4000
-        }
-      ],
       "fltCat": "VFR"
     }
   ],
