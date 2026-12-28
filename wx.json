@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-28T23:02:10Z",
+  "fetched": "2026-12-28T23:17:34Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -71,12 +71,12 @@
   "taf": [
     {
       "icaoId": "OESK",
-      "dbPopTime": "2026-12-28T11:06:19.153Z",
-      "bulletinTime": "2026-12-28T11:00:00.000Z",
-      "issueTime": "2026-12-28T11:00:00.000Z",
-      "validTimeFrom": 1798459200,
-      "validTimeTo": 1798567200,
-      "rawTAF": "TAF OESK 281100Z 2812/2918 28012KT 7000 SCT040 PROB30 TEMPO 2812/2820 3000 DU",
+      "dbPopTime": "2026-12-28T23:14:24.016Z",
+      "bulletinTime": "2026-12-28T23:00:00.000Z",
+      "issueTime": "2026-12-28T23:00:00.000Z",
+      "validTimeFrom": 1798502400,
+      "validTimeTo": 1798610400,
+      "rawTAF": "TAF OESK 282300Z 2900/3006 26006KT CAVOK",
       "mostRecent": 1,
       "remarks": "",
       "lat": 29.785,
@@ -86,50 +86,29 @@
       "name": "Al-Jouf Arpt",
       "fcsts": [
         {
-          "timeFrom": 1798459200,
-          "timeTo": 1798567200,
+          "timeFrom": 1798502400,
+          "timeTo": 1798610400,
           "timeBec": null,
           "fcstChange": null,
           "probability": null,
-          "wdir": 280,
-          "wspd": 12,
+          "wdir": 260,
+          "wspd": 6,
           "wgst": null,
           "wshearHgt": null,
           "wshearDir": null,
           "wshearSpd": null,
-          "visib": 4.35,
+          "visib": "6+",
           "altim": null,
           "vertVis": null,
-          "wxString": null,
+          "wxString": "NSW",
           "notDecoded": null,
           "clouds": [
             {
-              "cover": "SCT",
-              "base": 4000,
+              "cover": "NSC",
+              "base": null,
               "type": null
             }
           ],
-          "icgTurb": [],
-          "temp": []
-        },
-        {
-          "timeFrom": 1798459200,
-          "timeTo": 1798488000,
-          "timeBec": null,
-          "fcstChange": "TEMPO",
-          "probability": 30,
-          "wdir": null,
-          "wspd": null,
-          "wgst": null,
-          "wshearHgt": null,
-          "wshearDir": null,
-          "wshearSpd": null,
-          "visib": 1.86,
-          "altim": null,
-          "vertVis": null,
-          "wxString": "DU",
-          "notDecoded": null,
-          "clouds": [],
           "icgTurb": [],
           "temp": []
         }
