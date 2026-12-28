@@ -424,10 +424,10 @@ function match(bp){if(bp.e)return bp.e;const al=S.f.air,F3=bp.legs.filter(l=>l.a
 let zxP=null,cam=null,tm=0,run1=0,badT="";
 const zx=()=>zxP||(zxP=(async()=>{if(!W.ZXingWASM)await ldJs("lib/zxing/zxing-reader.js?v=319");await W.ZXingWASM.prepareZXingModule({overrides:{locateFile:f=>"lib/zxing/"+f},fireImmediately:true});return W.ZXingWASM})().catch(e=>{zxP=null;throw e}));
 /* الورقي مستطيل PDF417، والجوال مربع Aztec أو QR أو DataMatrix (IATA 792). قد يظهر QR إعلاني بجانبه، فنفضّل باركود البوردنق */
-const read=async src=>{const z=await zx(),R=(await z.readBarcodes(src,{formats:["PDF417","Aztec","QRCode","DataMatrix"],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:4})).filter(r=>r.isValid).map(r=>r.text);return R.find(t=>!parse(t).e)||R[0]||""};
+const read=async(src,F)=>{const z=await zx(),R=(await z.readBarcodes(src,{formats:F||["PDF417","Aztec","QRCode","DataMatrix"],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:4})).filter(r=>r.isValid).map(r=>r.text);return R.find(t=>!parse(t).e)||R[0]||""};
 /* بوردنق مائل أو طباعته باهتة: [الميلان، سماكة تغميق الخطوط، حد الأبيض والأسود] */
 const FIXES=[[0,1,0],[-3,1,190],[3,1,190],[0,1,190],[-2,1,0],[2,1,0],[-4,2,190],[4,2,190],[-1,2,0],[1,2,0],[-6,1,190],[6,1,190],[-3,2,0],[3,2,0]];
-/* صور الجوال: الجولة الأولى سريعة لتعديل الميلان فقط، والثانية للطباعة الباهتة */
+/* الكاميرا المباشرة: ميلان فقط */
 const TILT=[0,-4,4,-8,8,-12,12,-16,16].map(a=>[a,0,0]);
 function fix(src,sx,sy,sw,sh,k,[a,e,t]){const c=document.createElement("canvas");c.width=Math.round(sw*k);c.height=Math.round(sh*k);const x=c.getContext("2d",{willReadFrequently:true});
   x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(-a*Math.PI/180);x.imageSmoothingQuality="high";x.globalCompositeOperation="darken";
@@ -435,11 +435,48 @@ function fix(src,sx,sy,sw,sh,k,[a,e,t]){const c=document.createElement("canvas")
   const I=x.getImageData(0,0,c.width,c.height);if(t){const d=I.data;for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=(d[i]*77+d[i+1]*150+d[i+2]*29>>8)>t?255:0}return I}
 function camOff(){run1++;clearTimeout(tm);if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}}
 const camS=(t,c)=>{const x=$("cS");if(x){x.textContent=t;x.className="al "+(c||"w")}};
-async function readFile(f,my){const good=t=>t&&!parse(t).e;let t="";try{t=await read(f)}catch(e){}if(good(t))return t;
-  const b=await createImageBitmap(f),k=Math.min(2,2400/Math.min(b.width,b.height)),k1=Math.min(1.5,1700/Math.min(b.width,b.height)),L2=TILT.concat(FIXES);
-  try{for(let i=0;i<L2.length;i++){if(my!==run1)return"";camS(`جاري توضيح الصورة ${i+1} من ${L2.length}…`);await new Promise(r=>setTimeout(r,0));t=await read(fix(b,0,0,b.width,b.height,i<TILT.length?k1:k,L2[i]));if(good(t))return t}}finally{b.close()}return""}
-function scan(){$("dl").className="";$("dl").innerHTML=`<div style="display:grid;gap:10px"><h2>امسح باركود البوردنق</h2><div class="cam" id="cW"><video id="cV" playsinline muted autoplay></video><i></i></div><p class="al w" id="cS" role="status">جاري تشغيل الكاميرا…</p><label class="b fl2">صوّر البوردنق أو اختر صورة<input type="file" accept="image/*" id="cF"></label><button class="b" data-a="shutd">إلغاء</button></div>`;
-  $("dl").showModal();badT="";$("cF").onchange=async e=>{const f=e.target.files[0];if(!f)return;camOff();const my=run1;$("cW").hidden=true;camS("جاري قراءة الصورة…");let t="";try{t=await readFile(f,my)}catch(x){}if(my!==run1)return;e.target.value="";if(t)got(t);else camS("ما انقرأ الباركود. صوّره من قريب ومستقيم وبدون ظل، أو اكتب البيانات يدويًا","e")};camOn()}
+const NOF="هذا الملف ليس صورة ولا PDF ولا بطاقة Wallet";
+/* مكان الباركود المستطيل وميلانه من اتجاه خطوطه: مربعات 16 بكسل على صورة مصغّرة، والمتجاورة بنفس الاتجاه تصير منطقة وحدة */
+function barAt(b){const N=16,k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement("canvas"),w=c.width=Math.round(b.width*k),h=c.height=Math.round(b.height*k),x=c.getContext("2d",{willReadFrequently:true});
+  x.imageSmoothingQuality="high";x.drawImage(b,0,0,w,h);const d=x.getImageData(0,0,w,h).data,cw=Math.floor(w/N),ch=Math.floor(h/N),T=new Float64Array(cw*ch*3),g=(X,Y)=>d[(Y*w+X)*4+1];
+  for(let Y=1;Y<ch*N-1;Y++)for(let X=1;X<cw*N-1;X++){const u=g(X+1,Y)-g(X-1,Y),v=g(X,Y+1)-g(X,Y-1),i=((Y>>4)*cw+(X>>4))*3;T[i]+=u*u;T[i+1]+=v*v;T[i+2]+=u*v}
+  const E=[],A=[];let mx=0;for(let i=0;i<cw*ch;i++){const[p,q,r]=T.subarray(i*3,i*3+3),m=Math.hypot(p-q,2*r);E[i]=m>.45*(p+q)?m:0;A[i]=Math.atan2(2*r,p-q)/2;if(E[i]>mx)mx=E[i]}
+  const seen=new Uint8Array(cw*ch),R=[],near=(a,b)=>Math.abs(Math.sin(a-b))<.3;
+  for(let i=0;i<cw*ch;i++){if(seen[i]||E[i]<.12*mx)continue;const Q=[i];seen[i]=1;let s=0,p=0,q=0;
+    for(let j=0;j<Q.length;j++){const n=Q[j],X=n%cw,Y=n/cw|0;s+=E[n];p+=E[n]*Math.cos(2*A[n]);q+=E[n]*Math.sin(2*A[n]);
+      for(let v=-2;v<3;v++)for(let u=-2;u<3;u++){const o=n+v*cw+u;if(X+u>=0&&X+u<cw&&Y+v>=0&&Y+v<ch&&!seen[o]&&E[o]>=.12*mx&&near(A[o],A[n])){seen[o]=1;Q.push(o)}}}
+    if(Q.length<6)continue;const a=Math.atan2(q,p)/2,C=Math.cos(a),S=Math.sin(a);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const n of Q){const X=(n%cw+.5)*N,Y=((n/cw|0)+.5)*N,u=X*C+Y*S,v=Y*C-X*S;x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}
+    x0-=N*3;x1+=N*3;y0-=N*2;y1+=N*2;const u=(x0+x1)/2,v=(y0+y1)/2;R.push({s,a,cx:(u*C-v*S)/k,cy:(u*S+v*C)/k,w:(x1-x0)/k,h:(y1-y0)/k})}
+  return R.sort((a,b)=>b.s-a.s).slice(0,3)}
+/* يقص المنطقة ويعدلها */
+function crop(b,r,W,a=0){const c=document.createElement("canvas"),k=W/r.w,x=c.getContext("2d",{willReadFrequently:true});c.width=W;c.height=Math.max(40,Math.round(r.h*k));x.fillStyle="#fff";x.fillRect(0,0,W,c.height);
+  x.translate(W/2,c.height/2);x.scale(k,k);x.rotate(-r.a-a);x.imageSmoothingQuality="high";x.drawImage(b,-r.cx,-r.cy);return c}
+/* الميلان المتبقي بالراديان من القص نفسه (أدق من الصورة المصغّرة) */
+function skew(c){const w=c.width,h=c.height,d=all(c).data,g=(X,Y)=>d[(Y*w+X)*4+1];let p=0,q=0;
+  for(let Y=h*.2|0;Y<h*.8;Y++)for(let X=w*.15|0;X<w*.85;X++){const u=g(X+1,Y-1)+2*g(X+1,Y)+g(X+1,Y+1)-g(X-1,Y-1)-2*g(X-1,Y)-g(X-1,Y+1),v=g(X-1,Y+1)+2*g(X,Y+1)+g(X+1,Y+1)-g(X-1,Y-1)-2*g(X,Y-1)-g(X+1,Y-1);if(u*u>9*v*v){p+=u*u-v*v;q+=2*u*v}}
+  return Math.atan2(q,p)/2}
+const all=c=>c.getContext("2d").getImageData(0,0,c.width,c.height);
+async function readImg(b,my){const good=t=>t&&!parse(t).e,L=Math.max(b.width,b.height);
+  const go=async(d,f)=>{if(my!==run1)throw 0;await new Promise(r=>setTimeout(r,0));const t=await read(d,f);return good(t)?t:""};let t="";
+  const whole=(s,f)=>go(all(crop(b,{a:0,cx:b.width/2,cy:b.height/2,w:b.width,h:b.height},Math.round(b.width*Math.min(2,s/L)))),f);
+  if(t=await whole(1400)||await whole(2200,["Aztec","QRCode","DataMatrix"]))return t;
+  const end=performance.now()+3000,R=barAt(b);for(const r of R)for(let i=0;i<2;i++)r.a+=skew(crop(b,r,900));
+  for(const w of[1400,1000])for(const r of R)if(t=await go(all(crop(b,r,w)),["PDF417"]))return t;
+  /* طباعة باهتة أو مقطّعة: نفس معالجات الكاميرا لكن على منطقة الباركود فقط */
+  for(const r of R.slice(0,2)){const c=crop(b,r,1400);for(const f of FIXES)if(performance.now()<end&&(t=await go(fix(c,0,0,c.width,c.height,1,f),["PDF417"])))return t}
+  return whole(2600)}
+const pdfL=async()=>{if(!W.pdfjsLib)await ldJs("lib/pdfjs/pdf.min.js");pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdfjs/pdf.worker.min.js";return pdfjsLib};
+/* صورة، أو PDF (أول 10 صفحات)، أو بطاقة Apple Wallet. النوع من محتوى الملف لأن الاسم قد يأتي بدون امتداد */
+async function readFile(f,my){const h=new TextDecoder("latin1").decode(await f.slice(0,1024).arrayBuffer());
+  if(h.startsWith("PK")){if(!W.fflate)await ldJs("lib/fflate.min.js?v=1");const z=fflate.unzipSync(new Uint8Array(await f.arrayBuffer()),{filter:e=>e.name==="pass.json"&&e.originalSize<1e6})["pass.json"];if(!z)throw NOF;
+    const p=JSON.parse(new TextDecoder().decode(z));return((p.barcodes||[]).concat(p.barcode||[]).map(b=>String(b.message||""))).find(t=>!parse(t).e)||""}
+  if(h.includes("%PDF-")){const d=await(await pdfL()).getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+    try{for(let i=1;i<=Math.min(10,d.numPages);i++){if(my!==run1)return"";const g=await d.getPage(i),v=g.getViewport({scale:1}),q=g.getViewport({scale:2400/Math.max(v.width,v.height)}),c=document.createElement("canvas");c.width=q.width;c.height=q.height;
+      await g.render({canvasContext:c.getContext("2d"),viewport:q}).promise;const t=await readImg(c,my);if(t)return t}}finally{d.destroy()}return""}
+  let b;try{b=await createImageBitmap(f)}catch(e){throw NOF}try{return await readImg(b,my)}finally{b.close()}}
+function scan(){$("dl").className="";$("dl").innerHTML=`<div style="display:grid;gap:10px"><h2>امسح باركود البوردنق</h2><div class="cam" id="cW"><video id="cV" playsinline muted autoplay></video><i></i></div><p class="al w" id="cS" role="status">جاري تشغيل الكاميرا…</p><label class="b fl2">صوّر البوردنق أو اختر صورة أو ملف<input type="file" id="cF"></label><button class="b" data-a="shutd">إلغاء</button></div>`;
+  $("dl").showModal();badT="";const fi=$("cF");fi.onchange=async()=>{const f=fi.files[0];if(!f)return;camOff();const my=run1;$("cW").hidden=true;camS("جاري القراءة…");let t="",no="ما انقرأ الباركود. صوّره من قريب وبدون ظل، أو اكتب البيانات يدويًا";try{t=await readFile(f,my)}catch(x){if(x===NOF)no=NOF}if(my!==run1)return;fi.value="";if(t)got(t);else camS(no,"e")};camOn()}
 async function camOn(){camOff();const my=run1;let s;const no=t=>{const w=$("cW");if(w)w.hidden=true;camS(t)};
   try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}catch(e){if(my===run1)no("الكاميرا المباشرة غير متاحة. استخدم «صوّر البوردنق».");return}
   if(my!==run1){s.getTracks().forEach(t=>t.stop());return}cam=s;try{await zx()}catch(e){if(my===run1){camOff();no("ما تحمّل القارئ. اتصل بالإنترنت مرة واحدة ثم أعد المحاولة.")}return}if(my!==run1)return;
