@@ -122,7 +122,7 @@ async function srcProbe(want, state, P) {
   const note = (src, no, a) => { const d = Math.round(dist([a.lat, a.lon], AJF)), k = src + no; if (probeMin[k] != null && d >= probeMin[k]) return; probeMin[k] = d;
     console.log(`src-probe ${src} ${no} d=${d}km alt=${a.alt} gs=${a.gs} seen=${new Date(a.ts * 1000).toISOString().slice(11, 19)}Z`); };
   for (const no of live) {
-    try { const r = await fetch("https://api.airplanes.live/v2/callsign/" + cs(no), { signal: AbortSignal.timeout(8000) });
+    try { const r = await fetch("https://api.airplanes.live/v2/callsign/" + cs(no), { headers: UA, signal: AbortSignal.timeout(8000) }); // (28 ديسمبر) بدون User-Agent يرجع 403
       if (r.ok) { const j = await r.json(), a = (j.ac || [])[0]; if (a && a.lat != null) note("airplanes.live", no, { lat: a.lat, lon: a.lon, alt: a.alt_baro, gs: Math.round(a.gs || 0), ts: Math.round(nowS - (a.seen_pos ?? a.seen ?? 0)) }); }
       else if (probeMin["al-err"] !== r.status) { probeMin["al-err"] = r.status; console.log("src-probe airplanes.live http", r.status); } } catch (e) { console.log("src-probe airplanes.live", e.message); }
   }
@@ -204,6 +204,7 @@ while (Date.now() - t0 < RUN_MS) {
       if (alt > 3000) S.air[w.no] = 1;
       // الوقت المتوقع من آخر رصد حي — يبقى صالح حتى لو انقطعت الإشارة (الحساب من وقت الرصد نفسه)
       if (!S.ata[w.no] && alt > 0 && gs > 80 && loop - seenMs < 180e3) (S.eta = S.eta || {})[w.no] = { ...(S.eta || {})[w.no], t: fmt(Math.round(tl + etaLeft(d, gs, alt))), at: Math.round(seenMs / 1000), d: Math.round(d), up: d > 200 && alt < 28000 };
+      if (alt > 0 && d < 150) (S.lastPos = S.lastPos || {})[w.no] = { lat: +a.lat.toFixed(3), lon: +a.lon.toFixed(3), alt, gs: Math.round(gs), trk: a.track != null ? Math.round(a.track) : null, at: Math.round(seenMs / 1000) }; // 📍 آخر موقع قبل انقطاع الإشارة (للمعايرة فقط)
       if (S.air[w.no] && d < 12 && (a.alt_baro === "ground" || (alt < 800 && gs < 100))) { S.ata[w.no] = fmt(tl); const E = (S.eta || {})[w.no]; if (E) console.log(`eta-check ${w.no} المتوقع ${E.t} (على بعد ${E.d} كم) · الهبوط ${S.ata[w.no]}`); } // على الأرض في الجوف
       else if (S.air[w.no] && d < 25 && alt < 3500) S.low[w.no] = { m: tl, d: Math.round(d) };                      // في الاقتراب النهائي
     } else if (!S.atd[w.no] && d < 30 && alt > 300 && alt < 8000 && gs > 120) S.atd[w.no] = fmt(tl - Math.round(d / (gs * 1.852) * 60) - 1); // أقلعت للتو
@@ -216,7 +217,7 @@ while (Date.now() - t0 < RUN_MS) {
     const S = w.P || state, E = (S.eta || {})[w.no], frs = ((w.P ? w.P.fr : state.fr) || {})[w.no];
     if (S.ata[w.no] || !S.air[w.no] || !E || E.d > 350 || (frs && (frs.s === "canceled" || frs.s === "diverted"))) continue;
     const em = toMin(E.t), late = ((riyadh().mins - em) % 1440 + 2160) % 1440 - 720;
-    if (late >= 10 && late <= 120 && Date.now() / 1000 - E.at >= 12 * 60) { S.ata[w.no] = "~" + E.t; console.log(`ata-approx ${w.no} ~${E.t} (آخر رصد قبل ${Math.round((Date.now() / 1000 - E.at) / 60)} د على بعد ${E.d} كم)`); }
+    if (late >= 10 && late <= 120 && Date.now() / 1000 - E.at >= 12 * 60) { const LP = (S.lastPos || {})[w.no]; if (LP) console.log(`lastpos ${w.no} ${JSON.stringify(LP)}`); S.ata[w.no] = "~" + E.t; console.log(`ata-approx ${w.no} ~${E.t} (آخر رصد قبل ${Math.round((Date.now() / 1000 - E.at) / 60)} د على بعد ${E.d} كم)`); }
   }
   // اختفت الإشارة في الاقتراب النهائي أكثر من 4 دقائق = هبطت (تقريبي مبني على آخر رصد)
   for (const S of P ? [state, P] : [state]) for (const [no, L] of Object.entries(S.low)) if (!S.ata[no] && !ac[cs(no)] && (riyadh().mins - L.m + 1440) % 1440 >= 4 && (riyadh().mins - L.m + 1440) % 1440 < 600) S.ata[no] = "~" + fmt(L.m + Math.max(1, Math.round(L.d / 4)));
