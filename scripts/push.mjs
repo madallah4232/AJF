@@ -103,11 +103,21 @@ export function landModel(f, state, nowMin, nowS = Date.now() / 1000) {
   const E = (state.eta || {})[f.ino], ata = String((state.ata || {})[f.ino] || ""), fr = (state.fr || {})[f.ino];
   if (!E || !E.ok || !E.at || !(state.air || {})[f.ino] || (ata && !/[~≈]/.test(ata))) return null;
   if (fr && (fr.s === "canceled" || fr.s === "diverted")) return null;
-  if (!(E.d >= 40 && E.d <= 80) || nowS - E.at < 180) return null;
+  if (!(E.d >= 40 && E.d <= 120) || nowS - E.at < 180) return null; // (31 ديسمبر) لين 120 كم: SV1382 تختفي أحياناً على 100–110 كم
   const td = Math.round(nowMin - (nowS - E.at) / 60 + 16 + 0.15 * (E.d - 50));
   const after = wrap(nowMin - td); if (after < 2 || after > 15) return null;
   if (impossibleLand(f, state, fmt(td))) return null;
   return { stage: "land", t: fmt(td), approx: true };
+}
+// 🛬 (31 ديسمبر) احتياط لرحلة ما طلع لها أي تنبيه هبوط (مثل SM321 يوم 31: إشارتها ما ثبتت دقيقتين فما تأكد وقتها):
+// لما FR24 يقفلها «هبطت» — وهذا يصير وقت الهبوط أو بعده، ما يصير قبله — ينرسل «هبطت» بدون وقت (نفس قاعدة «أقلعت» بدون وقت لو الوقت غير مؤكد).
+// تجريبي (LAND_FB_TEST): للمالك فقط. للتراجع: «رجّع تنبيه الهبوط»
+export const LAND_FB_TEST = true;
+export function landFb(f, state, nowMin) {
+  const fr = (state.fr || {})[f.ino], ata = String((state.ata || {})[f.ino] || "");
+  if (!fr || fr.s !== "landed" || !fr.t || (ata && !/[~≈]/.test(ata)) || !(state.air || {})[f.ino]) return null;
+  const age = wrap(nowMin - toMin(fr.t)); if (!(age >= 0 && age <= 45)) return null;
+  return { stage: "land", t: "", nt: true };
 }
 // 🛫 أقلعت من محطة القدوم، مرة وحدة: ننتظر لين يتأكد وقت الوصول (حتى 10 دقائق)، وإذا ما تأكد ينرسل الإقلاع بدون وقت وصول
 export function depOf(f, state, nowMin) {
@@ -126,7 +136,8 @@ function payload(f, s, iso) {
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
   const ap = "≈"; // أي وقت متوقع تقديري (بفارق 5 دقائق كحد أقصى بين المصدرين)
   let title = (s.stage === "land" ? "🛬 " : "✈️ ") + head, body;
-  if (s.stage === "land") body = s.approx ? `هبطت تقريباً الساعة ${s.t}${next}` : `هبطت الساعة ${s.t}${next}`; // بدون عبارات داخلية (انقطاع الرصد) — ما تفيد الموظف (17 ديسمبر)
+  if (s.stage === "land" && s.nt) body = `هبطت${next}`;
+  else if (s.stage === "land") body = s.approx ? `هبطت تقريباً الساعة ${s.t}${next}` : `هبطت الساعة ${s.t}${next}`; // بدون عبارات داخلية (انقطاع الرصد) — ما تفيد الموظف (17 ديسمبر)
   else if (s.stage === "dep") { title = "🛫 " + f.ino + " أقلعت من " + f.from; body = (s.dep ? `الإقلاع ${s.dep}` : "في الجو") + (s.eta ? ` · الوصول المتوقع ${ap}${s.eta}` : "") + next; }
   else if (s.stage === "upd") { title = "⚠️ تعديل وصول " + head; body = `الوصول المتوقع الآن ${ap}${s.t} بدل ${s.was}${next}`; }
   else body = `تصل خلال ${s.left === 1 ? "دقيقة" : s.left === 2 ? "دقيقتين" : s.left + " دقائق"} · المتوقع ${ap}${s.t}${next}`;
@@ -308,6 +319,8 @@ export async function pushTick(state, N, fallbackFlights) {
       if (d && (await claim(f, "dep"))) await send(f, d, 1800);
       const L = landFr(f, st, N.mins);
       if (L && (await claim(f, LAND_FR_TEST ? "landT" : "land"))) await send(f, L, 1800, LAND_FR_TEST);
+      const LF = landFb(f, st, N.mins);
+      if (LF && (await claim(f, LAND_FB_TEST ? "landF" : "land"))) await send(f, LF, 1800, LAND_FB_TEST, "🧪 تجربة لك بس (احتياط FR24 بدون وقت)");
       const LM = landModel(f, st, N.mins);
       if (LM && (await claim(f, LAND_M_TEST ? "landM" : "land"))) await send(f, LM, 1800, LAND_M_TEST, "🧪 تجربة لك بس (محسوب من آخر رصد) — قارنه بالهبوط الفعلي");
       const s = stageOf(f, st, N.mins);
