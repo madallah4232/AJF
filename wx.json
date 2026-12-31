@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-31T06:27:39Z",
+  "fetched": "2026-12-31T06:32:48Z",
   "metar": [
     {
       "icaoId": "OESK",
@@ -83,5 +83,93 @@
       "fltCat": "VFR"
     }
   ],
-  "taf": []
+  "taf": [
+    {
+      "icaoId": "OESK",
+      "dbPopTime": "2026-12-30T23:17:55.456Z",
+      "bulletinTime": "2026-12-30T23:00:00.000Z",
+      "issueTime": "2026-12-30T23:00:00.000Z",
+      "validTimeFrom": 1798675200,
+      "validTimeTo": 1798783200,
+      "rawTAF": "TAF OESK 302300Z 3100/0106 28010KT 7000 FEW030 TEMPO 3100/3108 1500 BR PROB40 TEMPO 3100/3106 0200 FG",
+      "mostRecent": 1,
+      "remarks": "",
+      "lat": 29.785,
+      "lon": 40.1,
+      "elev": 671,
+      "prior": 1,
+      "name": "Al-Jouf Arpt",
+      "fcsts": [
+        {
+          "timeFrom": 1798675200,
+          "timeTo": 1798783200,
+          "timeBec": null,
+          "fcstChange": null,
+          "probability": null,
+          "wdir": 280,
+          "wspd": 10,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 4.35,
+          "altim": null,
+          "vertVis": null,
+          "wxString": null,
+          "notDecoded": null,
+          "clouds": [
+            {
+              "cover": "FEW",
+              "base": 3000,
+              "type": null
+            }
+          ],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1798675200,
+          "timeTo": 1798704000,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": null,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 0.93,
+          "altim": null,
+          "vertVis": null,
+          "wxString": "BR",
+          "notDecoded": null,
+          "clouds": [],
+          "icgTurb": [],
+          "temp": []
+        },
+        {
+          "timeFrom": 1798675200,
+          "timeTo": 1798696800,
+          "timeBec": null,
+          "fcstChange": "TEMPO",
+          "probability": 40,
+          "wdir": null,
+          "wspd": null,
+          "wgst": null,
+          "wshearHgt": null,
+          "wshearDir": null,
+          "wshearSpd": null,
+          "visib": 0.12,
+          "altim": null,
+          "vertVis": null,
+          "wxString": "FG",
+          "notDecoded": null,
+          "clouds": [],
+          "icgTurb": [],
+          "temp": []
+        }
+      ]
+    }
+  ]
 }
