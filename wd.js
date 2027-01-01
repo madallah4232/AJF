@@ -28,6 +28,18 @@ function useMonth(d){d=String(d);const mk=V?pickKey(V.mo,d):null,m=mk||"base";if
   const base=(V.p||[]).map(a=>({id:a[0],n:a[1],s:a[2],o:[a[3],a[4]],t:a[5]})),L=mk?V.mo[mk]:null;let ps=base;
   if(Array.isArray(L)&&L.length){const B=Object.fromEntries(base.map(p=>[p.id,p]));ps=L.map(a=>({id:a[0],n:(B[a[0]]&&B[a[0]].n)||a[1],s:a[2],o:[a[3],a[4]],t:(B[a[0]]&&B[a[0]].t)||a[5]}))}
   P=ps;PM=Object.fromEntries(P.map(p=>[p.id,p]));RST=P.length>0}
+/* طابور مناوبة CHECK POINT (wd_roster.cq={from,ids}): من تاريخ from يمشي بالترتيب ويعيد من أوله.
+   اللي يومه راحة أو إجازة ياخذ مكانه اللي بعده، ويكمل الطابور من بعد اللي استلم. قبل from يبقى جدول rot كما هو. */
+const inQ=d=>!!(V&&V.cq&&V.cq.ids&&V.cq.ids.length&&d>=V.cq.from);
+function cpOf(d){
+  if(!inQ(d))return ROT[d];
+  const ids=V.cq.ids,n=ids.length;let i=0;
+  for(const x=parse(V.cq.from);;x.setDate(x.getDate()+1)){
+    const day=iso(x),mk=pickKey(V.mo,day),L=(mk?V.mo[mk]:V.p)||[],w=x.getDay();let r=null;
+    for(let j=0;j<n;j++){const id=ids[(i+j)%n],a=L.find(a=>a[0]===id);
+      if(!a||a[3]===w||a[4]===w||leaveFor(id,day))continue;
+      r=id;i=(i+j+1)%n;break}
+    if(day>=d)return r}}
 const hasMonth=d=>d.slice(0,7)==="2026-11"||!!(V&&pickKey(V.mo,d));
 const NOTES=["• مطابقة الهوية مع بطاقة الصعود إلزامية في الكاونتر وعند بوابة التصعيد.","• التأكيد على مطابقة وثائق السفر وانعكاسها بالنظام.","• مطابقة الأمتعة المصاحبة حسب سياسات الشركة الناقلة وعدم التجاوز لأي سبب كان.","• التأكد من العفش المقبول من الكاونتر ومعاينة القطع وخلوها من أي كسور + الأسئلة الأمنية.","• التأكد من مقاعد القروبات والعوائل وتجليسهم على كل رحلة، وفي حال عدم وجود مقاعد إشعار المشرف.","• وضع التاق بالشكل الصحيح.","• توزيع العمل قد يتغير حسب حاجة العمل والتشغيل."];
 
@@ -62,8 +74,12 @@ function norm(s,d){s=s&&s.g?s:auto(d);GR.forEach(([k])=>{if(!s.g[k])s.g[k]=[]});
    ويرجع له أي موظف يداوم وما هو في الجدول (إلا اللي مشرف حذفه بنفسه). اللي حطه مشرف بيده يبقى وعليه علامة. */
 function sync(s,d){useMonth(d);if(s.ok||!P.length)return s;
   GR.forEach(([k])=>{s.g[k]=s.g[k].filter(id=>{const p=PM[id];return!p||!offReason(p,d)||s.by[id]})});
+  const r=cpOf(d);
   P.forEach(p=>{if(offReason(p,d)||s.rem.includes(p.id)||GR.some(([k])=>s.g[k].includes(p.id)))return;
-    const k=ROT[d]===p.id?"CP":p.t;(s.g[k]||(s.g[k]=[])).push(p.id)});
+    const k=r===p.id?"CP":p.t;(s.g[k]||(s.g[k]=[])).push(p.id)});
+  /* يوم فيه تعديلات وصار مناوب التفتيش راحة/إجازة: ينتقل اللي عليه الدور لنقطة التفتيش، إلا لو مشرف حط مكانه بيده */
+  if(r&&inQ(d)&&!s.g.CP.length&&!s.by[r]&&!Object.values(s.x).some(a=>a.includes("CP"))){
+    const k=Object.keys(s.g).find(k=>s.g[k].includes(r));if(k){s.g[k]=s.g[k].filter(x=>x!==r);s.g.CP.push(r)}}
   return s}
 let q=Promise.resolve(),pend=0;
 /* كل تعديل: يطبّق فوراً على الشاشة، ثم يجيب آخر نسخة من السيرفر ويطبّق نفس التعديل عليها ويحفظها — عشان ما يمسح تعديل مشرف ثاني */
@@ -105,7 +121,7 @@ function offReason(p,d){const l=leaveFor(p.id,d);if(l)return l.type;const w=pars
 function auto(d){useMonth(d);
   const g={};GR.forEach(([k])=>g[k]=[]);
   P.forEach(p=>{if(!offReason(p,d))g[p.t].push(p.id)});
-  const r=ROT[d];
+  const r=cpOf(d);
   if(r){const inG=Object.keys(g).find(k=>g[k].includes(r));if(inG){g[inG]=g[inG].filter(x=>x!==r);g.CP.push(r)}}
   return{g,rem:[],f:{},by:{},x:{},ok:false,t:false};
 }
@@ -223,7 +239,7 @@ function render(){
   let b="";
   if(S.ok)b+=`<div class="wd-bn ok">تم اعتماد توزيع هذا اليوم${S.okBy?" بواسطة "+esc(S.okBy.n)+" الساعة "+hhmm(S.okBy.at):""}. الأسماء مقفلة، وتقدر ترسله بفتح البريد (Outlook) من الأسفل.</div>`;
   else if(S.lu)b+=`<div class="wd-bn">آخر تعديل: ${esc(S.lu.n)} الساعة ${hhmm(S.lu.at)}${pend?" · جاري الحفظ…":""}</div>`;
-  const r=ROT[cur];
+  const r=cpOf(cur);
   if(r&&PM[r]&&!S.g.CP.includes(r)&&!S.ok)b+=`<div class="wd-bn">مناوب نقطة التفتيش حسب الجدول: ${esc(PM[r].n)} — ${offReason(PM[r],cur)?"لا يداوم اليوم ("+offReason(PM[r],cur)+")":"غير موضوع في نقطة التفتيش"}.</div>`;
   if(offIn)b+=`<div class="wd-bn">${offIn} من الموجودين في التوزيع ما يداومون اليوم (راحة أو إجازة)، وعليهم علامة.</div>`;
   if(RST&&!hasMonth(cur))b+=`<div class="wd-bn">جدول الشفتات وأيام الراحة لهذا الشهر ما انضاف بعد — التوزيع الظاهر مبني على آخر جدول موجود.</div>`;
