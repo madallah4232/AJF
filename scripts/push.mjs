@@ -131,6 +131,21 @@ export function depOf(f, state, nowMin) {
   if (m != null && wrap(m - nowMin) < 13) return null; // قريبة: تنبيه الـ10 دقائق يكفي
   return { stage: "dep", dep: fmt(dep), eta: m != null ? fmt(m) : "", live: true };
 }
+// 🛫 (2 يناير) تنبيه «أقلعت» فوري أول ما يظهر الإقلاع في FR24، بدون انتظار وقت وصول مؤكد (كان ينتظر لين 10 دقائق: SM323 أقلعت 19:50 والتنبيه 20:03).
+// وقت الوصول ينكتب بس لو مؤكد، وإلا «في الجو» ويجي الوقت في تنبيهات القرب. تجريبي (DEP_NOW_TEST): للمالك فقط، وتنبيه الموظفين يبقى مثل ما هو
+// (وما يتكرر عند المالك). للتراجع: «رجّع تنبيه الإقلاع»
+export const DEP_NOW_TEST = true;
+export function depNow(f, state, nowMin) {
+  if (landed(f, state)) return null;
+  const fr = (state.fr || {})[f.ino];
+  if (!fr || fr.s !== "departed") return null;
+  const dep = toMin(fr.dep || "");
+  if (dep == null || wrap(nowMin - dep) < 0 || wrap(nowMin - dep) > 40) return null;
+  const m = trusted(f.ino, state);
+  if (m != null && wrap(m - nowMin) < 13) return null;
+  return { stage: "dep", dep: fmt(dep), eta: m != null ? fmt(m) : "", live: true };
+}
+const depEarly = new Set(); // رحلات وصل المالك فيها الإقلاع الفوري (عشان ما يتكرر عنده تنبيه الموظفين)
 function payload(f, s, iso) {
   const head = `${f.ino} من ${f.from}`;
   const next = f.n && f.t ? ` · المغادرة ${f.n} ${f.t}` : "";
@@ -302,9 +317,10 @@ export async function pushTick(state, N, fallbackFlights) {
     // 📋 تنبيه كل موظف برحلاته من توزيع العمل المعتمد + تأخيرها (تجريبي للمالك — scripts/wdnotify.mjs)
     wdTick = wdTick || makeWd({ SB_URL, KEY, rpc, wp, etaOf, flightsOf: arrivals, aud });
     if (sched && F === sched) await wdTick(st, N, F).catch((e) => console.log("wd:", e.message));
-    const send = async (f, s, ttl, test, note) => {
+    const send = async (f, s, ttl, test, note, tagx, noOwner) => {
       let subs = await aud.subsFor(f, st, N.iso), msg = payload(f, s, N.iso);
-      if (test) { subs = (await rpc("ajf_push_targets_emp")).filter((x) => String(x.emp) === String(OWNER)); const o = JSON.parse(msg); o.body += "\n" + (note || "🧪 تجربة لك بس (FR24) — قارنه بالهبوط الفعلي"); o.tag += note ? "-m" : "-t"; msg = JSON.stringify(o); }
+      if (noOwner) subs = subs.filter((x) => String(x.emp) !== String(OWNER)); // وصله الإقلاع الفوري التجريبي قبل
+      if (test) { subs = (await rpc("ajf_push_targets_emp")).filter((x) => String(x.emp) === String(OWNER)); const o = JSON.parse(msg); o.body += "\n" + (note || "🧪 تجربة لك بس (FR24) — قارنه بالهبوط الفعلي"); o.tag += tagx || (note ? "-m" : "-t"); msg = JSON.stringify(o); }
       let ok = 0, gone = 0;
       await Promise.all(subs.map(async (x) => {
         try { await wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, msg, { TTL: ttl, urgency: "high", topic: ("a" + f.ino).slice(0, 32) }); ok++; }
@@ -315,8 +331,10 @@ export async function pushTick(state, N, fallbackFlights) {
     const claim = (f, stage) => rpc("ajf_push_claim", { p_day: N.iso, p_flight: f.ino, p_stage: stage });
     const A = (state.anc = state.anc || {}); // الوقت المتوقع اللي انبنت عليه تنبيهات كل رحلة
     for (const f of arrivals(F, N.iso, N.dow)) {
-      const d = depOf(f, st, N.mins);
-      if (d && (await claim(f, "dep"))) await send(f, d, 1800);
+      const dn = depNow(f, st, N.mins);
+      if (dn && (await claim(f, DEP_NOW_TEST ? "depT" : "dep"))) { await send(f, dn, 1800, DEP_NOW_TEST, "🧪 تجربة لك بس (إقلاع فوري)", "-d"); if (DEP_NOW_TEST) depEarly.add(N.iso + f.ino); }
+      const d = DEP_NOW_TEST ? depOf(f, st, N.mins) : null;
+      if (d && (await claim(f, "dep"))) await send(f, d, 1800, false, "", "", depEarly.has(N.iso + f.ino));
       const L = landFr(f, st, N.mins);
       if (L && (await claim(f, LAND_FR_TEST ? "landT" : "land"))) await send(f, L, 1800, LAND_FR_TEST);
       const LF = landFb(f, st, N.mins);
