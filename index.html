@@ -1487,8 +1487,6 @@ function validSched(j){
       if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.extra&&f.extra.length)o.extra=[...new Set(f.extra)].sort();if(f.est===true)o.est=true;if(f.quiet===true)o.quiet=true;
       if(f.dt!=null){if(typeof f.dt!=="object"||Array.isArray(f.dt))throw 0;const d={};for(const[k,v]of Object.entries(f.dt)){if(!DT.test(k)||!v||typeof v!=="object"||!HM.test(v.t)||v.ia!=null&&!HM.test(v.ia))throw 0;d[k]=v.ia?{t:v.t,ia:v.ia}:{t:v.t}}if(Object.keys(d).length)o.dt=d}
       if(f.cxl!=null){if(!Array.isArray(f.cxl)||f.cxl.length>60||!f.cxl.every(d=>DT.test(d)))throw 0;if(f.cxl.length)o.cxl=[...new Set(f.cxl)].sort()}
-      /* cxlShow: أيام ملغاة تبقى ظاهرة في اللوحة وعليها «ملغاة» (طلب المشرف 2 يناير) */
-      if(Array.isArray(f.cxlShow)){const x=f.cxlShow.filter(d=>(o.cxl||[]).includes(d));if(x.length)o.cxlShow=x}
       return o});
     if(new Set(out.map(f=>f.no)).size!==out.length)return null;
     return{rev:DT.test(j.reviewed||"")?j.reviewed:"",flights:out};
@@ -1539,10 +1537,14 @@ const TODAY=NOW.date;
 function dayCheck(){try{if(riyadhNow().date.getTime()===TODAY.getTime())return;const a=document.activeElement;if(!document.hidden&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;location.reload()}catch(e){}}
 setInterval(dayCheck,60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dayCheck()});window.addEventListener("pageshow",dayCheck);
 
+/* الرحلة الملغاة تبقى في اللوحة وعليها «ملغاة» ولا تختفي (طلب المشرف 2 يناير، من هذا التاريخ وطالع) */
+const CXL_SHOW_FROM="2027-01-02";
+/* المنقولة لفجر اليوم التالي (extra + وقت قبل 06:00) مو ملغاة: تبقى مخفية في يومها القديم */
+const movedNext=(f,k)=>{const n=new Date(Date.parse(k+"T00:00:00Z")+864e5).toISOString().slice(0,10),x=f.dt&&f.dt[n];return!!(x&&x.t<"06:00"&&f.extra&&f.extra.includes(n))};
 /* what flies on a given date */
 function flightsOn(date,{all=false,cx=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
-  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&(!(f.cxl&&f.cxl.includes(k))||cx&&f.cxlShow&&f.cxlShow.includes(k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
+  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&(!(f.cxl&&f.cxl.includes(k))||cx&&k>=CXL_SHOW_FROM&&!movedNext(f,k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
     .map(f=>{const x=f.dt&&f.dt[k]||{};return{...f,t:x.t||f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:x.ia||f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start),cxd:!!(f.cxl&&f.cxl.includes(k))}})
     .map(f=>nxDay(f.t,f.ia)?{...f,nx:true}:f)
     .sort((a,b)=>stdM(a)-stdM(b)||a.t.localeCompare(b.t));
