@@ -1487,6 +1487,8 @@ function validSched(j){
       if(f.start)o.start=f.start;if(f.until)o.until=f.until;if(f.extra&&f.extra.length)o.extra=[...new Set(f.extra)].sort();if(f.est===true)o.est=true;if(f.quiet===true)o.quiet=true;
       if(f.dt!=null){if(typeof f.dt!=="object"||Array.isArray(f.dt))throw 0;const d={};for(const[k,v]of Object.entries(f.dt)){if(!DT.test(k)||!v||typeof v!=="object"||!HM.test(v.t)||v.ia!=null&&!HM.test(v.ia))throw 0;d[k]=v.ia?{t:v.t,ia:v.ia}:{t:v.t}}if(Object.keys(d).length)o.dt=d}
       if(f.cxl!=null){if(!Array.isArray(f.cxl)||f.cxl.length>60||!f.cxl.every(d=>DT.test(d)))throw 0;if(f.cxl.length)o.cxl=[...new Set(f.cxl)].sort()}
+      /* cxlShow: أيام ملغاة تبقى ظاهرة في اللوحة وعليها «ملغاة» (طلب المشرف 2 يناير) */
+      if(Array.isArray(f.cxlShow)){const x=f.cxlShow.filter(d=>(o.cxl||[]).includes(d));if(x.length)o.cxlShow=x}
       return o});
     if(new Set(out.map(f=>f.no)).size!==out.length)return null;
     return{rev:DT.test(j.reviewed||"")?j.reviewed:"",flights:out};
@@ -1538,10 +1540,10 @@ function dayCheck(){try{if(riyadhNow().date.getTime()===TODAY.getTime())return;c
 setInterval(dayCheck,60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dayCheck()});window.addEventListener("pageshow",dayCheck);
 
 /* what flies on a given date */
-function flightsOn(date,{all=false}={}){
+function flightsOn(date,{all=false,cx=false}={}){
   const dow=date.getUTCDay(),k=iso(date),src=k===TEST_DAY?[...FLIGHTS.filter(f=>f.no!==TEST_FL.no),TEST_FL]:FLIGHTS;
-  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&!(f.cxl&&f.cxl.includes(k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
-    .map(f=>{const x=f.dt&&f.dt[k]||{};return{...f,t:x.t||f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:x.ia||f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start)}})
+  return src.filter(f=>(f.days.includes(dow)||(f.extra&&f.extra.includes(k)))&&(!(f.cxl&&f.cxl.includes(k))||cx&&f.cxlShow&&f.cxlShow.includes(k))&&(!f.until||k<=f.until)&&(all&&!f.quiet||!f.start||k>=f.start))
+    .map(f=>{const x=f.dt&&f.dt[k]||{};return{...f,t:x.t||f.alt&&f.alt[dow]||f.time,n:f.altNo&&f.altNo[dow]||f.no,ia:x.ia||f.inAlt&&f.inAlt[dow]||f.inArr,ino:f.inAltNo&&f.inAltNo[dow]||f.inNo,off:!!(f.start&&k<f.start),cxd:!!(f.cxl&&f.cxl.includes(k))}})
     .map(f=>nxDay(f.t,f.ia)?{...f,nx:true}:f)
     .sort((a,b)=>stdM(a)-stdM(b)||a.t.localeCompare(b.t));
 }
@@ -1622,6 +1624,7 @@ function arrDlyTxt(f,t,cert=true){
 }
 function inboundTxt(f,date){
   if(!f.ia)return"";
+  if(f.cxd)return`<span style="color:var(--warn)">الوصول ملغى</span>`;
   const L=f.ino&&LV(date).flights[f.ino],man=manAt(ataKey(f,date)),shB=!MAN[ataKey(f,date)]&&SH[ataKey(f,date)];
   if(man)return`<span style="color:var(--go)">وصلت <span class="num">${man}</span> ✎${shB&&shB.by?` <small style="color:var(--muted)">${escT(shB.by)}</small>`:""}</span>${arrDlyTxt(f,man)}`;
   if(L){
@@ -1649,6 +1652,7 @@ function hl(text){
   return i<0?text:text.slice(0,i)+"<mark>"+text.slice(i,i+t.length)+"</mark>"+text.slice(i+t.length);
 }
 function status(f,date){
+  if(f.cxd)return["cxl","ملغاة"];
   if(f.off)return["off","تبدأ "+dLabel(new Date(f.start+"T00:00:00Z"))];
   if(iso(date)>iso(TODAY))return f.est?["sched","وقت تقديري"]:["sched","مجدولة"];
   const L=LV(date).flights[f.n];
@@ -1680,6 +1684,7 @@ const SA_AP=new Set("AJF RUH JED DMM MED AHB TIF TUU GIZ ELQ HOF TAB URY HAS YNB
 /* البوابة: الداخلي للسعودية 4B · ناس وأديل الداخلي 4A · الدولي 5B */
 function fidsGate(f){const a=f.n.slice(0,2);if(!SA_AP.has(f.iata))return"5B";return a==="SV"?"4B":a==="XY"||a==="F3"?"4A":"4B"}
 function fidsRemark(f,date){
+  if(f.cxd)return["cxl","ألغيت"];
   if(f.off)return["off","تبدأ "+dLabel(new Date(f.start+"T00:00:00Z"))];
   const k=iso(date),T=iso(TODAY);
   if(k>T)return f.est?["wait","وقت تقديري"]:["ok","في الموعد"];
@@ -1750,7 +1755,7 @@ function render(){
   renderWeek();
   const active=flightsOn(date);
   const k=norm(state.q);
-  let rows=k?flightsOn(date,{all:true}).filter(f=>norm([f.airline,f.n,f.dest,f.iata,f.t].join(" ")).includes(k)):flightsOn(date,{all:true});
+  let rows=k?flightsOn(date,{all:true,cx:true}).filter(f=>norm([f.airline,f.n,f.dest,f.iata,f.t].join(" ")).includes(k)):flightsOn(date,{all:true,cx:true});
   renderTimeline(active);
   $("dayTitle").textContent=DAYS[date.getUTCDay()]+" "+dLabel(date);
   const off=rows.filter(f=>f.off).length;
@@ -1768,7 +1773,7 @@ function render(){
     b.style.setProperty("--c",f.c);b.style.animationDelay=Math.min(i*40,240)+"ms";
     b.innerHTML=`<div class="t">${hl(f.t)}<small>${inboundTxt(f,date)}</small></div>
       <div class="d"><b>${hl(f.dest)}</b><span class="code">${f.iata}</span><div><span class="al">${f.n.slice(0,2)}</span>${hl(f.airline)} · <span class="num">${hl(f.n)}</span></div></div>
-${flyBar(f,date)}      <div class="side"><span class="chip ${cls}">${txt}</span>${turnChip(f,date)||gtTag(f,date)+dlyTag(f,date)}</div>`;
+${flyBar(f,date)}      <div class="side"><span class="chip ${cls}">${txt}</span>${f.cxd?"":turnChip(f,date)||gtTag(f,date)+dlyTag(f,date)}</div>`;
     b.onclick=()=>openSheet(f,date);
     list.appendChild(b);
   });
